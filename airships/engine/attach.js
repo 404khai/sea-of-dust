@@ -7,9 +7,10 @@ import * as THREE from 'three';
 // connects them, and each instance of an InstancedMesh (sail spars, studs, battens) is its own part;
 // ropes (lines) are ignored and rigging blocks are free by construction. Mark a deliberately free part (a lantern hung on a rope)
 // with `mesh.userData.free = true`. `gapM` is the true nearest distance from the group to the body.
+// Pass the kit's `ropes` to also check that every rope end made fast to a point lands on the body.
 const _t = new THREE.Triangle(), _p = new THREE.Vector3(), _q = new THREE.Vector3(), _r = new THREE.Ray(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
-export function detachedParts(root, { tol = 0.02, cell = 0.5, maxSamples = 3000, reach = 3 } = {}) {
+export function detachedParts(root, { tol = 0.02, cell = 0.5, maxSamples = 3000, reach = 3, ropes = [], ropeTol = 0.12 } = {}) {
   root.updateMatrixWorld(true);
   const parts = [];
   const _m = new THREE.Matrix4();
@@ -114,5 +115,13 @@ export function detachedParts(root, { tol = 0.02, cell = 0.5, maxSamples = 3000,
       src: [...new Set(meshes.map((m) => m.userData.src || m.name || '?'))].slice(0, 4),
     };
   });
+  // rope ends made fast to a fixed point (not to a sail) must land on the body: a rope belayed to
+  // thin air hangs its rigging block in mid-air beside the hull
+  for (const r of ropes) if (!r.free) for (const e of [r.a, r.b]) {
+    if (!(Array.isArray(e) || e?.isVector3)) continue;
+    const w = root.localToWorld(Array.isArray(e) ? new THREE.Vector3(...e) : e.clone());
+    const { d } = nearest(w.x, w.y, w.z, (q) => find(q) === mainRoot, reach);
+    if (d > ropeTol) detached.push({ parts: 0, rope: true, gapM: Number.isFinite(d) ? +d.toFixed(3) : null, center: w.toArray().map((x) => +x.toFixed(2)), size: [0, 0, 0], kinds: ['rope end'], src: [r.src || '?'] });
+  }
   return { parts: parts.length, groups: list.length, detached };
 }

@@ -512,7 +512,7 @@ window.__setShip = (id) => { loadShip(id); renderFrame(); return id; };
 window.__burst = (s = 1) => wind.burst(s);
 window.__blow = (o) => { if (!o) { wind.blower.active = false; return; } Object.assign(wind.blower, o, { active: true }); };
 window.__view = (o) => { frameCamera({ view: { ...ship.def.view, ...o } }); renderFrame(); };
-window.__detached = (o) => detachedParts(ship.root, o);
+window.__detached = (o) => detachedParts(ship.root, { ropes: ship.kit.ropes, ...o });
 window.__leakCheck = (cycles = 6) => {
   const ids = SHIPS.map((s) => s.id), start = ship.def.id;
   loadShip(start); renderFrame();

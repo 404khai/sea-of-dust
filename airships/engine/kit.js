@@ -151,6 +151,23 @@ export class ShipKit {
   }
   // Meshes added while fn runs (one placed fitting: a crate with its bands, a porthole with its rim).
   record(fn) { const outer = this._rec; this._rec = []; try { fn(); return this._rec; } finally { outer?.push(...this._rec); this._rec = outer; } }
+  // Rope ends made fast to a point: if the point is in the air (up to 0.8 m off), carry it on to the
+  // nearest surface along the rope, or straight down, so the rope and its block are belayed to something.
+  _belay(r) {
+    if (r.free) return;
+    const fixed = (e) => Array.isArray(e) || e?.isVector3;
+    for (const key of ['a', 'b']) {
+      const e = r[key]; if (!fixed(e)) continue;
+      const P = V(e), other = this._anchor(r[key === 'a' ? 'b' : 'a'], new THREE.Vector3());
+      const along = P.clone().sub(other).normalize();
+      const dirs = [along, new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)];
+      const hits = dirs.map((d) => [d, this.surfaceHit(P, d, { max: 0.8, back: 0, double: true })]).filter(([, h]) => h);
+      if (!hits.length || hits.some(([, h]) => h.d <= 0.1)) continue;
+      const [d, h] = hits.find(([dd]) => dd === along) || hits.find(([dd]) => dd.y < 0) || hits.sort((x, y) => x[1].d - y[1].d)[0];
+      r[key] = P.addScaledVector(d, h.d + 0.03).toArray();
+      r.rest = this._anchor(r.a, new THREE.Vector3()).distanceTo(this._anchor(r.b, new THREE.Vector3())) * r.slack;
+    }
+  }
   // Foot of a spar/mast: extended along b->a onto the surface it stands on when that lies within `max`.
   footOn(a, b, r, mat, max = 1) {
     const A = V(a), D = A.clone().sub(V(b)).normalize();
@@ -478,7 +495,7 @@ export class ShipKit {
   ratlines(top, a, b, rungs = 10, color = 0x3a2a1a) {
     const T = V(top), A = V(a), B = V(b);
     this.rope(T, A, { color }); this.rope(T, B, { color });
-    for (let i = 1; i < rungs; i++) { const f = i / rungs; this.rope(T.clone().lerp(A, f), T.clone().lerp(B, f), { color, slack: 1.0, segs: 2 }); }
+    for (let i = 1; i < rungs; i++) { const f = i / rungs; this.rope(T.clone().lerp(A, f), T.clone().lerp(B, f), { color, slack: 1.0, segs: 2 }).free = true; } // rungs hang on the shrouds
   }
 
   // closed organic form (heads, jaws, beaks, pods, domes): a lofted hull with closeTop
@@ -952,7 +969,7 @@ export class ShipKit {
   // block: 'auto' puts a rigging block at both ends of a running line (exactly one end on a
   // membrane: sheets, halyards, clew lines); true forces both ends, false none
   rope(a, b, { color = 0x2a1d12, slack = 1.015, segs = 8, radius = 0.045, strands = 3, block = 'auto' } = {}) {
-    const r = { a, b, segs, slack, rest: 0, strands, radius };
+    const r = { a, b, segs, slack, rest: 0, strands, radius, src: traceSrc() };
     const onM = (e) => !Array.isArray(e) && !e.isVector3;
     if (block === true || (block === 'auto' && onM(a) !== onM(b))) { this._blockCount = (this._blockCount ?? 0) + 2; r.blocks = true; }
     const pa = this._anchor(a, new THREE.Vector3()), pb = this._anchor(b, new THREE.Vector3());
@@ -963,6 +980,7 @@ export class ShipKit {
     r.line.frustumCulled = false;
     this.root.add(r.line);
     this.ropes.push(r);
+    this.later(() => this._belay(r));
     return r;
   }
   _ropeMat(color) { this._ropeMats ??= new Map(); if (!this._ropeMats.has(color)) this._ropeMats.set(color, this.track(new THREE.LineBasicMaterial({ color }))); return this._ropeMats.get(color); }
@@ -1070,9 +1088,11 @@ export class ShipKit {
       q.setFromUnitVectors(UP, d);
       const sz = Math.min(1, 0.6 + (r.radius ?? 0.045) * 8);
       s.set(0.15 * sz, 0.27 * sz, 0.1 * sz);
-      const off = Math.min(0.3, L * 0.2);
-      m4.compose(a.clone().addScaledVector(d, off), q, s); this._blocks.setMatrixAt(k++, m4);
-      m4.compose(b.clone().addScaledVector(d, -off), q, s); this._blocks.setMatrixAt(k++, m4);
+      // a block rides 0.3 m in from a sail corner; at a fixed belay point it sits hard against the
+      // fitting (a block 0.3 m off a fixed point reads as a stray disc floating beside the hull)
+      const off = Math.min(0.3, L * 0.2), seat = 0.27 * sz * 0.8, fa = Array.isArray(r.a) || r.a.isVector3, fb = Array.isArray(r.b) || r.b.isVector3;
+      m4.compose(a.clone().addScaledVector(d, fa ? seat : off), q, s); this._blocks.setMatrixAt(k++, m4);
+      m4.compose(b.clone().addScaledVector(d, -(fb ? seat : off)), q, s); this._blocks.setMatrixAt(k++, m4);
     }
     this._blocks.instanceMatrix.needsUpdate = true;
   }

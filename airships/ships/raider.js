@@ -154,7 +154,7 @@ export default {
       const tip = [s * 1.5, 10.6, 31];
       k.spar([s * 0.45, 4.6, 19], tip, 0.12, 0.07, iron);
       k.lantern([tip[0], tip[1] - 1.25, tip[2]], iron, amber, 1.15, true, 1.2);
-      k.rope(tip, top); k.rope(tip, [s * 0.8, 0.5, -30]); k.rope(tip, [0, 4.6, 26]);
+      k.rope(tip, top); k.rope(tip, [s * 0.8, 0.5, -30]); k.rope(tip, k.onSurface([0, 7, 25.5], [0, -1, 0], 5));
     });
     k.rope(top, { m: main, i: main.nu, j: 0 });
     k.rope(top, [2.1, 0.6, -18]); k.rope(top, [-2.1, 0.6, -18]);

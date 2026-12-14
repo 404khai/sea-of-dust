@@ -135,8 +135,8 @@ export default {
 
     // standing rigging: fin tips to bow and stern
     const df = k.membranes[0], vf = k.membranes[1];
-    k.rope([0, 1.2, 9], { m: df, i: df.nu, j: 0 });
-    k.rope([0, 1.2, -9], { m: df, i: df.nu, j: df.nv });
+    k.rope(k.onSurface([0, 3, 9], [0, -1, 0], 4), { m: df, i: df.nu, j: 0 });
+    k.rope(k.onSurface([0, 3, -9], [0, -1, 0], 4), { m: df, i: df.nu, j: df.nv });
     k.rope([0, -0.5, 9], { m: vf, i: vf.nu, j: 0 });
     k.rope([-9.5, -5.8, 11.5], { m: df, i: df.nu, j: 0 });
   },

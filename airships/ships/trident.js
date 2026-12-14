@@ -125,7 +125,7 @@ export default {
     k.mast(main[0], main[1], 0.32, 0.16, spar, { hoops: 5, hoopMat: iron, cap: ochre });
     k.mast([0, 1.2, 8], [0, 13, 6.2], 0.2, 0.1, spar, { hoops: 3, hoopMat: iron, cap: ochre });
     k.spar([0.5, 16.3, 3.4], [0.5, 25.6, -14.4], 0.16, 0.08, spar); // steeply peaked lug yard, hung to starboard of the mast
-    k.lanterns([0, 12.6, 6.3], [0, 1.6, 20.5], 7, 0xffd062, 0.6);
+    k.lanterns([0, 12.6, 6.3], k.onSurface([0, 4, 20.3], [0, -1, 0], 4), 7, 0xffd062, 0.6);
     k.both((s) => k.ratlines([0, 15.5, -2.7], [s * 2.3, 1.4, -3.2], [s * 2.3, 1.4, -0.6], 11));
 
     const white = { color: 0xe9e3d4, seed: 31, seams: 7, seamAxis: 'u', stains: 0.4, stencil: sigil, edge: 0x6a5c48 };

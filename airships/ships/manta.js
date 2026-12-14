@@ -200,8 +200,8 @@ export default {
       const j = Math.round(t * big.nv);
       k.rope({ m: big, i: 0, j }, [-3.8, 3.0, -1.5], { color: 0x4a3a2a });
     }
-    k.rope([0, 18.4, 2.3], [-3.6, 2.8, -4]);
+    k.rope([0, 18.4, 2.3], k.onSurface([-5, 2.8, -4], [1, 0, 0], 3));
     k.rope([0, 18.4, 2.3], { m: big, i: 0, j: big.nv });
-    k.rope({ m: crescent, i: 0, j: crescent.nv }, [0, 3.0, 15.6]);
+    k.rope({ m: crescent, i: 0, j: crescent.nv }, k.onSurface([0, 5, 15.2], [0, -1, 0], 4)); // forestay made fast on the beak ridge
   },
 };

@@ -102,7 +102,7 @@ export default {
         camber: 0.06, bellyDir: [1, 0, 0], nu: 11, nv: 13, battens: 6, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03,
         mask: tatter({ seed: 61 + n, crescent: 0.62, leech: 0.06, freq: 6, scallop: 0.2, battens: 6 }), cloth: ash(70 + n), sparMat: spar, sparR: 0.12, headSpar: true, footSpar: true,
       });
-      k.rope(top, [0, 1.2, m.z + 8]);
+      k.rope(top, k.onSurface([0, 4, m.z + 8], [0, -1, 0], 6));
       k.rope(top, { m: sail, i: sail.nu, j: sail.nv });
       k.rope([0, 1.0, m.z - 7], { m: sail, i: sail.nu, j: 0 });
     });
