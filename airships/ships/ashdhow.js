@@ -1,0 +1,62 @@
+import { quadSail, tatter } from '../engine/sails.js';
+
+// Ash-dhow: four-masted ragged junk-schooner after the untitled charcoal silhouette study.
+// Read: very long low black hull with a tall hooked prow, steeply raked masts, crescent batwing
+// sails with fully battened, torn, spiky leeches; long spars overhang the stern. Monochrome.
+export default {
+  id: 'ashdhow',
+  name: 'Ash Dhow',
+  archetype: 'Ragged junk-schooner',
+  credit: 'after an untitled silhouette study',
+  reference: '../references/_ - 2026-12-14T042617.058.jpeg',
+  length: 36,
+  com: [0, 0, 0],
+  view: { az: 90, el: 4, dist: 118, target: [0, 11, -6] },
+  build(k) {
+    const hull = k.wood(0x2a2827, { seed: 51, planks: 7, tar: 0.25 });
+    const deck = k.wood(0x3e3a36, { seed: 52, planks: 12 });
+    const spar = k.wood(0x1c1a19, { seed: 53 });
+    k.hull({
+      mat: hull, deckMat: deck, plank: 5, keel: spar, wales: [{ s: 0.1, r: 0.09, mat: spar }, { s: 0.25, r: 0.06, mat: spar }],
+      stations: [
+        { z: -17, hw: 0.4, top: 1.2, bot: 0.4 },
+        { z: -14, hw: 1.7, top: 1.0, bot: -1.3, vee: 1.3 },
+        { z: -4, hw: 2.4, top: 0.8, bot: -1.9, vee: 1.3 },
+        { z: 8, hw: 2.2, top: 0.9, bot: -1.8, vee: 1.4 },
+        { z: 15, hw: 1.1, top: 1.6, bot: -1.0, vee: 1.5 },
+        { z: 18, hw: 0.3, top: 3.0, bot: 0.4 },
+      ],
+      weatherOpts: { dust: 0.25, grime: 0.5 },
+    });
+    // hooked prow and the stern overhang spars
+    k.tube([[0, 2.6, 17.6], [0, 5.5, 19.2], [0, 9.5, 19.0], [0, 11.5, 17.4], [0, 11.0, 16.2]], 0.32, hull, { segs: 32 });
+    k.both((s) => k.tube([[s * 0.6, 1.0, -16], [s * 0.9, 0.6, -20], [s * 1.1, 0.3, -24.5]], 0.14, spar));
+    k.tube([[0, -0.5, -15], [0, -1.6, -20], [0, -2.0, -26]], 0.16, spar);
+    k.both((s) => { for (let z = -12; z <= 14; z += 2) k.box([0.12, 0.9, 0.12], [s * 2.1, 1.35, z], spar); k.tube([[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]], 0.06, spar); });
+
+    const rake = 0.32;
+    const masts = [
+      { z: 13, h: 13, ch: 7 },
+      { z: 9, h: 19, ch: 10 },
+      { z: 0.5, h: 28, ch: 17 },
+      { z: -8, h: 30, ch: 19 },
+    ];
+    const ash = (seed) => ({ color: 0x3b3b3d, seed, seams: 1, stains: 0.15, edge: 0x141414 });
+    masts.forEach((m, n) => {
+      const top = [0, 1 + m.h, m.z - m.h * Math.tan(rake) * 0.55];
+      k.spar([0, 0.8, m.z], top, 0.24, 0.1, spar);
+      const L = (t) => [0, 1.8 + (m.h - 1.2) * t, m.z - (m.h - 1.2) * t * Math.tan(rake) * 0.55];
+      const tack = L(0.06), head = L(0.97);
+      const sail = quadSail(k, {
+        name: `junk ${n + 1}`, tack, head,
+        clew: [0, tack[1] + 0.6, tack[2] - m.ch * 1.15], peak: [0, head[1] - m.h * 0.12, head[2] - m.ch * 0.32],
+        camber: 0.06, bellyDir: [1, 0, 0], nu: 10, nv: 12, battens: 6, battenK: 0.5, pins: { luff: 1, head: 0.6 }, slack: 1.03,
+        mask: tatter({ seed: 61 + n, crescent: 0.38, leech: 0.16, freq: 6, scallop: 0.18, battens: 6 }), cloth: ash(70 + n), sparMat: spar, sparR: 0.12, headSpar: false, footSpar: true,
+      });
+      k.rope(top, [0, 1.2, m.z + 8]);
+      k.rope(top, { m: sail, i: sail.nu, j: sail.nv });
+      k.rope([0, 1.0, m.z - 7], { m: sail, i: sail.nu, j: 0 });
+    });
+    k.pennant([0, 31, -8 - 30 * Math.tan(rake) * 0.55], [0, 0, -1], 4, { color: 0x1a1a1a, stripe: 0x555555 });
+  },
+};
