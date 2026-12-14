@@ -167,31 +167,31 @@ export default {
     // masts, crow's nest, junk sails
     const red = (seed, stencil = null) => ({ color: 0xd0473b, seed, seams: 1, stains: 0.35, edge: 0x7a2018, stencil });
     const masts = [
-      { z: -1, h: 24, ch: 12, name: 'main junk', stencil: crest },
-      { z: 4.5, h: 17, ch: 7.5, name: 'fore junk' },
-      { z: 7.6, h: 14, ch: 5.5, name: 'jib junk' },
+      { z: 2.2, h: 24, ch: 15.5, name: 'main junk', stencil: crest },
+      { z: 6.4, h: 17, ch: 9.5, name: 'fore junk' },
+      { z: 8.8, h: 14, ch: 6.5, name: 'jib junk' },
     ];
     const sails = masts.map((m, n) => {
       k.spar([0, 1.6, m.z], [0, m.h + 1, m.z - 0.6], 0.3 - n * 0.05, 0.14, spar);
       const sail = quadSail(k, {
         name: m.name, tack: [0, 3.4, m.z + 0.5 - (n ? 0 : 0)], head: [0, m.h - 0.5, m.z - 0.4],
-        clew: [0, 4.4, m.z - m.ch * 0.55], peak: [0, m.h - 3.5, m.z - m.ch * 0.85],
+        clew: [0, 4.6, m.z - m.ch * 0.62], peak: [0, m.h - 3.2, m.z - m.ch * 0.95],
         camber: 0.05, bellyDir: [1, 0, 0], nu: 10, nv: 12, battens: 6, battenK: 0.55, pins: { luff: 1, head: 0.7 }, slack: 1.025,
         mask: tatter({ seed: 111 + n, leech: 0.08, freq: 9, scallop: 0.16, battens: 6, holes: n === 0 ? [[0.62, 0.72, 0.035], [0.7, 0.45, 0.03]] : [] }),
         cloth: red(120 + n, m.stencil || null), sparMat: spar, sparR: 0.13, headSpar: true,
       });
       return sail;
     });
-    k.spar([0, 19.5, -1.4], [0, 20.8, -1.5], 1.3, 1.1, plank);
-    k.tube([[1.35, 20.9, -1.5], [0, 20.9, -0.15], [-1.35, 20.9, -1.5], [0, 20.9, -2.85], [1.35, 20.9, -1.5]], 0.09, teal, { closed: true });
-    k.pennant([0, 25, -1.6], [0, 0.15, -1], 4.5, { color: 0xc0392e, stripe: 0xd0473b });
+    k.spar([0, 19.5, 0.8], [0, 20.8, 0.7], 1.3, 1.1, plank);
+    k.tube([[1.35, 20.9, 0.7], [0, 20.9, 2.05], [-1.35, 20.9, 0.7], [0, 20.9, -0.65], [1.35, 20.9, 0.7]], 0.09, teal, { closed: true });
+    k.pennant([0, 25, 0.7], [0, 0.15, -1], 4.5, { color: 0xc0392e, stripe: 0xd0473b });
     // shroud ladders
     k.both((s) => {
-      k.ratlines([0, 19.5, -1.4], [s * 3.5, 2.2, -2.6], [s * 3.5, 2.2, 0.6], 12);
-      k.ratlines([0, 15, 4.2], [s * 3.4, 2.2, 3.4], [s * 3.4, 2.2, 5.6], 9);
+      k.ratlines([0, 19.5, 0.8], [s * 3.5, 2.2, -0.4], [s * 3.5, 2.2, 2.8], 12);
+      k.ratlines([0, 15, 6.1], [s * 3.4, 2.2, 5.3], [s * 3.4, 2.2, 7.5], 9);
     });
-    k.rope([0, 25, -1.6], [0, 3.8, 18]);
-    k.rope([0, 18, 4], { m: sails[0], i: sails[0].nu, j: sails[0].nv });
+    k.rope([0, 25, 0.7], [0, 3.8, 18]);
+    k.rope([0, 18, 6], { m: sails[0], i: sails[0].nu, j: sails[0].nv });
 
     // teal membrane oars: leading-edge spar, ribs fanning aft, scalloped trailing edge, slight camber
     const oarCloth = { color: 0x46b7a6, seed: 141, seams: 3, seamAxis: 'u', stains: 0.28, edge: 0x20564f, fade: 0.16, mottle: 0.14, hem: 0.02 };
@@ -201,7 +201,7 @@ export default {
         k.lathe([[0, 0], [0.42, 0], [0.46, 0.3], [0.3, 1]], [s * 3.0, -2.5, z0], [s * 3.6, -3.1, z0], gun, 14);
         const pivot = [s * 3.3, -2.8, z0];
         fanFin(k, {
-          name: `oar ${n}`, pivot, lead: [s * 0.32, -1, -0.1], trail: [s * 0.2, -0.55, -1], battens: 4, nv: 9, nu: 9,
+          name: `oar ${n}`, pivot, lead: [s * 0.32, -1, -0.1], trail: [s * 0.2, -0.55, -1], battens: 4, nv: 7, nu: 7,
           radius: (v) => 7.2 - 1.6 * v, camber: 0.05, bellyDir: [0, 0.2, -1],
           mask: tatter({ seed: 150 + n, scallop: 0.22, battens: 4, leech: 0.05 }),
           cloth: { ...oarCloth, seed: 151 + n }, sparMat: teal, sparR: 0.1, battenK: 0.62, interiorK: 0.05,

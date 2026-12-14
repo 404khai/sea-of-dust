@@ -25,6 +25,8 @@ export class Ship {
     this.body.calibrate({ refArea: area, ceHeight: Math.abs(ceY - this.com[1]), length: def.length ?? 30, ...(def.calibration || {}) });
     this.windShading = opts.windShading ?? true;
     this.substeps = opts.substeps ?? 4;
+    this.halfRate = opts.halfRate ?? def.halfRate ?? false; // heavy membrane sets: solve on alternate ticks, 2x dt
+    this._tick = 0;
     this.iterations = opts.iterations ?? 4;
     this.time = 0;
     this._inv = new THREE.Quaternion();
@@ -104,7 +106,9 @@ export class Ship {
     body.step(dt, F, T);
     const g = new THREE.Vector3(0, -9.81, 0).applyQuaternion(this._inv.copy(body.quaternion()).invert());
     const gl = [g.x, g.y, g.z];
-    for (const m of this.kit.membranes) { nan += m.step(dt, this.substeps, this.iterations, gl); }
+    this._tick++;
+    const solve = !this.halfRate || this._tick % 2 === 0;
+    if (solve) for (const m of this.kit.membranes) { nan += m.step(this.halfRate ? dt * 2 : dt, this.substeps, this.iterations, gl); }
     const tel = this.telemetry;
     tel.liftN = lift; tel.dragN = drag; tel.netForceN = Math.hypot(F[0], F[1], F[2]);
     tel.billowM = billow; tel.clothNaN = (tel.clothNaN || 0) + nan;

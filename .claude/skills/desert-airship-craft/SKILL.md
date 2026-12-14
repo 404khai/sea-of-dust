@@ -189,7 +189,9 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
   `box`, `strand(points, radii)` (horns, tusks, spikes, necks), `volute` (spiral scrolls), `union`,
   `unionAll`, `subtract`, `intersect`, `mirrorX`, `displace`, `shell`, `recolor`, `paint`, `rotate`
   (pose a jaw about its hinge), `hammered`, `ridges`, and `plating` (overlapping armour plates on a
-  cylindrical body, `round: true` for scalloped feather/scale edges).
+  cylindrical body, `round: true` for scalloped feather/scale edges, `jitter: 0.4–0.6` to vary
+  each plate's length and stagger its rows so the grid breaks into an overlapping shingle, and
+  `rim: 0.02` for a raised, lighter lip on every plate edge that catches the key light).
 - Every primitive takes an albedo (`0x4a4846`); blends mix it, so one mesh carries iron, bone, horn
   and red trim at once. `subtract` with a near-black cutter gives dark socket and mouth interiors.
 - `mesh()` is a narrow-band surface-nets mesher: it samples a coarse grid, refines only near the
@@ -415,8 +417,27 @@ It reports the average frame rate, the worst frame, the physics cost per step, a
 over 25 ms — `[gap, sim, render]` so long frames can be attributed. A large gap with small sim and
 render is GC, the compositor or a GPU upload, not your code; a large sim is the cloth solver; a large
 render is draw calls, shadow-map size or post passes. Hold 60 fps or better with wind, airflow and
-post-processing on. Add `--stress` to `capture.mjs` to run 35 m/s with
+post-processing on. Physics budget: keep every ship under ~3 ms per physics step. Membrane cost
+scales with grid cells × substeps, so a set of eight `fanFin` oars at 10×10 cost the shark 7.2 ms;
+cutting them to `nv: 7, nu: 7` brought it to 2.4 ms with no visible loss. If a ship still needs
+fine grids, set `halfRate: true` on its definition (membranes solve on alternate ticks at 2× dt) and
+re-run `--stress` to prove it stays at 0 NaN. Add `--stress` to `capture.mjs` to run 35 m/s with
 full gusts, then a 180° reversal plus a gust front, for 600 ticks; `clothNaN` must stay 0.
+
+**Device drops.** On a flaky machine, run the gates in chunks that each finish in under ~40 s:
+two or three ships per `capture.mjs --stress` call, `--leak` on its own chunk, and `fps.mjs` two or
+three ships at a time. Push the branch before you start gating, so a drop costs nothing. If `fps.mjs`
+hangs with no output, the dev server has died: check that port 5317 answers before you retry.
+
+### 8a. Gallery page (deliverable)
+
+`airships/gallery.html` is the hand-off page: one card per entry in `SHIPS`, with the reference image
+on the left, `gallery/<id>.png` (the hero render resized to 900 px) on the right, the archetype, a
+one-line note, and a link to `./?ship=<id>`. It imports `ships/index.js`, so it **needs the same
+import map as `index.html`**. Without it the module fails silently and the page renders as empty
+background. Set `window.__ready` only after every `<img>` has decoded, and don't use `loading=lazy`,
+or headless screenshots come out blank. Refresh `gallery/*.png` from the round's `--hero` renders
+(`sips -Z 900`), then screenshot the page in headless Chrome at 1440 wide and look at it.
 
 ### 8b. Silhouette fidelity (`silhouettes.mjs`)
 
@@ -501,6 +522,12 @@ Typical moves that closed the gap on the reference ships:
 - Dropping sail tacks to the deck and spreading the clews aft (dragon).
 - Adding rails, keels, wales and rivet rows through `hull()` options.
 - Adding instanced detail instead of more draw calls.
+- Moving a sail plan to match the reference's mass distribution rather than its sail count (round 9:
+  the shark's masts moved forward and its chords widened; the dhow's bow was lengthened so the prow
+  balances the tall aft masts). Read where the sail area sits along the hull in the IoU overlay.
+- Taking a dark cloth to near-black albedo (0x2b2e28) with translucency ≤0.1. Above that, the sun
+  through the cloth lifts it to olive at the reference framing. Keep the mottle and patches so it
+  still reads as woven cloth.
 
 ## Pitfalls (each one happened)
 

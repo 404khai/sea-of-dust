@@ -39,13 +39,13 @@ export default {
         { z: -14, hw: 1.7, top: 1.0, bot: -1.3, vee: 1.3 },
         { z: -4, hw: 2.4, top: 0.8, bot: -1.9, vee: 1.3 },
         { z: 8, hw: 2.2, top: 0.9, bot: -1.8, vee: 1.4 },
-        { z: 15, hw: 1.1, top: 1.6, bot: -1.0, vee: 1.5 },
-        { z: 18, hw: 0.3, top: 3.0, bot: 0.4 },
+        { z: 16.5, hw: 1.0, top: 1.5, bot: -1.0, vee: 1.5 },
+        { z: 20.5, hw: 0.3, top: 3.2, bot: 0.4 },
       ],
       weatherOpts: { dust: 0.25, grime: 0.5 },
     });
     // hooked prow and the stern overhang spars
-    k.sculpt('prow', k.sculptMat(0.8, 0.05));
+    k.sculpt('prow', k.sculptMat(0.8, 0.05), { pos: [0, 0, 2.4] });
     k.both((s) => k.tube([[s * 0.6, 1.0, -16], [s * 0.9, 0.6, -20], [s * 1.1, 0.3, -24.5]], 0.14, spar));
     k.tube([[0, -0.5, -15], [0, -1.6, -20], [0, -2.0, -26]], 0.16, spar);
     k.both((s) => { for (let z = -12; z <= 14; z += 2) k.box([0.12, 0.9, 0.12], [s * 2.1, 1.35, z], spar); k.tube([[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]], 0.06, spar); });
@@ -57,10 +57,10 @@ export default {
 
     const rake = 0.32;
     const masts = [
-      { z: 13, h: 13, ch: 7 },
-      { z: 9, h: 19, ch: 10 },
-      { z: 0.5, h: 28, ch: 17 },
-      { z: -8, h: 30, ch: 19 },
+      { z: 13, h: 12, ch: 6 },
+      { z: 8, h: 18, ch: 9.5 },
+      { z: -1.5, h: 28, ch: 18 },
+      { z: -10, h: 31, ch: 21 },
     ];
     const ash = (seed) => ({ color: 0x3b3b3d, seed, seams: 1, stains: 0.15, edge: 0x141414 });
     masts.forEach((m, n) => {
