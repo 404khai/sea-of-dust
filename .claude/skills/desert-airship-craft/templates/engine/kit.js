@@ -67,6 +67,16 @@ export function translucent(material, amount = 0.6) {
 }
 
 const LIVE = new Map();
+// Per-run jitter on value and saturation so repeated materials do not read as the same plastic. Seeded,
+// so renders stay deterministic.
+const vRng = (() => { let a = 0x9e3779b9; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+function vary(hex, value = 0.22, desat = 0.12) {
+  const c = new THREE.Color(hex), hsl = {};
+  c.getHSL(hsl);
+  const v = hsl.l * (1 - value / 2 + vRng() * value), s2 = hsl.s * (1 - vRng() * desat);
+  c.setHSL(hsl.h + (vRng() - 0.5) * 0.02, Math.min(1, s2), Math.min(0.94, Math.max(0.02, v)));
+  return c.getHex();
+}
 
 export class ShipKit {
   constructor(root, { def = null, baked = null } = {}) {
@@ -89,17 +99,21 @@ export class ShipKit {
 
   // ---- materials (calibration floors from the skill: matte timber, satin bronze, matte canvas)
   wood(base = 0x7a4a2a, opts = {}) {
+    base = opts.vary === false ? base : vary(base, 0.3, 0.12);
     const t = woodSet({ base, ...opts });
     const m = new THREE.MeshStandardMaterial({ ...t, roughness: 1, metalness: 0.02, vertexColors: true, envMapIntensity: 0.55, normalScale: new THREE.Vector2(0.9, 0.9) });
     m.userData.planks = opts.planks ?? 8;
     return this.track(m);
   }
   metal(base = 0x55504a, opts = {}) {
+    base = opts.vary === false ? base : vary(base, 0.26, 0.18);
     const t = metalSet({ base, plates: !!opts.plates, ...opts, rough: opts.roughness ?? 0.55 });
     return this.track(new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, color: opts.plates ? 0xffffff : base, roughness: 1, metalness: opts.metalness ?? 0.7, vertexColors: true, envMapIntensity: 0.9, normalScale: new THREE.Vector2(0.7, 0.7) }));
   }
-  brass(color = 0xb58a4a) { const g = gritSet(); return this.track(new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.9, normalMap: g.normalMap, normalScale: new THREE.Vector2(0.25, 0.25), envMapIntensity: 1.0 })); }
-  matte(color, roughness = 0.85, extra = {}) { const g = gritSet(); return this.track(new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02, normalMap: g.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.7, ...extra })); }
+  brass(color = 0xb58a4a) {
+    color = vary(color, 0.2, 0.12); const g = gritSet(); return this.track(new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.9, normalMap: g.normalMap, normalScale: new THREE.Vector2(0.25, 0.25), envMapIntensity: 1.0 })); }
+  matte(color, roughness = 0.85, extra = {}) {
+    color = vary(color, 0.24, 0.2); const g = gritSet(); return this.track(new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02, normalMap: g.normalMap, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.7, ...extra })); }
   glow(color, intensity = 2.2) { return this.track(new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: intensity, roughness: 0.3 })); }
   glass(color = 0x3a6a9a) { return this.track(new THREE.MeshPhysicalMaterial({ color, roughness: 0.05, metalness: 0.0, transmission: 0, transparent: true, opacity: 0.55, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.6 })); }
   cordage(color = 0x3b2a1a) { this._cord ??= this.matte(color, 0.92); return this._cord; }
@@ -414,12 +428,24 @@ export class ShipKit {
     if (weatherOpts) weather(g, weatherOpts);
     return this.mesh(g, mat);
   }
-  porthole(pos, normal, r, color, { rim = null, light = false } = {}) {
+  porthole(pos, normal, r, color, { rim = null, light = false, glass = false } = {}) {
     const n = V(normal).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     const disc = this.mesh(new THREE.CircleGeometry(r, 36), this._glowMat(color));
     disc.position.copy(V(pos)).addScaledVector(n, 0.03); disc.quaternion.copy(q); disc.castShadow = false;
     if (rim) { const t = this.mesh(new THREE.TorusGeometry(r * 1.05, r * 0.18, 10, 36), rim); t.position.copy(disc.position); t.quaternion.copy(q); }
+    if (glass) {
+      // a glazed pane: dark backing, a physical pane with a little transmission, a bright highlight
+      const backing = this.mesh(new THREE.CircleGeometry(r * 0.98, 32), this.matte(0x0a0d10, 0.5));
+      backing.position.copy(V(pos)).addScaledVector(n, 0.012); backing.quaternion.copy(q); backing.castShadow = false;
+      // one shared pane material: transmission would allocate a render target per material and leak
+      this._paneMat ??= this.track(new THREE.MeshPhysicalMaterial({ color: 0x2a3a44, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.62, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.6 }));
+      const pane = this._paneMat;
+      const g = this.mesh(new THREE.CircleGeometry(r * 0.86, 32), pane);
+      g.position.copy(V(pos)).addScaledVector(n, 0.05); g.quaternion.copy(q); g.castShadow = false;
+      const hl = this.mesh(new THREE.PlaneGeometry(r * 0.5, r * 0.22), this._glowMat(0xdfeaf2));
+      hl.position.copy(V(pos)).addScaledVector(n, 0.058).addScaledVector(new THREE.Vector3(0, 1, 0), r * 0.34); hl.quaternion.copy(q); hl.castShadow = false;
+    }
     if (light && this.lights.length < 4) {
       const L = new THREE.PointLight(color, 6, r * 14, 2);
       L.position.copy(V(pos)).addScaledVector(n, r * 2.5);
@@ -520,6 +546,46 @@ export class ShipKit {
     pupil.quaternion.copy(q); pupil.castShadow = false;
     if (rim) { const t = this.mesh(new THREE.TorusGeometry(r * 1.06, r * 0.22, 10, 28), rim); t.position.copy(P).addScaledVector(n, r * 0.5); t.quaternion.copy(q); }
     return P;
+  }
+
+  // Tapered curved strand: a smooth tube whose radius falls from r0 to ~0 along a quadratic arc. For
+  // whiskers, tendrils, antennae and hanging lines that must not read as a bent cylinder.
+  tendril(points, r0, r1, mat, { segs = 26, radial = 8, taper = 1.6, colorStain = null } = {}) {
+    const curve = new THREE.CatmullRomCurve3(points.map(V));
+    const pos = [], idx = [], uv = [];
+    const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs, p = curve.getPoint(t);
+      curve.getTangent(t, T);
+      N.crossVectors(T, up).normalize(); if (N.lengthSq() < 1e-6) N.set(1, 0, 0);
+      B.crossVectors(T, N).normalize();
+      const r = r1 + (r0 - r1) * Math.pow(1 - t, taper);
+      for (let j = 0; j < radial; j++) {
+        const a = (j / radial) * Math.PI * 2, c = Math.cos(a) * r, s2 = Math.sin(a) * r;
+        pos.push(p.x + N.x * c + B.x * s2, p.y + N.y * c + B.y * s2, p.z + N.z * c + B.z * s2);
+        uv.push(j / radial, t);
+      }
+    }
+    for (let i = 0; i < segs; i++) for (let j = 0; j < radial; j++) {
+      const a = i * radial + j, b = i * radial + ((j + 1) % radial), c2 = a + radial, d = b + radial;
+      idx.push(a, c2, b, b, c2, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    if (colorStain) {
+      // darken toward the root: enamel staining where a fang meets the gum
+      const n2 = g.attributes.position.count, col = new Float32Array(n2 * 3), c3 = new THREE.Color(colorStain);
+      const uv2 = g.attributes.uv;
+      for (let i = 0; i < n2; i++) {
+        const t = uv2.getY(i), k = Math.pow(1 - t, 3) * 0.85;
+        col[i * 3] = 1 + (c3.r - 1) * k; col[i * 3 + 1] = 1 + (c3.g - 1) * k; col[i * 3 + 2] = 1 + (c3.b - 1) * k;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
+    return this.mesh(g, mat);
   }
 
   // row of cone teeth hanging from points along a jaw line

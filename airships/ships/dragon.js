@@ -46,11 +46,12 @@ export default {
     },
   },
   build(k, THREE) {
-    const tar = k.wood(0x2b2622, { seed: 81, planks: 9, tar: 0.2 });
+    const tar = k.wood(0x453b30, { seed: 81, planks: 9, tar: 0.14 });
     const deck = k.wood(0x6a3b2a, { seed: 82, planks: 14 });
-    const red = k.wood(0x8a2219, { seed: 83, planks: 8 });
+    const red = k.wood(0x8f3a2b, { seed: 83, planks: 8 });
     const iron = k.metal(0x3a3a3c, { roughness: 0.5, metalness: 0.75 });
-    const plateIron = k.metal(0x4a4846, { plates: false, roughness: 0.45, metalness: 0.8 });
+    const plateIron = k.metal(0x6a6660, { plates: false, roughness: 0.42, metalness: 0.78 });
+    const plateDark = k.metal(0x4a4642, { plates: false, roughness: 0.5, metalness: 0.7 });
     const bone = k.matte(0xd8cfb6, 0.55);
     const horn = k.matte(0x5a5651, 0.6, { metalness: 0.3 });
     const redTrim = k.matte(0x9a2219, 0.55);
@@ -80,7 +81,8 @@ export default {
       weatherOpts: { dust: 0.1, grime: 0.5 },
     });
     // armour: a belt of overlapping riveted plates under the gunwale, a spiked iron wale, red trim
-    k.platesOn(H, { t0: 0.1, t1: 0.86, s0: 0.1, s1: 0.3, cols: 16, rows: 2, lift: 0.1, thick: 0.07, mat: plateIron, rivetMat: iron, seed: 12 }).material.side = THREE.DoubleSide;
+    k.platesOn(H, { t0: 0.08, t1: 0.88, s0: 0.09, s1: 0.24, cols: 18, rows: 2, lift: 0.13, thick: 0.08, mat: plateIron, rivetMat: bone, seed: 12 }).material.side = THREE.DoubleSide;
+    k.platesOn(H, { t0: 0.14, t1: 0.82, s0: 0.26, s1: 0.4, cols: 14, rows: 1, lift: 0.1, thick: 0.06, mat: plateDark, rivetMat: iron, seed: 13 }).material.side = THREE.DoubleSide;
     k.both((s) => {
       const sr = s > 0 ? 0.34 : 0.66, pts = [], barbs = [];
       for (let i = 0; i <= 36; i++) { const t = 0.08 + (0.84 * i) / 36; pts.push(H.at(t, sr).addScaledVector(H.normalAt(t, sr), 0.12)); }
@@ -90,6 +92,8 @@ export default {
         k.cone(0.13, L, p.clone().addScaledVector(n, 0.2), n.clone().multiplyScalar(0.7).add(new THREE.Vector3(0, 0.45, -0.75)), horn, 5);
       }
       k.strakeOn(H, s > 0 ? 0.41 : 0.59, 0.09, redTrim, { t0: 0.06, t1: 0.94 });
+      k.strakeOn(H, s > 0 ? 0.22 : 0.78, 0.05, redTrim, { t0: 0.09, t1: 0.9 });
+      for (let t2 = 0.16; t2 < 0.88; t2 += 0.055) k.cone(0.1, 0.55 + 0.35 * Math.sin(t2 * 31), H.at(t2, s > 0 ? 0.2 : 0.8), s > 0 ? [0.8, 0.55, -0.2] : [-0.8, 0.55, -0.2], redTrim, 5);
       k.strakeOn(B, s > 0 ? 0.04 : 0.96, 0.08, redTrim, { t0: 0.04, t1: 0.95 });
       k.tube([[s * 2.2, 2.5, -13], [s * 3.3, 1.5, -3], [s * 3.0, 1.4, 6], [s * 1.4, 1.5, 12]], 0.14, iron);
       for (let z = -11; z < 10; z += 1.2) k.cone(0.12, 0.9 + 0.5 * Math.abs(Math.sin(z * 1.7)), [s * (z < -9 ? 2.9 : 3.2), 1.6 + (z < -8 ? 0.4 : 0), z], [s * 0.6, 0.7, -0.7], horn, 5);
@@ -148,20 +152,20 @@ export default {
     k.cannon(deckAt(0.68, 0.10, 0.05), [0.2, 0.08, 1], iron, redTrim, 1.0);
 
     // two raked masts with torn black sails
-    const black = (seed) => ({ color: 0x353d3b, seed, seams: 7, seamAxis: 'u', stains: 0.25, edge: 0x141716, mottle: 0.16, streaks: 1.2, wear: 4, fade: 0.06, hem: 0.022 });
+    const black = (seed) => ({ color: 0x565a4e, seed, seams: 8, seamAxis: 'u', stains: 0.3, edge: 0x20241f, mottle: 0.2, streaks: 1.3, wear: 5, fade: 0.1, hem: 0.024, reef: 2 });
     const fore = [[0, 1.4, 4], [0, 21, -3]], main = [[0, 1.4, -5], [0, 30, -17]];
     k.spar(fore[0], fore[1], 0.26, 0.12, spar);
     k.spar(main[0], main[1], 0.34, 0.14, spar);
     k.spar([0, 1.6, 6], [0, 10, -10], 0.1, 0.08, spar);
     const fs = quadSail(k, {
       name: 'fore sail', brace: -0.45, tack: [0, 4.4, 3.4], clew: [0, 5.0, -9], peak: [0, 19.4, -12], head: [0, 20.2, -2.6],
-      camber: 0.05, bellyDir: [1, 0, 0], nu: 11, nv: 11, pins: { luff: 1, head: 1 }, slack: 1.03,
+      camber: 0.05, bellyDir: [1, 0, 0], nu: 12, nv: 13, battens: 7, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03, boltRope: ['luff', 'foot'],
       mask: tatter({ seed: 91, leech: 0.16, foot: 0.1, freq: 7, shred: { n: 7, depth: 0.36 }, holes: [[0.55, 0.55, 0.08], [0.3, 0.3, 0.05], [0.75, 0.8, 0.04], [0.42, 0.72, 0.03]] }),
       cloth: black(92), sparMat: spar, sparR: 0.12, headSpar: true,
     });
     const ms = quadSail(k, {
       name: 'main sail', brace: -0.5, tack: [0, 4.4, -5.6], clew: [0, 5.2, -23], peak: [0, 28.4, -28], head: [0, 29.0, -16.4],
-      camber: 0.05, bellyDir: [1, 0, 0], nu: 12, nv: 13, pins: { luff: 1, head: 1 }, slack: 1.03,
+      camber: 0.05, bellyDir: [1, 0, 0], nu: 13, nv: 14, battens: 8, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03, boltRope: ['luff', 'foot'],
       mask: tatter({ seed: 93, leech: 0.14, foot: 0.1, freq: 8, shred: { n: 8, depth: 0.34 }, holes: [[0.62, 0.6, 0.08], [0.4, 0.82, 0.05], [0.82, 0.35, 0.05], [0.25, 0.5, 0.03]] }),
       cloth: black(94), sparMat: spar, sparR: 0.13, headSpar: true,
     });
@@ -171,17 +175,22 @@ export default {
     k.spar([0, -1.8, -6], [0, -11.5, -17], 0.18, 0.08, spar);
     quadSail(k, {
       name: 'ventral fore', brace: -0.35, tack: [0, -2.2, 0.4], head: [0, -14.6, -9.2], peak: [0, -14, -10], clew: [0, -1.8, -6.0],
-      camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 11, pins: { luff: 1, foot: 1 },
+      camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 12, battens: 5, battenK: 0.55, pins: { luff: 1, foot: 1 }, boltRope: ['luff', 'foot'],
       mask: tatter({ seed: 95, leech: 0.16, freq: 6, shred: { n: 5, depth: 0.4 }, holes: [[0.5, 0.4, 0.07]] }), cloth: black(96), sparMat: spar, sparR: 0.1,
     });
     quadSail(k, {
       name: 'ventral aft', brace: -0.35, tack: [0, -1.9, -6.6], head: [0, -11.4, -17.2], peak: [0, -10.6, -18], clew: [0, -1.0, -13.5],
-      camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 10, pins: { luff: 1, foot: 1 },
+      camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 11, battens: 5, battenK: 0.55, pins: { luff: 1, foot: 1 }, boltRope: ['luff', 'foot'],
       mask: tatter({ seed: 97, leech: 0.16, freq: 6, shred: { n: 5, depth: 0.42 } }), cloth: black(98), sparMat: spar, sparR: 0.1,
     });
     k.rope(main[1], [0, 2.4, 22]); k.rope(fore[1], [0, 2.2, 24]);
     k.rope(main[1], [3, 1.6, -8]); k.rope(main[1], [-3, 1.6, -8]);
     k.rope(main[1], { m: ms, i: ms.nu, j: ms.nv });
+    // ribbed frames across the two big triangular working sails: tapered spars plus edge ropes
+    for (const s2 of [fs, ms]) for (let k2 = 1; k2 < 5; k2++) {
+      const f2 = k2 / 5;
+      k.rope({ m: s2, i: Math.round(s2.nu * f2), j: 0 }, { m: s2, i: Math.round(s2.nu * f2), j: s2.nv }, { color: 0x2a2018, slack: 1.02, radius: 0.03 });
+    }
     k.rope(fore[1], { m: fs, i: fs.nu, j: fs.nv });
     k.rope([0, -15, -9], [0, -0.6, 19]);
     k.pennant(main[1], [0, 0.2, -1], 4.5, { color: 0x151515, stripe: 0x7a1e18 });

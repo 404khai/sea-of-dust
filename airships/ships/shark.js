@@ -1,5 +1,6 @@
 import { quadSail, fanFin, tatter } from '../engine/sails.js';
 import * as S from '../engine/sculpt.js';
+import { rng } from '../engine/textures.js';
 
 // Shark-jaw junk brig after Jotade (2022).
 // Read: stubby tan plank hull with teal and gold trim, a riveted iron shark head prow with a teal
@@ -89,7 +90,7 @@ export default {
       k.tube([[s * 3.1, 2.5, -9.6], [s * 3.62, 1.4, -2], [s * 3.42, 1.4, 5], [s * 2.85, 1.6, 9]], 0.16, teal);
       k.tube([[s * 3.2, 1.9, -9.4], [s * 3.64, 0.8, -2], [s * 3.44, 0.8, 5], [s * 2.9, 1.0, 9]], 0.09, gold);
       for (let z = -6; z <= 5; z += 3.4) {
-        k.porthole([s * 3.62, -0.9, z], [s, 0, 0], 0.55, 0x1a1410, { rim: gold });
+        k.porthole([s * 3.62, -0.9, z], [s, 0, 0], 0.55, 0x1a1410, { rim: gold, glass: true });
       }
     });
     k.cabin({ profile: [[-11.6, 2.6], [-7.6, 2.0], [-7.6, 4.6], [-8.2, 5.2], [-11.0, 5.4], [-11.9, 4.8]], width: 6.2, mat: plank, trim: gold, bevel: 0.18 });
@@ -115,8 +116,26 @@ export default {
     };
     for (let z = 11.2; z < 19.6; z += 0.6) k.both((sd) => { const p = rim(skullF, z, sd, 2.6, -1); if (p) upT.push(p); });
     for (let z = 11.4; z < 18.6; z += 0.64) k.both((sd) => { const p = rim(jawF, z, sd, -1.0, 1); if (p) loT.push(p); });
-    k.fangs(upT, upT.map(() => [0, -1, 0.16]), { len: 1.15, r: 0.26, bend: 0.42, spread: 0.5, mat: bone, gumMat: k.matte(0x6a4238, 0.85), seed: 11 });
-    k.fangs(loT, loT.map(() => [0, 1, 0.22]), { len: 1.0, r: 0.25, bend: 0.4, spread: 0.5, mat: bone, gumMat: k.matte(0x6a4238, 0.85), seed: 12 });
+    // worked fang rows: tapered curved teeth with enamel staining at the root, slight inward roll,
+    // and a continuous gum ridge behind them rather than separate blocks
+    const gum = k.matte(0x6d3a33, 0.78);
+    const tooth = (p0, dir, len, rad, seed) => {
+      const D = new THREE.Vector3(...dir).normalize(), side = new THREE.Vector3().crossVectors(D, new THREE.Vector3(0, 0, 1)).normalize();
+      const a = p0.clone(), b = p0.clone().addScaledVector(D, len * 0.55).addScaledVector(side, len * 0.1 * Math.sign(p0.x || 1));
+      const c = p0.clone().addScaledVector(D, len).addScaledVector(side, len * 0.26 * Math.sign(p0.x || 1));
+      k.tendril([a, b, c], rad, rad * 0.02, bone, { segs: 8, radial: 7, taper: 0.75, colorStain: 0x7a6a4a });
+    };
+    const R3 = rng(77);
+    upT.map((p0) => new THREE.Vector3(p0.x * 0.84, p0.y - 0.05, p0.z)).forEach((p0) => tooth(p0, [p0.x * 0.1, -1, 0.16], 0.95 + R3() * 0.5, 0.2 + R3() * 0.07, 1));
+    loT.map((p0) => new THREE.Vector3(p0.x * 0.8, p0.y + 0.06, p0.z)).forEach((p0) => tooth(p0, [p0.x * 0.1, 1, 0.2], 0.85 + R3() * 0.45, 0.19 + R3() * 0.06, 2));
+    const gumLine = (pts, up2) => k.tube(pts.map((p) => p.clone().add(new THREE.Vector3(0, up2 * 0.16, 0.05))), 0.15, gum, { segs: 40, radial: 7 });
+    gumLine(upT, -1); gumLine(loT, 1);
+    // cavity: tongue, floor and a throat that recedes into shadow
+    const mouth = k.matte(0x4a1a16, 0.55);
+    k.loft({ mat: mouth, closeTop: true, stations: [
+      { z: 10.6, hw: 1.6, top: 0.4, bot: -1.3, wall: 0.8 }, { z: 13.5, hw: 1.7, top: 0.5, bot: -1.2, wall: 0.85 }, { z: 16.5, hw: 1.1, top: 0.6, bot: -0.7 }] });
+    k.mesh(new THREE.SphereGeometry(1.35, 20, 14), k.matte(0x6b2622, 0.42), { pos: [0, -0.35, 13.6], scale: [1.05, 0.42, 1.75] });
+    k.lathe([[0, 0], [0.95, 0], [0.8, 0.5], [0.45, 1]], [0, 0.1, 11.4], [0, 0.1, 9.6], k.matte(0x1a0b09, 0.9), 18);
     // bolts on the plate corners: probe out from the skull axis on the plating grid
     const bp = [], bn = [];
     for (const [F, cy, z0, z1, len, arc, org] of [[skullF, 2.4, 9.0, 19, 1.55, 0.62, 8.2], [jawF, -0.4, 9.4, 17.5, 1.5, 0.7, 8.6]])
