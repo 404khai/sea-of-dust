@@ -12,6 +12,7 @@ export default {
   length: 20,
   com: [0, 0, 0],
   view: { az: 58, el: 20, dist: 90, target: [3, 4, -2] },
+  calibration: { heelRad: 0.24 },
   build(k, THREE) {
     const wood = k.wood(0x8a5030, { seed: 2, planks: 10 });
     const deck = k.wood(0xa97a4e, { seed: 4, planks: 14 });
@@ -96,20 +97,20 @@ export default {
     const dorsalMask = tatter({ scallop: 0.07, battens: 7 });
     k.lathe([[0, 0], [0.75, 0], [0.7, 0.3], [0.45, 0.6], [0.5, 0.85], [0.3, 1]], [0, 3.0, -1.2], [0, 5.4, -1.2], brass, 18);
     fanFin(k, {
-      name: 'dorsal fin', pivot: [0, 5.2, -1.2], lead: [0, 1, 0.02], trail: [0, 0.08, -1], battens: 7, nv: 14, nu: 12,
-      radius: (v) => 21 - 9 * v ** 0.8, mask: dorsalMask, cloth: finCloth(3), sparMat: brass, sparR: 0.2, slack: 1.03,
+      name: 'dorsal fin', pivot: [0, 5.2, -1.2], lead: [0, 1, -0.62], trail: [0, -0.02, -1], battens: 7, nv: 14, nu: 12,
+      radius: (v) => 29 - 10 * v ** 0.8, mask: dorsalMask, cloth: finCloth(3), sparMat: brass, sparR: 0.2, slack: 1.03,
     });
     k.lathe([[0, 0], [0.7, 0], [0.6, 0.4], [0.45, 0.7], [0.3, 1]], [0, -2.0, -0.4], [0, -3.0, -0.4], brass, 18);
     fanFin(k, {
-      name: 'ventral fin', pivot: [0, -2.8, -0.4], lead: [0, -1, 0.25], trail: [0, -0.22, -1], battens: 6, nv: 12, nu: 11,
-      radius: (v) => 17 - 7 * v, mask: tatter({ scallop: 0.07, battens: 6 }), cloth: finCloth(5), sparMat: brass, sparR: 0.18, slack: 1.03,
+      name: 'ventral fin', pivot: [0, -2.8, -0.4], lead: [0, -1, -0.22], trail: [0, -0.12, -1], battens: 6, nv: 12, nu: 11,
+      radius: (v) => 24 - 8 * v, mask: tatter({ scallop: 0.07, battens: 6 }), cloth: finCloth(5), sparMat: brass, sparR: 0.18, slack: 1.03,
     });
 
     // long swept side wings with ribs; flex toward the tip
     k.both((s) => {
       wing(k, {
         name: s > 0 ? 'starboard wing' : 'port wing',
-        rootLE: [s * 2.6, 0.4, 2.0], tipLE: [s * 21, -1.6, -3.5], rootTE: [s * 2.6, 0.2, -7.5], tipTE: [s * 19.4, -1.7, -8.4],
+        rootLE: [s * 2.6, 0.4, 2.0], tipLE: [s * 27.5, -2.6, -9.5], rootTE: [s * 2.6, 0.2, -7.5], tipTE: [s * 25.8, -2.7, -12.8],
         curve: [0, 0.6, 1.0], flex: 0.3, nu: 8, nv: 16, battens: 5, battenK: 0.35,
         mask: tatter({ scallop: 0.12, battens: 5 }), cloth: { color: canvasCol, seed: 9 + s, seams: 1, stains: 0.4, seamAxis: 'u' },
         sparMat: brass, sparR: 0.2, slack: 1.02,
@@ -126,10 +127,10 @@ export default {
 
     // pennants at the fin and wing tips
     const pen = { color: 0x22304f, stripe: 0xeee6d2 };
-    k.pennant([0, 26.2, -0.8], [0.1, 0.05, -1], 5.5, pen);
-    k.pennant([0, -19.4, 3.6], [0.1, -0.05, -1], 4.5, pen);
-    k.pennant([20.8, -1.6, -4.6], [0.2, 0, -1], 4, pen);
-    k.pennant([-20.8, -1.6, -4.6], [-0.2, 0, -1], 4, pen);
+    k.pennant([0, 29.8, -16.5], [0.1, 0.05, -1], 5.5, pen);
+    k.pennant([0, -26.1, -5.6], [0.1, -0.05, -1], 4.5, pen);
+    k.pennant([27.3, -2.6, -10.4], [0.2, 0, -1], 4, pen);
+    k.pennant([-27.3, -2.6, -10.4], [-0.2, 0, -1], 4, pen);
     k.pennant([-9.5, -5.8, 11.5], [0, 0, -1], 3, pen);
 
     // standing rigging: fin tips to bow and stern

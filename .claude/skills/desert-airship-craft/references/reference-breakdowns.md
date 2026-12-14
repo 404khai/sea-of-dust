@@ -398,3 +398,33 @@ need finer grids; no ship uses it yet.
 **Gallery.** `airships/gallery.html` shows each reference beside its hero render, with a one-line
 note and a link into the wind tunnel.
 
+---
+
+## Round 10: sockets, anatomy, rigging hardware, wing span, shredded tongues
+
+**Root cause of the lost Wyrm tongues.** Round 8's loose-thread change left every pixel outside the
+tear mask opaque. Only the per-cell geometry cut the cloth, so each tear came out as a rectangular
+bite at the cell size. This hit every tattered sail on every ship, not just the Wyrm's. The threads
+now sit on their own layer, and outside the mask only they keep alpha. The Wyrm's shred uses
+`gap: 0.8, taper: 0.7, ragged: 0.22` with `leech: 0.05`.
+
+**Shark jaw.** The skull and jaw factories probe their own rims, cut a socket and a gum collar at
+each point, and return the points as `sockets`. The fangs are rooted 0.12 m into those pits. The
+old gum tube is gone.
+
+**Manta head.**
+- The scales are graded: fine (0.34 m) near the face and coarse (0.66 m) on the crown.
+- The eye ring and cere are bare.
+- There are brow ridges, a culmen ridge along the bill, a horn-dark hook tip, slit nostrils, and a
+  probed gape line.
+
+**Rigging hardware.**
+- Rigging blocks are generated automatically on every running line.
+- `k.bowsprit` is fitted on the Wyrm, with a jib-boom, cap, dolphin striker and martingale, and the
+  forestay now leads to the jib-boom end.
+- `k.helm` is fitted on the shark, Wyrm, Trident and Ash Dhow.
+
+**Dauntless.** The fan fins are now r 29 (dorsal) and r 24 (ventral), both raked aft. The side
+wings run out to 27.5 m. Silhouette IoU went from 0.469 to 0.511, measured double-sided both times,
+and wind-on heel was recalibrated to 7.2°.
+

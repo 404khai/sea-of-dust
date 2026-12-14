@@ -241,7 +241,7 @@ function renderFrame() {
   } else renderer.render(scene, camera);
 }
 const tmpSize = new THREE.Vector2();
-const SIL_MAT = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const SIL_MAT = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
 function silRender() {
   const kids = scene.children, vis = kids.map((o) => o.visible);
   for (const o of kids) o.visible = o === ship.root;

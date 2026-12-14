@@ -230,10 +230,11 @@ export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams 
     for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (!dist[i]) continue; let v = dist[i]; if (x < w - 1) v = Math.min(v, dist[i + 1] + 1); if (y < h - 1) v = Math.min(v, dist[i + w] + 1); dist[i] = v; }
     // loose threads: short strokes crossing the tear edge, so a rip reads as frayed weave rather
     // than a punched hole (drawn after the mask, only just outside it)
-    g.globalAlpha = 0.9;
+    const [, tg] = canvas(w, h);
+    tg.globalAlpha = 0.9;
     for (let n = 0; n < 900; n++) {
       const x = Math.floor(r() * w), y = Math.floor(r() * h), o = (y * w + x) * 4;
-      if (inside[y * w + x] || d[o + 3] !== 0) continue;
+      if (inside[y * w + x]) continue;
       let near = false;
       for (let k2 = 1; k2 <= 4 && !near; k2++) for (let a2 = 0; a2 < 8; a2++) {
         const xx = x + Math.round(Math.cos(a2) * k2), yy = y + Math.round(Math.sin(a2) * k2);
@@ -241,14 +242,15 @@ export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams 
       }
       if (!near) continue;
       const ang = r() * Math.PI * 2, len = 2 + r() * 7;
-      g.strokeStyle = `rgba(${ink === '8,8,8' ? '200,195,185' : '40,30,20'},${0.35 + r() * 0.5})`;
-      g.lineWidth = 0.8 + r() * 0.7;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke();
+      tg.strokeStyle = `rgba(${ink === '8,8,8' ? '200,195,185' : '40,30,20'},${0.35 + r() * 0.5})`;
+      tg.lineWidth = 0.8 + r() * 0.7;
+      tg.beginPath(); tg.moveTo(x, y); tg.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); tg.stroke();
     }
-    g.globalAlpha = 1;
+    // outside the mask only the thread strokes survive; everything else is cut by alphaTest
+    const td = tg.getImageData(0, 0, w, h).data;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, o = i * 4;
-      if (!inside[i]) { if (d[o + 3] === 0) continue; }
+      if (!inside[i]) { d[o] = td[o]; d[o + 1] = td[o + 1]; d[o + 2] = td[o + 2]; d[o + 3] = td[o + 3]; continue; }
       const near = dist[i];
       if (near > 0 && near <= R) { const k = 0.4 + 0.6 * (near / R); const n = 0.8 + 0.4 * hashNoise(x * 0.37 + y * 0.11, seed); d[o] *= k * n; d[o + 1] *= k * n * 0.95; d[o + 2] *= k * n * 0.9; }
     }

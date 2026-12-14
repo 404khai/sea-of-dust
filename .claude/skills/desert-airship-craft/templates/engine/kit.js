@@ -6,6 +6,16 @@ import { buildSculpt } from './sculpt.js';
 
 const V = (a) => (a && a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
 const UP = new THREE.Vector3(0, 1, 0);
+// concatenate non-indexed geometries that share position/normal/uv (small turned assemblies)
+const mergeSimple = (geos) => {
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const parts = geos.map((g) => g.attributes[name].array), n = parts.reduce((t, a) => t + a.length, 0), arr = new Float32Array(n);
+    let o = 0; for (const a of parts) { arr.set(a, o); o += a.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, name === 'uv' ? 2 : 3));
+  }
+  return out;
+};
 
 function catmull(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
@@ -786,8 +796,12 @@ export class ShipKit {
     return set;
   }
   // rope between two anchors; an anchor is a local point [x,y,z] or { m, i, j } on a membrane
-  rope(a, b, { color = 0x2a1d12, slack = 1.015, segs = 8, radius = 0.045, strands = 3 } = {}) {
+  // block: 'auto' puts a rigging block at both ends of a running line (exactly one end on a
+  // membrane: sheets, halyards, clew lines); true forces both ends, false none
+  rope(a, b, { color = 0x2a1d12, slack = 1.015, segs = 8, radius = 0.045, strands = 3, block = 'auto' } = {}) {
     const r = { a, b, segs, slack, rest: 0, strands, radius };
+    const onM = (e) => !Array.isArray(e) && !e.isVector3;
+    if (block === true || (block === 'auto' && onM(a) !== onM(b))) { this._blockCount = (this._blockCount ?? 0) + 2; r.blocks = true; }
     const pa = this._anchor(a, new THREE.Vector3()), pb = this._anchor(b, new THREE.Vector3());
     r.rest = pa.distanceTo(pb) * slack;
     const g = new THREE.BufferGeometry();
@@ -876,12 +890,82 @@ export class ShipKit {
       r.line.geometry.attributes.position.needsUpdate = true;
     }
     this.maxRopeTension = maxT;
+    if (this._blockCount) this._updateBlocks(a, b, d, q, s, m4);
+  }
+  // instanced rigging blocks: a shell oriented along the line, set 0.3 m in from each end
+  _updateBlocks(a, b, d, q, s, m4) {
+    if (!this._blocks) {
+      this._blockGeo ??= new THREE.SphereGeometry(1, 10, 8);
+      this._blockMat ??= this.matte(0x3e2a18, 0.7);
+      this._blocks = new THREE.InstancedMesh(this._blockGeo, this._blockMat, this._blockCount);
+      this._blocks.castShadow = true; this._blocks.frustumCulled = false;
+      this.root.add(this._blocks);
+    }
+    let k = 0;
+    for (const r of this.ropes) {
+      if (!r.blocks) continue;
+      this._anchor(r.a, a); this._anchor(r.b, b);
+      d.subVectors(b, a); const L = d.length() || 1e-4; d.divideScalar(L);
+      q.setFromUnitVectors(UP, d);
+      const sz = Math.min(1, 0.6 + (r.radius ?? 0.045) * 8);
+      s.set(0.15 * sz, 0.27 * sz, 0.1 * sz);
+      const off = Math.min(0.3, L * 0.2);
+      m4.compose(a.clone().addScaledVector(d, off), q, s); this._blocks.setMatrixAt(k++, m4);
+      m4.compose(b.clone().addScaledVector(d, -off), q, s); this._blocks.setMatrixAt(k++, m4);
+    }
+    this._blocks.instanceMatrix.needsUpdate = true;
+  }
+  // Ship's wheel on a binnacle post: rim, inner ring, hub and turned spokes that run past the rim
+  // as handles. pos is the hub centre, axis the axle direction, post the drop to the deck.
+  helm(pos, { axis = [0, 0, 1], r = 0.75, spokes = 8, mat, trim = null, post = 1.0 } = {}) {
+    const P = V(pos), A = V(axis).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), A);
+    const parts = [new THREE.TorusGeometry(r, r * 0.075, 8, 40), new THREE.TorusGeometry(r * 0.5, r * 0.04, 6, 28)];
+    for (let i = 0; i < spokes; i++) {
+      const g = new THREE.LatheGeometry([[0.0, 0], [r * 0.05, 0], [r * 0.04, 0.55], [r * 0.045, 0.75], [r * 0.03, 0.8], [r * 0.055, 0.92], [r * 0.04, 1.02], [0, 1.03]].map(([x, y]) => new THREE.Vector2(x, y * r * 1.3)), 8);
+      g.rotateZ((i / spokes) * Math.PI * 2);
+      parts.push(g);
+    }
+    const hub = new THREE.CylinderGeometry(r * 0.15, r * 0.15, r * 0.3, 16); hub.rotateX(Math.PI / 2); parts.push(hub);
+    const flat = parts.map((g) => (g.index ? g.toNonIndexed() : g));
+    const wheel = mergeSimple(flat);
+    new Set([...parts, ...flat]).forEach((g) => g.dispose());
+    const w = this.mesh(wheel, mat); w.position.copy(P); w.quaternion.copy(q);
+    const axle = P.clone().addScaledVector(A, -r * 0.35);
+    this.spar(axle.clone().add(new THREE.Vector3(0, -(post + r * 0.1), 0)), axle.clone().add(new THREE.Vector3(0, r * 0.12, 0)), r * 0.16, r * 0.12, trim ?? mat, 10);
+    this.box([r * 0.7, r * 0.12, r * 0.7], axle.clone().add(new THREE.Vector3(0, -post - r * 0.06, 0)).toArray(), trim ?? mat);
+    this.spar(axle, P.clone().addScaledVector(A, r * 0.18), r * 0.06, r * 0.06, trim ?? mat, 8);
+    return w;
+  }
+  // Bowsprit: tapered spar with iron bands, a cap, a jib-boom run out above it, a dolphin striker
+  // hanging below, and the standing rigging that holds it down (martingale, back ropes, bobstay).
+  // Returns the jib-boom end for a jib or a forestay.
+  bowsprit(base, tip, { r0 = 0.3, r1 = 0.16, mat, bandMat = null, jib = 0.45, striker = 0.3, stem = null, ropeColor = 0x2a1d12 } = {}) {
+    const B = V(base), T = V(tip), D = T.clone().sub(B), L = D.length(), Dn = D.clone().normalize();
+    const side = new THREE.Vector3().crossVectors(Dn, UP).normalize(), up = new THREE.Vector3().crossVectors(side, Dn).normalize();
+    this.spar(B, T, r0, r1, mat, 12);
+    const band = bandMat ?? mat;
+    for (const f of [0.18, 0.46, 0.72]) {
+      const t = this.mesh(new THREE.TorusGeometry((r0 + (r1 - r0) * f) * 1.08, Math.max(0.03, r0 * 0.12), 6, 16), band);
+      t.position.copy(B).addScaledVector(D, f); t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), Dn);
+    }
+    const jb0 = B.clone().addScaledVector(D, 0.62).addScaledVector(up, r1 * 2.1), jb1 = T.clone().addScaledVector(Dn, L * jib).addScaledVector(up, r1 * 2.1);
+    this.spar(jb0, jb1, r1 * 0.8, r1 * 0.35, mat, 10);
+    const cap = this.mesh(new RoundedBoxGeometry(r1 * 2.6, r1 * 4.6, r1 * 1.6, 2, r1 * 0.3), band);
+    cap.position.copy(T).addScaledVector(up, r1 * 1.05); cap.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, Dn));
+    const sTop = B.clone().addScaledVector(D, 0.9), sBot = sTop.clone().addScaledVector(UP, -L * striker);
+    this.spar(sTop, sBot, r1 * 0.6, r1 * 0.4, band, 8);
+    this.rope(jb1, sBot, { color: ropeColor, slack: 1.004, block: false });
+    this.rope(T, sBot, { color: ropeColor, slack: 1.004, block: false });
+    this.both((s2) => this.rope(sBot, B.clone().addScaledVector(side, s2 * r0 * 4).addScaledVector(UP, -r0), { color: ropeColor, slack: 1.002, block: false }));
+    if (stem) this.rope(B.clone().addScaledVector(D, 0.75), V(stem), { color: ropeColor, slack: 1.004, radius: 0.06, block: false });
+    return jb1;
   }
 
   dispose() {
     this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     for (const m of this.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); }
-    this._sparGeo.dispose();
+    this._sparGeo.dispose(); this._blockGeo?.dispose();
     this._rivetGeo?.dispose(); this._postGeo?.dispose(); this._studGeo?.dispose();
     for (const s of this.dynSpars) s.mesh.dispose();
   }
