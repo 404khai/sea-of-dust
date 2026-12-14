@@ -152,7 +152,7 @@ export default {
     k.cannon(deckAt(0.68, 0.10, 0.05), [0.2, 0.08, 1], iron, redTrim, 1.0);
 
     // two raked masts with torn black sails
-    const black = (seed) => ({ color: 0x565a4e, seed, seams: 8, seamAxis: 'u', stains: 0.3, edge: 0x20241f, mottle: 0.2, streaks: 1.3, wear: 5, fade: 0.1, hem: 0.024, reef: 2 });
+    const black = (seed) => ({ color: 0x484a41, seed, seams: 8, seamAxis: 'u', stains: 0.3, edge: 0x20241f, mottle: 0.2, streaks: 1.3, wear: 5, fade: 0.04, hem: 0.024, reef: 2, translucency: 0.22 });
     const fore = [[0, 1.4, 4], [0, 21, -3]], main = [[0, 1.4, -5], [0, 30, -17]];
     k.spar(fore[0], fore[1], 0.26, 0.12, spar);
     k.spar(main[0], main[1], 0.34, 0.14, spar);
@@ -167,7 +167,7 @@ export default {
       name: 'main sail', brace: -0.5, tack: [0, 4.4, -5.6], clew: [0, 5.2, -23], peak: [0, 28.4, -28], head: [0, 29.0, -16.4],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 13, nv: 14, battens: 8, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03, boltRope: ['luff', 'foot'],
       mask: tatter({ seed: 93, leech: 0.14, foot: 0.1, freq: 8, shred: { n: 8, depth: 0.34 }, holes: [[0.62, 0.6, 0.08], [0.4, 0.82, 0.05], [0.82, 0.35, 0.05], [0.25, 0.5, 0.03]] }),
-      cloth: black(94), sparMat: spar, sparR: 0.13, headSpar: true,
+      cloth: { ...black(94), patches: [{ u: 0.5, v: 0.5, w: 0.3, h: 0.22, color: 0x3b3d35 }, { u: 0.14, v: 0.72, w: 0.16, h: 0.14, color: 0x33352e }] }, sparMat: spar, sparR: 0.13, headSpar: true,
     });
     
     // ventral fin-masts

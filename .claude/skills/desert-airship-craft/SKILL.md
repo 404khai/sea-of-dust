@@ -249,6 +249,10 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   - `holes` for shot-through canvas
   - `shred: { n, depth }` for shredded leech strips (the Wyrm Corsair's black sails): wedge-shaped
     rips whose gaps widen toward the edge so the leech hangs in tapering tongues.
+- **Tears must fray.** `sailCloth` draws loose threads crossing every tear edge (short strokes just
+  outside the mask, after the mask pass), and a stitched repair is a `patches` entry with a darker
+  cloth colour: the dashed stitch outline is already drawn. A hole with a clean edge reads as a
+  punched hole.
 - **Canvas is sewn, not a decal.** `sailCloth` paints panel tone variation, double-stitched seams,
   sewn hems on every surviving edge, triangular corner reinforcement patches with stitching, reef
   points, mottling, drip streaks under seams and battens, sun-fade toward the head, and a frayed,
@@ -278,7 +282,7 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 | Surface | Helper | Calibration |
 | --- | --- | --- |
 | Timber hull, deck, spars | `k.wood(hex, { seed, planks, tar })` | 1024² albedo (grain following the plank, flat-sawn arcs, knots with rings, treenail nails beside butt joints, tar seams with a bleached lip, sun-bleached plank tops), plus normal and roughness maps from the same layout; metalness ≈ 0, no clearcoat |
-| Sail canvas | `k.cloth({ color, seams, seamAxis, stains, stencil, patches, stripes, mask, translucency })` | roughness 0.88, double-sided, shadowSide double, alphaTest 0.5, plus thin-sheet translucency (0.45): light hitting the far face is transmitted, tinted by the cloth, so backlit sails glow and battens and stencils show as shadows. Don't fake it with emissive. |
+| Sail canvas | `k.cloth({ color, seams, seamAxis, stains, stencil, patches, stripes, mask, translucency, sheen })` | roughness 0.88, double-sided, shadowSide double, alphaTest 0.5, plus thin-sheet translucency (0.45): light hitting the far face is transmitted, tinted by the cloth, so backlit sails glow and battens and stencils show as shadows. Don't fake it with emissive. Keep `translucency` at 0.2–0.3 on dark cloth and 0.4–0.5 on pale canvas: too much and a backlit sail flattens into a glowing sheet. Cloth is a `MeshPhysicalMaterial` with `sheen` and a 0.85 strength weave normal, so billow reads through shading and a calm sail still shows weave. |
 | Iron and armour plate | `k.metal(hex, { plates: true, rust })` | 1024² albedo with per-plate tone, rust blooms, scratches, worn seam lips and highlighted rivets, plus plate seams and rivet bumps in the normal map and blotchy roughness; metalness 0.45–0.75 |
 | Brass and bronze | `k.brass(hex)` | roughness 0.42, metalness 0.9, grit normal |
 | Paint, bone, cordage | `k.matte(hex, rough)` / `k.cordage()` | roughness ≥ 0.55 (cordage 0.9), grit normal |
@@ -402,8 +406,9 @@ node .claude/skills/desert-airship-craft/scripts/fps.mjs --ships dauntless,tride
 node .claude/skills/desert-airship-craft/scripts/capture.mjs --hero --ships dauntless,shark --out renders/hero
 ```
 
-`--hero` adds a 1440² 3/4 close-up per ship (`__hero()` frames the ship's own bounding box at 1.35× its
-largest dimension). Keep a hero set in every round's renders: it is the only view that shows faceting,
+`--hero` adds a 1440² 3/4 close-up per ship. `__hero()` starts from the ship's own reference framing
+(its `view.az`/`view.el`) lifted six degrees and framed on the ship's bounding box at 1.32× its largest
+dimension, so a hero shot compares fairly against the reference rather than against a made-up angle. Keep a hero set in every round's renders: it is the only view that shows faceting,
 flat teeth, tiled UVs and identical bolts, and it is where quality regressions appear first.
 
 It reports the average frame rate, the worst frame, the physics cost per step, and — for any frame
@@ -511,6 +516,13 @@ Typical moves that closed the gap on the reference ships:
   plank tint; without those, no amount of texture hides it.
 - **Flat extruded fins.** A `panel` oar or fore-fin is visibly a slab. Use `k.fin` (tapered, cambered,
   bent, twisted) and give the oar a rowlock collar.
+- **A fin that never meets air.** A fin built as a rigid solid is only right when it is armour. Anything
+  that catches wind (oars, pectoral fins, steering vanes) belongs in the membrane system: `wing` or
+  `fanFin` with a leading-edge spar, ribs fanning aft, a scalloped trailing edge and camber — so it
+  flexes and pushes the hull like every other surface.
+- **Flat AO.** Baking dust and grime per vertex is free, but crevice darkening also has to reach the
+  albedo: raise the mottle and the per-plank/plate tint variation, and give props their own stronger
+  dust (`weather(g, { dust: 0.6 })`) so crates sit in the sand they are standing on.
 - **Sculpt seams and lumps.** A hard `union` (k = 0) of two ellipsoids leaves a crease that reads as
   a modelling error; use k = 0.3–1.2 for organic blends, and only 0.05–0.2 where a plate edge or a
   bone joint should stay crisp. Metal wants `plating` + `hammered`; skin wants neither.
