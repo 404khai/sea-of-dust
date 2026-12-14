@@ -3,7 +3,7 @@
 //   node scaffold.mjs <targetDir> [--three 0.187.0] [--force]
 // Copies templates/app + templates/engine, then vendors Three.js (module build + the addons the shell uses)
 // into <targetDir>/vendor/three via `npm pack` (build-time network only; runtime stays offline).
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -21,7 +21,7 @@ if (existsSync(join(target, 'main.js')) && !force) { console.error(`${target} al
 mkdirSync(target, { recursive: true });
 cpSync(join(tpl, 'app'), target, { recursive: true, force });
 cpSync(join(tpl, 'engine'), join(target, 'engine'), { recursive: true, force });
-if (existsSync(join(target, 'ships', '_template.js')) && !existsSync(join(target, 'ships', 'myship.js'))) renameSync(join(target, 'ships', '_template.js'), join(target, 'ships', 'myship.js'));
+if (existsSync(join(target, 'ships', '_template.js')) && !existsSync(join(target, 'ships', 'myship.js'))) cpSync(join(target, 'ships', '_template.js'), join(target, 'ships', 'myship.js'));
 
 const vendor = join(target, 'vendor', 'three');
 if (!existsSync(join(vendor, 'three.module.js')) || force) {
@@ -41,4 +41,4 @@ if (!existsSync(join(vendor, 'three.module.js')) || force) {
     for (const n of names) cpSync(join(tmp, 'package', 'examples', 'jsm', dir, `${n}.js`), join(vendor, 'addons', dir, `${n}.js`));
   }
 }
-console.log(`scaffolded ${target}\n  next: edit ships/*.js, list them in ships/index.js, then\n  node ${join(here, 'serve.mjs')} ${dirname(target)} 5317`);
+console.log(`scaffolded ${target}\n  next: fill in ships/myship.js (rename it and its id), list it in ships/index.js, then\n  PORT=5317 node ${join(here, 'serve.mjs')} ${dirname(target)}   # and pass the same PORT to the gates`);

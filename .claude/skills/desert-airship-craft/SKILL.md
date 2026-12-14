@@ -18,6 +18,7 @@ actually went wrong.
 desert-airship-craft/
   SKILL.md                         this procedure
   references/
+    api-cheatsheet.md              every builder's signature: ship fields, kit, sails, SDF sculpt
     reference-breakdowns.md        silhouette reads + build notes for the 7 reference ships
     aerodynamics-and-rigging.md    the maths: wind field, lift/drag, Verlet cloth, hull springs
   templates/
@@ -25,7 +26,7 @@ desert-airship-craft/
                                    textures.js sculpt.js bakes.js post.js
                                    (needs vendor/three/addons: OrbitControls, RoundedBoxGeometry, GTAO,
                                    bloom, output, ShaderPass)
-    app/                           index.html style.css main.js ships/index.js ships/_template.js ships/baked/
+    app/                           index.html style.css main.js gallery.html gallery/ ships/index.js ships/_template.js ships/baked/
   scripts/
     scaffold.mjs                   copy app + engine into a folder and vendor Three.js
     serve.mjs                      zero-dependency static server, 127.0.0.1 only
@@ -33,7 +34,7 @@ desert-airship-craft/
     capture.mjs                    headless Chrome renders (wind off / on / --stress / --hero) + runtime QA gate
     fps.mjs                        real (visible) Chrome window frame-rate + physics-cost gate
     bake.mjs                       bake every ship's SDF sculpts to ships/baked/*.bin (--check for CI)
-    silhouettes.mjs                silhouette-fidelity gate: best-fit camera search, reference IoU + overlay
+    silhouettes.mjs                silhouette fidelity: best-fit camera search, reference IoU + overlay (report-only unless --min)
 ```
 
 ## Hard rules
@@ -55,8 +56,11 @@ Work through the steps in order. Each step ends in something you can check.
 
 ### 1. Read the reference and write the silhouette read
 
-Open the image and fill in the header comment of `templates/app/ships/_template.js` *before any
-geometry*:
+Scaffold first (step 2), then open the image and fill in the header comment of your app's
+`ships/myship.js` (scaffold copies it from `ships/_template.js`, which it also keeps for the next
+ship) *before any geometry*. Rename the file and its `id` to your ship. Keep
+[references/api-cheatsheet.md](references/api-cheatsheet.md) open while you build: it lists every
+builder's signature, so you never need to read the engine source.
 
 - **Hull**: overall length, fattest beam, sheer line (where is it tall, where is it low), prow
   shape (canopy, beak, jaw, spike, hook), and stern shape.
@@ -84,9 +88,17 @@ Scale: pick the hull length first (most references read as 20–45 m) and measur
 ### 2. Scaffold (once per project)
 
 ```bash
-node .claude/skills/desert-airship-craft/scripts/scaffold.mjs airships   # app + engine + vendored three
-node .claude/skills/desert-airship-craft/scripts/serve.mjs . 5317        # http://127.0.0.1:5317/airships/
+node .claude/skills/desert-airship-craft/scripts/scaffold.mjs airships   # app + engine + vendored three + gallery.html
+PORT=5317 node .claude/skills/desert-airship-craft/scripts/serve.mjs .   # http://127.0.0.1:5317/airships/
 ```
+
+- **Scaffold needs three.js once.** It runs `npm pack three@0.187.0` to vendor three.js. That needs
+  the network or a warm npm cache (`npm_config_offline=true` forces the cache). After that the app
+  is fully offline.
+- **One port per app, always set.** `capture.mjs`, `fps.mjs` and `silhouettes.mjs` take `--base` or
+  read `PORT` (the variable `serve.mjs` reads), and default to 5317. If another app already serves
+  5317, export a different `PORT` for both the server and the gates. Otherwise the gates silently
+  test the other app.
 
 Keep the reference images in a folder the server can reach (for example `references/` next to the
 app) so the HUD can show them beside the model.
@@ -201,7 +213,7 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
   so weathering multiplies on top). `this.sculpts.skull().sdf` is available in `build` for probing:
   `S.probe(sdf, from, dir)` returns the hit point and outward normal, which is how teeth are placed
   on the jaw rims and bolts on plate corners without hand-typed coordinates.
-- **Bake, don't mesh at runtime.** `node scripts/bake.mjs airships` writes
+- **Bake, don't mesh at runtime.** `node .claude/skills/desert-airship-craft/scripts/bake.mjs airships` writes
   `ships/baked/<id>.<name>.bin` (quantised positions, i8 normals, u8 albedo, small header with the
   source hash). `engine/bakes.js` loads them before the first ship builds; a stale or missing bake
   falls back to meshing live with a console warning. `bake.mjs --check` fails CI on a stale bake.
@@ -327,6 +339,11 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   - Where a sail hides it at the hero framing (the Wyrm), or the ship is too small in frame to
     resolve it (the Dhow), or the hero crop cuts the stern off (the Trident), leave it off: an
     unseen wheel costs draw calls and adds nothing.
+- **Cheated concept views.** Concept art often shows both fans and both wings face-on at once,
+  which no real camera can see. Quad sails take `brace`; fans and wings don't. Instead, rotate a
+  `fanFin`'s `lead`/`trail` vectors toward the camera (rake), and lift wing tips (dihedral) until
+  the far wing shows its face. Check the near wing too: too much dihedral turns it edge-on. Judge
+  by the IoU overlay *and* by eye.
 - **Brace sails to show their face.** `quadSail({ brace })` swings a sail about its own luff, the
   mast it hangs on, like bracing a yard. Concept art almost always shows sails partly face-on;
   a centre-plane sail seen from three-quarters reads as a sliver.
@@ -453,9 +470,12 @@ Run every gate after each ship change:
 ```bash
 node .claude/skills/desert-airship-craft/scripts/bake.mjs airships --check   # every sculpt baked and fresh
 node .claude/skills/desert-airship-craft/scripts/check.mjs airships
-node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:5317/airships/ \
-     --out renders --ships dauntless,trident --leak
+node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:$PORT/airships/ \
+     --out renders --ships dauntless,trident --stress --leak
 ```
+
+The `-stress` heel reads −40.1° on every ship. That is the hull body's roll limit at 35 m/s with a
+180° reversal, and it is expected: the stress gate checks NaN, errors and leaks, not attitude.
 
 `capture.mjs` loads `?ship=<id>&manual=1&warm=N`, which runs N fixed ticks with no animation loop,
 then captures `<id>-wind-off.png` and `<id>-wind-on.png` and writes `qa-report.json`. It fails on any
@@ -470,13 +490,15 @@ of the following:
 Then measure frame rate in a real, visible Chrome window (headless numbers are meaningless):
 
 ```bash
-node .claude/skills/desert-airship-craft/scripts/fps.mjs --ships dauntless,trident --min 60
-node .claude/skills/desert-airship-craft/scripts/capture.mjs --hero --ships dauntless,shark --out renders/hero
+node .claude/skills/desert-airship-craft/scripts/fps.mjs --base http://127.0.0.1:$PORT/airships/ --ships dauntless,trident --min 60
+node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:$PORT/airships/ --hero --ships dauntless,shark --out renders/hero
 ```
 
 A ship whose identifying feature sits at the edge of its bounding box (a prow beyond long stern spars,
 or a sail plan wider than the hull) can set `hero: { k, shift }` on its definition. `k` replaces the
-1.32× framing distance (1.5–1.6 shows the whole ship), and `shift` moves the target in metres. The
+1.32× framing distance (1.5–1.75 shows the whole ship; big fins or wings need the upper end), and
+`shift` moves the target in metres. The hero runs with airflow streaks off (`flow=0`): at 1440² the
+streaks read as rain on the gallery card. The
 gallery card *is* the hero render, so a cropped prow is a gallery defect.
 
 `--hero` adds a 1440² 3/4 close-up per ship. `__hero()` starts from the ship's own reference framing
@@ -502,7 +524,8 @@ hangs with no output, the dev server has died: check that port 5317 answers befo
 
 ### 8a. Gallery page (deliverable)
 
-`airships/gallery.html` is the hand-off page: one card per entry in `SHIPS`, with the reference image
+`airships/gallery.html` is the hand-off page, and scaffold copies a ready template of it. Set a
+one-line `note` on each ship definition, and drop `gallery/<id>.png` files in. The page is one card per entry in `SHIPS`, with the reference image
 on the left, `gallery/<id>.png` (the hero render resized to 900 px) on the right, the archetype, a
 one-line note, and a link to `./?ship=<id>`. It imports `ships/index.js`, so it **needs the same
 import map as `index.html`**. Without it the module fails silently and the page renders as empty
@@ -515,7 +538,7 @@ or headless screenshots come out blank. Refresh `gallery/*.png` from the round's
 Shape mismatch is the thing critique, not colour. Measure it:
 
 ```bash
-node .claude/skills/desert-airship-craft/scripts/silhouettes.mjs --ships shark,ashdhow --out renders/iou
+node .claude/skills/desert-airship-craft/scripts/silhouettes.mjs --base http://127.0.0.1:$PORT/airships/ --ships shark,ashdhow --out renders/iou
 ```
 
 For each ship it loads `?silhouette=1` (a flat black, **double-sided** ship on an alpha background,
@@ -523,9 +546,15 @@ with no ground, sky, fog or post. A one-sided override culls every sail seen fro
 the Dauntless lost its whole dorsal fin that way until round 10),
 renders the alpha silhouette, thresholds the reference against the colours found on its own border (so
 white paper, caption bands, painted skies and corner emblems drop out), keeps the largest connected
-component, crops both images to their bounding boxes, and searches ±45° of azimuth and five elevations
-for the camera that fits best. It prints IoU per ship, writes `<ship>-iou.png` (red = render only, blue
-= reference only, dark = overlap) and `silhouette-iou.json`, and exits non-zero below `--min`.
+component, crops both images to their bounding boxes, and searches the ship's `view.az` ±60° in 15°
+steps across seven elevations (−16° to 44°) for the camera that fits best. It prints IoU per ship,
+writes `<ship>-iou.png` (red = render only, blue = reference only, dark = overlap) and
+`silhouette-iou.json`. Without `--min` it only reports. Pass `--min` (a floor you measured earlier)
+to make it a gate. Two consequences of the grid:
+- It starts from `view.az`, so changing `view.az` alone can move the score. Compare rounds with the
+  same `view`.
+- When the best fit sits on the edge of the grid (el −16° or 44°, or ±60°), the true optimum is
+  outside it, and the number is a lower bound.
 
 How to read the numbers:
 - **0.90 is only reachable against an orthographic, clean-background reference.** Illustrated concept
@@ -628,7 +657,8 @@ Typical moves that closed the gap on the reference ships:
 ## Pitfalls (each one happened)
 
 - **Washed-out render.** With AgX and dense haze, the sand, sky and canvas all collapse to beige.
-  Use ACES at exposure 0.9, a stronger zenith blue, and haze around 0.00065.
+  Use ACES at exposure 0.9, a stronger zenith blue, and haze at or below 0.00032 (the `main.js`
+  default; `?haze=` overrides it).
 - **Jaw swung away from the head.** Rotating a loft about the world origin moves it metres away.
   Rotate about a `pivot` at the hinge, which is the `loft()` default.
 - **Primitive tells.** A sphere head, a box cabin or a cone fin reads as a placeholder from any
@@ -650,7 +680,8 @@ Typical moves that closed the gap on the reference ships:
   a modelling error; use k = 0.3–1.2 for organic blends, and only 0.05–0.2 where a plate edge or a
   bone joint should stay crisp. Metal wants `plating` + `hammered`; skin wants neither.
 - **Live meshing at startup.** Meshing an SDF in the browser costs 1–3 s per part. Bake it with
-  `scripts/bake.mjs` and commit `ships/baked/`; a missing bake must only be a fallback.
+  `.claude/skills/desert-airship-craft/scripts/bake.mjs` and commit `ships/baked/`; a missing bake
+  must only be a fallback.
 - **Sculpt material renders black.** The sculpt material needs `vertexColors: true` on white
   (`k.sculptMat()`); a tinted or textured material drops the baked albedo and occlusion.
 - **Deep sockets swallow the eye.** A subtracted socket is mostly in shadow; put the glow *outside*
@@ -680,9 +711,6 @@ Typical moves that closed the gap on the reference ships:
 - **Plastic tube ribs.** Pale straight tubes across a deck read as PVC, not bone or timber. Thin them
   (0.08), darken them, and add joints (small spheres) and a pointed end; and make sure the roughness is
   high enough that they don't catch a specular streak.
-- **A gate that cannot pass (resolved).** The silhouette gate is now documented as a no-regression
-  metric with overlays read by eye; 0.90 is only reachable against orthographic, clean-background
-  targets.
 - **A gate that cannot pass.** Measure before you promise: a bbox-normalised IoU between a 3D render
   and an illustrated reference plateaus well below 1. Treat such a metric as relative (must not drop)
   and keep the human "does it read" check as the real acceptance.
@@ -729,9 +757,18 @@ Typical moves that closed the gap on the reference ships:
 - **Overlapping HUD.** At 1440 px the roster and the hint panel collided. The roster is left-anchored
   below 1500 px wide and the hint sits bottom-right.
 
+## Testing the skill itself
+
+Every few rounds, have a fresh agent with no project context build one ship from scratch, in a
+scratch folder, from this file alone. Pin the test to a committed skill revision, not a working tree
+someone is editing. Round 12's test built a passing Dauntless with no NaN, no leaks and 0.39 IoU in
+about an hour. It found 17 gaps, which are fixed here: missing `--base`/`PORT`, a silhouette
+default that could never pass, a renamed template, an undocumented network step, no gallery
+template, rain in hero shots, a haze contradiction, a duplicated pitfall, and no API reference.
+
 ## Extending
 
-- **New ship.** Copy `ships/_template.js`, fill in the silhouette read, add it to `ships/index.js`,
+- **New ship.** Copy `ships/_template.js` (scaffold keeps it), fill in the silhouette read, add it to `ships/index.js`,
   run `check` then `capture`, and compare the result with the reference.
 - **New sculpt primitive.** Put the maths in `engine/sculpt.js` (pure, no three.js) so `bake.mjs` and
   the browser share it, bump `SCULPT_VERSION`, re-bake, and add a line to step 3b.
