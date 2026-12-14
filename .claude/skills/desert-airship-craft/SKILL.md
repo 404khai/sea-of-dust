@@ -30,7 +30,7 @@ desert-airship-craft/
     scaffold.mjs                   copy app + engine into a folder and vendor Three.js
     serve.mjs                      zero-dependency static server, 127.0.0.1 only
     check.mjs                      static gate: offline URLs, DOM sinks, determinism, ship fields
-    capture.mjs                    headless Chrome renders (wind off / on / --stress) + runtime QA gate
+    capture.mjs                    headless Chrome renders (wind off / on / --stress / --hero) + runtime QA gate
     fps.mjs                        real (visible) Chrome window frame-rate + physics-cost gate
     bake.mjs                       bake every ship's SDF sculpts to ships/baked/*.bin (--check for CI)
     silhouettes.mjs                silhouette-fidelity gate: best-fit camera search, reference IoU + overlay
@@ -204,6 +204,21 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
   source hash). `engine/bakes.js` loads them before the first ship builds; a stale or missing bake
   falls back to meshing live with a console warning. `bake.mjs --check` fails CI on a stale bake.
   Keep cells as coarse as the silhouette allows: ~1 MB per part is normal, and the bake is committed.
+**Close-up quality is its own pass.** A shape that reads at reference distance still shows its
+construction in a 1440² hero shot, so budget a close-up round per ship:
+- Mesh it fine enough (0.042–0.06 m cells) and give it `smooth: 1`. One Taubin pass removes the welded
+  "sausage segment" look that narrow-band meshing leaves on blended unions.
+- Teeth: never `cone`/`teeth` in a mouth you can see. `k.fangs(points, dirs, { len, r, bend, spread,
+  gumMat, seed })` builds curved, tapered, unevenly sized fangs with a root bulge and a gum collar.
+  Place them on rim points found by `probe()`, and give them a real gum line (a dark torus at the base).
+- Eyes: `k.eyeball(pos, normal, r, iris, { rim, glow })` — a glossy clearcoat sphere, an emissive iris
+  disc and a dark pupil, set proud of a socket you cut in the SDF and ringed with a metal rim. A glowing
+  dot (porthole, sphere) is the primitive tell up close; a wet eyeball is not.
+- Hardware: `studs()` and `rivetsOn()` jitter size and tilt per instance; identical hemispheres in a
+  perfect grid read as a texture, not as bolts.
+- Nostrils, jaw hinges, brow ridges and scale rings are SDF `subtract`/`union` calls (spheres, cones),
+  not separate meshes; they inherit the plating and occlusion for free.
+
 - Budget: a sculpt is 20k–70k vertices. Keep 1–2 per ship (skull + jaw, head, prow). Long thin
   features (a swan neck, a spiral curl, a tusk) show the grid as facets at any cell size; fix it with
   `smooth: n` in the spec (a Taubin pass over the welded mesh, then a re-snap and a normal rebuild)
@@ -247,9 +262,10 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
   corners about 0.5 m to one side, or the mast pokes through the belly in dark stripes.
 - **Grid resolution.** Use 8–14 cells on each side. Big sails get more, pennants get `nu 10, nv 2`. Keep
   the whole ship under roughly 2,500 particles.
-- **Ropes are tension-aware.** `k.rope(a, b)` takes local points or `{ m, i, j }` membrane
-  particles. A rope is drawn straight when its anchors pull it to its rest length and sags into a
-  parabola when they move closer. Run stays from mastheads to the bow and stern, and run sheets to
+- **Ropes are tension-aware and braided.** `k.rope(a, b)` takes local points or `{ m, i, j }` membrane
+  particles and draws three strands helixing around the chord (adjust `radius`, `strands`). A rope is
+  straight when its anchors pull it to its rest length and sags into a catenary when they move closer;
+  the twist pitch is about one turn per 0.55 m, so it reads as line at any distance. Run stays from mastheads to the bow and stern, and run sheets to
   the sail clews and peaks; these are what make wind load readable.
 - **Order inside `build`.** Build the hull, then rigid parts, then membranes, then pennants, then ropes.
   Ropes can only anchor to membranes that already exist.
@@ -269,6 +285,10 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
 | Glass canopy | `k.glass(hex)` | physical clearcoat, opacity 0.55, env 1.6 |
 | Ports, lanterns, eyes | `k.glow(hex)` / `k.porthole(..., { light })` | emissive only; at most 4 real point lights per ship |
 
+- **No two planks may share a grain.** `hull({ strakes })` gives each strake its own texture row, a
+  random UV phase (`R() * 9`) and a 35% chance of swapping the UV axes, so the albedo, normal and
+  roughness stripe never repeats down the hull. If you still see a repeating band, the UV offset is
+  constant somewhere: offset per strake, not per hull.
 - **Surface variety comes from four layers, in this order.** (1) The albedo carries value variation: per-plank and per-plate tone, grain direction, knots, rust, scratches. (2) Vertex colours carry object-space weathering (dust up, grime down). (3) The normal and roughness maps carry the micro relief that catches the sun. (4) The cavity bake and the contact-shadow pass carry the crevice darkening. A surface with only one or two of these reads as plastic.
 - **Bake cavity, don't fake it.** Sculpted parts bake their own cavity occlusion into vertex colours (`mesh({ ao })`); hulls get it from `seams` (dark, pushed-in panel lines), `strakes` (lapped plank edges) and the contact-shadow pass. Apply grime where curvature is concave and edge wear where it is convex; a hand-drawn grime gradient on a smooth surface always reads as airbrushing.
 - **Weathering is baked into vertex colours in object space** (`weather()` in `kit.js`). Dust collects
@@ -373,7 +393,12 @@ Then measure frame rate in a real, visible Chrome window (headless numbers are m
 
 ```bash
 node .claude/skills/desert-airship-craft/scripts/fps.mjs --ships dauntless,trident --min 60
+node .claude/skills/desert-airship-craft/scripts/capture.mjs --hero --ships dauntless,shark --out renders/hero
 ```
+
+`--hero` adds a 1440² 3/4 close-up per ship (`__hero()` frames the ship's own bounding box at 1.35× its
+largest dimension). Keep a hero set in every round's renders: it is the only view that shows faceting,
+flat teeth, tiled UVs and identical bolts, and it is where quality regressions appear first.
 
 It reports the average frame rate, the worst frame, the physics cost per step, and — for any frame
 over 25 ms — `[gap, sim, render]` so long frames can be attributed. A large gap with small sim and
@@ -507,9 +532,18 @@ Typical moves that closed the gap on the reference ships:
 - **Plastic tube ribs.** Pale straight tubes across a deck read as PVC, not bone or timber. Thin them
   (0.08), darken them, and add joints (small spheres) and a pointed end; and make sure the roughness is
   high enough that they don't catch a specular streak.
+- **A gate that cannot pass (resolved).** The silhouette gate is now documented as a no-regression
+  metric with overlays read by eye; 0.90 is only reachable against orthographic, clean-background
+  targets.
 - **A gate that cannot pass.** Measure before you promise: a bbox-normalised IoU between a 3D render
   and an illustrated reference plateaus well below 1. Treat such a metric as relative (must not drop)
   and keep the human "does it read" check as the real acceptance.
+- **Cone teeth.** Uniform white cones in a row read as a papercraft shark. Curved fangs with a gum
+  line, varied length and a slight inward roll are the difference between a prop and an asset.
+- **A flat glowing eye.** A bright disc in a socket reads as a lamp. Use a clearcoat sphere with a
+  separate iris and pupil, sitting proud of the socket rather than recessed into it.
+- **Faceting under a hero lens.** 0.085 m cells are fine at reference distance and obviously stepped at
+  1440². Bake close-up parts at 0.042–0.06 m and add `smooth: 1`.
 - **Blocky holes.** Cutting cloth cells by their centre sample turns round holes into squares. Keep
   any cell that is partly covered, let the texture's alpha test cut the outline, and weight the
   aerodynamics by coverage. `membrane.js` already does this.

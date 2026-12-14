@@ -216,13 +216,14 @@ export class ShipKit {
         const row = (k * 5 + (side > 0 ? 0 : 3)) % P;
         const j = (R() - 0.5) * 2 * tint, h = (R() - 0.5) * tint * 0.5;
         const tc = [1 + j + h, 1 + j, 1 + j - h];
-        band(phis, offs, (s, r) => 1 - (row + 0.06 + 0.88 * fr[r]) / P, R() * 9, tc);
+        const ph0 = R() * 9, flip = R() < 0.35;
+        band(phis, offs, (s, r) => (flip ? (row + 0.06 + 0.88 * fr[r]) / P : 1 - (row + 0.06 + 0.88 * fr[r]) / P), ph0, tc);
         if (k < strakes - 1) { const ph = phiOf(g1); band(side > 0 ? [ph, ph + 1e-4] : [ph - 1e-4, ph], side > 0 ? [lap, 0] : [0, lap], () => 1 - (row + 0.96) / P, 0, [0.55, 0.52, 0.5]); }
       }
     } else {
       const phis = [], offs = [];
       for (let r = 0; r <= ring; r++) { phis.push((span * r) / ring); offs.push(0); }
-      band(phis, offs, (s, r) => (r / ring) * ((s.top - s.bot + s.hw * 2) / plank) * 1.2, 0, [1, 1, 1]);
+      band(phis, offs, (s, r) => (r / ring) * ((s.top - s.bot + s.hw * 2) / plank) * 1.2, R() * 9, [1, 1, 1]);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -239,7 +240,8 @@ export class ShipKit {
       rows.forEach((s, a) => {
         const y = s.top - deckDrop, hw = (sec(s, 0)[0] - offset[0] - s.x) * 0.98;
         dp.push(s.x - hw + offset[0], y + offset[1], s.z + offset[2], s.x + hw + offset[0], y + offset[1], s.z + offset[2]);
-        du.push(s.z / (plank * 4), 0, s.z / (plank * 4), (hw * 2) / (plank * 2));
+        const ph = (rows.length * 7) % 13;
+        du.push(s.z / (plank * 4) + ph, 0, s.z / (plank * 4) + ph, (hw * 2) / (plank * 2));
         if (a < segs) { const p = a * 2; di.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
       });
       const dg = new THREE.BufferGeometry();
@@ -330,11 +332,14 @@ export class ShipKit {
     const n = Math.max(2, Math.floor(L / spacing));
     this._rivetGeo ??= new THREE.SphereGeometry(1, 6, 4);
     const im = new THREE.InstancedMesh(this._rivetGeo, mat, n);
-    const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(r, r * 0.6, r), q = new THREE.Quaternion();
+    const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), q = new THREE.Quaternion();
+    const R = rng(n * 17 + 3);
     for (let i = 0; i < n; i++) {
       const t = t0 + ((t1 - t0) * i) / (n - 1);
       const nn = H.normalAt(t, s);
       q.setFromUnitVectors(UP, nn);
+      const k = 0.7 + R() * 0.6;
+      sc.set(r * k, r * k * (0.5 + R() * 0.6), r * k);
       m4.compose(H.at(t, s), q, sc);
       im.setMatrixAt(i, m4);
     }
@@ -428,15 +433,95 @@ export class ShipKit {
     return this._glows.get(color);
   }
   // instanced bolt heads at surface points (from hull samplers or sculpt probes), domed along normals
-  studs(points, normals, r, mat) {
-    this._studGeo ??= new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  studs(points, normals, r, mat, { jitter = 0.3 } = {}) {
+    this._studGeo ??= new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
     const im = new THREE.InstancedMesh(this._studGeo, mat, points.length);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(r, r * 0.7, r);
-    points.forEach((p, i) => { q.setFromUnitVectors(UP, V(normals[i]).normalize()); m4.compose(V(p), q, sc); im.setMatrixAt(i, m4); });
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), tilt = new THREE.Quaternion();
+    const R = rng(points.length * 31 + 7);
+    points.forEach((p, i) => {
+      q.setFromUnitVectors(UP, V(normals[i]).normalize());
+      tilt.setFromEuler(new THREE.Euler((R() - 0.5) * jitter, (R() - 0.5) * jitter * 6.28, (R() - 0.5) * jitter));
+      q.multiply(tilt);
+      const k = 0.72 + R() * 0.62;
+      sc.set(r * k, r * k * (0.55 + R() * 0.5), r * k);
+      m4.compose(V(p), q, sc); im.setMatrixAt(i, m4);
+    });
     im.castShadow = false; im.receiveShadow = true;
     this.root.add(im);
     return im;
   }
+  // Fangs: curved tapered teeth (a quadratic arc, a root bulge, a sharp tip), each with a gum
+  // collar at the base and a size/length/roll variation. Use instead of cone teeth wherever the
+  // mouth is seen in close-up.
+  fangs(points, dirs, { len = 1.2, r = 0.24, bend = 0.35, spread = 0.35, mat, gumMat = null, seed = 5, curved = true } = {}) {
+    const R = rng(seed * 977 + 13), rings = 7, radial = 8;
+    const geos = [];
+    points.forEach((p0, i) => {
+      const P = V(p0), D = V(dirs[i] ?? dirs[0]).normalize();
+      const L = len * (0.7 + R() * 0.6), rad = r * (0.78 + R() * 0.5);
+      const side = new THREE.Vector3().crossVectors(D, UP).normalize();
+      if (side.lengthSq() < 1e-4) side.set(1, 0, 0);
+      const bendDir = side.clone().applyAxisAngle(D, (R() - 0.5) * spread * 4).normalize();
+      const pos = [], idx = [], uvs = [];
+      for (let a = 0; a <= rings; a++) {
+        const f = a / rings, taper = Math.pow(1 - f, 0.85) * (1 + 0.35 * Math.sin(Math.PI * Math.min(1, f * 3)));
+        const c = P.clone().addScaledVector(D, L * f).addScaledVector(bendDir, curved ? bend * L * f * f : 0);
+        const rr = Math.max(0.004, rad * taper);
+        for (let b = 0; b < radial; b++) {
+          const ang = (b / radial) * Math.PI * 2, off = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, D));
+          const q2 = c.clone().addScaledVector(off, rr).addScaledVector(bendDir, curved ? bend * L * f * f * 0.5 : 0);
+          pos.push(q2.x, q2.y, q2.z); uvs.push(b / radial, f);
+        }
+      }
+      for (let a = 0; a < rings; a++) for (let b = 0; b < radial; b++) {
+        const p = a * radial + b, q = a * radial + ((b + 1) % radial), r2 = p + radial, s2 = q + radial;
+        idx.push(p, r2, q, q, r2, s2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      geos.push(g);
+      if (gumMat) {
+        const gum = this.mesh(new THREE.TorusGeometry(rad * 1.15, rad * 0.42, 6, 12), gumMat);
+        gum.position.copy(P); gum.quaternion.setFromUnitVectors(UP, D);
+      }
+    });
+    // merge into one draw call
+    let total = 0, itotal = 0;
+    for (const g of geos) { total += g.attributes.position.count; itotal += g.index.count; }
+    const P2 = new Float32Array(total * 3), N2 = new Float32Array(total * 3), I2 = new Uint32Array(itotal);
+    let vo = 0, io = 0;
+    for (const g of geos) {
+      P2.set(g.attributes.position.array, vo * 3); N2.set(g.attributes.normal.array, vo * 3);
+      const gi = g.index.array;
+      for (let i = 0; i < gi.length; i++) I2[io + i] = gi[i] + vo;
+      vo += g.attributes.position.count; io += gi.length;
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(P2, 3));
+    mg.setAttribute('normal', new THREE.BufferAttribute(N2, 3));
+    mg.setIndex(new THREE.BufferAttribute(I2, 1));
+    return this.mesh(mg, mat);
+  }
+
+  // Wet eyeball: a glossy sphere with a clearcoat, an iris disc and a dark pupil, set into a socket
+  // rim so the eye reads as an organ rather than a glowing lamp.
+  eyeball(pos, normal, r, iris = 0x6af2e0, { rim = null, glow = 0 } = {}) {
+    const n = V(normal).normalize(), P = V(pos).addScaledVector(n, r * 0.55);
+    const mat = this.track(new THREE.MeshPhysicalMaterial({ color: 0x101e22, roughness: 0.07, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4, emissive: iris, emissiveIntensity: 0.35 }));
+    this.mesh(new THREE.SphereGeometry(r, 26, 18), mat, { pos: P.toArray() });
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    const irisMat = this.track(new THREE.MeshPhysicalMaterial({ color: iris, roughness: 0.1, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, emissive: iris, emissiveIntensity: 1.1 + glow * 0.5 }));
+    const disc = this.mesh(new THREE.CircleGeometry(r * 0.78, 32), irisMat, { pos: P.clone().addScaledVector(n, r * 0.9).toArray() });
+    disc.quaternion.copy(q);
+    const pupil = this.mesh(new THREE.CircleGeometry(r * 0.3, 24), this.matte(0x05070a, 0.25), { pos: P.clone().addScaledVector(n, r * 0.95).toArray() });
+    pupil.quaternion.copy(q); pupil.castShadow = false;
+    if (rim) { const t = this.mesh(new THREE.TorusGeometry(r * 1.06, r * 0.22, 10, 28), rim); t.position.copy(P).addScaledVector(n, r * 0.5); t.quaternion.copy(q); }
+    return P;
+  }
+
   // row of cone teeth hanging from points along a jaw line
   teeth(points, dir, length, radius, mat) {
     points.forEach((p, i) => this.cone(radius * (0.8 + 0.4 * ((i * 7) % 3) / 2), length * (0.75 + 0.5 * ((i * 5) % 4) / 3), p, dir, mat, 6));
@@ -633,13 +718,13 @@ export class ShipKit {
     return set;
   }
   // rope between two anchors; an anchor is a local point [x,y,z] or { m, i, j } on a membrane
-  rope(a, b, { color = 0x2a1d12, slack = 1.015, segs = 8 } = {}) {
-    const r = { a, b, segs, slack, rest: 0 };
+  rope(a, b, { color = 0x2a1d12, slack = 1.015, segs = 8, radius = 0.045, strands = 3 } = {}) {
+    const r = { a, b, segs, slack, rest: 0, strands, radius };
     const pa = this._anchor(a, new THREE.Vector3()), pb = this._anchor(b, new THREE.Vector3());
     r.rest = pa.distanceTo(pb) * slack;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((segs + 1) * 3), 3));
-    r.line = new THREE.Line(g, this._ropeMat(color));
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * strands * 2 * 3), 3));
+    r.line = new THREE.LineSegments(g, this._ropeMat(color));
     r.line.frustumCulled = false;
     this.root.add(r.line);
     this.ropes.push(r);
@@ -700,12 +785,25 @@ export class ShipKit {
       const sag = L < r.rest ? Math.sqrt(Math.max(0, r.rest * r.rest - L * L)) * 0.5 : 0;
       r.tension = Math.min(1, L / r.rest);
       maxT = Math.max(maxT, r.tension);
+      // three strands helixing around the catenary: a braided line, not a smooth thread
       const arr = r.line.geometry.attributes.position.array;
-      for (let k = 0; k <= r.segs; k++) {
-        const t = k / r.segs;
-        arr[k * 3] = a.x + (b.x - a.x) * t;
-        arr[k * 3 + 1] = a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t);
-        arr[k * 3 + 2] = a.z + (b.z - a.z) * t;
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.hypot(dx, dy, dz) || 1;
+      const ux = dx / len, uy = dy / len, uz = dz / len;
+      let nx = -uy, ny = ux, nz = 0;
+      if (Math.abs(ux) < 1e-3 && Math.abs(uy) < 1e-3) { nx = 1; ny = 0; nz = 0; }
+      const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      const bx2 = uy * nz - uz * ny, by2 = uz * nx - ux * nz, bz2 = ux * ny - uy * nx;
+      const twists = Math.max(1.5, len / 0.55), rad = r.radius ?? 0.045;
+      let o = 0;
+      for (let st = 0; st < (r.strands ?? 3); st++) {
+        const phase = (st / (r.strands ?? 3)) * Math.PI * 2;
+        for (let k = 0; k < r.segs; k++) for (const kk of [k, k + 1]) {
+          const t = kk / r.segs, ang = phase + t * twists * Math.PI * 2;
+          const ca = Math.cos(ang) * rad, sa = Math.sin(ang) * rad;
+          arr[o++] = a.x + dx * t + nx * ca + bx2 * sa;
+          arr[o++] = a.y + dy * t - sag * 4 * t * (1 - t) + ny * ca + by2 * sa;
+          arr[o++] = a.z + dz * t + nz * ca + bz2 * sa;
+        }
       }
       r.line.geometry.attributes.position.needsUpdate = true;
     }

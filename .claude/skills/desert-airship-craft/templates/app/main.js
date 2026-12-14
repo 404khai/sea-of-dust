@@ -494,6 +494,14 @@ window.__hub = {
 };
 window.__tick = (n = 1) => { for (let i = 0; i < n; i++) simStep(); renderFrame(); return window.__hub.telemetry(); };
 window.__setWind = (o) => { wind.set(o); ui.syncWind(); return { ...o }; };
+// hero framing: a 3/4 close-up on the ship's own bounding box, at half the usual distance
+window.__hero = () => {
+  const b = new THREE.Box3().setFromObject(ship.root), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
+  const d = Math.max(size.x, size.y, size.z) * 1.35;
+  viewCamera((ship.def.view?.az ?? 55) + 22, 13, d, [c.x, c.y + size.y * 0.06, c.z + size.z * 0.08]);
+  renderFrame();
+  return { c: c.toArray(), d };
+};
 window.__setShip = (id) => { loadShip(id); renderFrame(); return id; };
 window.__burst = (s = 1) => wind.burst(s);
 window.__blow = (o) => { if (!o) { wind.blower.active = false; return; } Object.assign(wind.blower, o, { active: true }); };

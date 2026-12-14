@@ -34,11 +34,13 @@ export default {
       f = S.displace(f, S.plating({ len: 1.55, arc: 0.62, lift: 0.07, groove: 0.05, center: [0, 2.4], origin: 8.2, seed: 7 }));
       f = S.displace(f, S.hammered(0.025, 2.4, 3));
       f = S.recolor(f, iron);
-      f = S.subtract(f, S.mirrorX(S.sphere([2.35, 3.15, 12.75], 0.78, dark)), 0.18);
+      f = S.subtract(f, S.mirrorX(S.sphere([2.35, 3.15, 12.75], 0.72, dark)), 0.1);
+      f = S.union(f, S.mirrorX(S.cone([2.36, 3.15, 12.75], [2.86, 3.22, 12.55], 0.78, 0.62, dark)), 0.12);
+      f = S.subtract(f, S.mirrorX(S.ellipsoid([0.55, 2.05, 19.55], [0.1, 0.09, 0.16], dark)), 0.04);
       for (const z of [9.6, 10.15, 10.7]) f = S.subtract(f, S.mirrorX(S.box([3.05, 2.1, z], [0.5, 0.75, 0.06], 0.03, [0, 0, 0], dark)), 0.04);
       const horn = S.strand([[0, 3.1, 17.4], [0, 3.8, 19.4], [0, 4.6, 21.0], [0, 5.5, 22.3]], [0.6, 0.38, 0.2, 0.03], red);
       f = S.union(f, S.paint(horn, (x, y, z) => (19.9 - z) * 0.9, iron), 0.3);
-      return { sdf: f, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.085 };
+      return { sdf: f, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.058, smooth: 1 };
     },
     jaw: () => {
       const iron = 0x7e6a5e, dark = 0x24160f;
@@ -48,7 +50,7 @@ export default {
       f = S.displace(S.recolor(f, iron), S.hammered(0.025, 2.4, 5));
       f = S.subtract(f, S.ellipsoid([0, 0.35, 14.5], [1.6, 0.55, 4.4], dark), 0.2);
       f = S.rotate(f, [0, 0.4, 9.2], [0.14, 0, 0]);
-      return { sdf: f, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.085 };
+      return { sdf: f, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.058, smooth: 1 };
     },
   },
   build(k, THREE) {
@@ -113,8 +115,8 @@ export default {
     };
     for (let z = 11.2; z < 19.6; z += 0.6) k.both((sd) => { const p = rim(skullF, z, sd, 2.6, -1); if (p) upT.push(p); });
     for (let z = 11.4; z < 18.6; z += 0.64) k.both((sd) => { const p = rim(jawF, z, sd, -1.0, 1); if (p) loT.push(p); });
-    k.teeth(upT, [0, -1, 0.12], 1.15, 0.24, bone);
-    k.teeth(loT, [0, 1, 0.18], 1.0, 0.24, bone);
+    k.fangs(upT, upT.map(() => [0, -1, 0.16]), { len: 1.15, r: 0.26, bend: 0.42, spread: 0.5, mat: bone, gumMat: k.matte(0x6a4238, 0.85), seed: 11 });
+    k.fangs(loT, loT.map(() => [0, 1, 0.22]), { len: 1.0, r: 0.25, bend: 0.4, spread: 0.5, mat: bone, gumMat: k.matte(0x6a4238, 0.85), seed: 12 });
     // bolts on the plate corners: probe out from the skull axis on the plating grid
     const bp = [], bn = [];
     for (const [F, cy, z0, z1, len, arc, org] of [[skullF, 2.4, 9.0, 19, 1.55, 0.62, 8.2], [jawF, -0.4, 9.4, 17.5, 1.5, 0.7, 8.6]])
@@ -126,8 +128,7 @@ export default {
     k.studs(bp, bn, 0.11, gold);
     k.both((s) => {
       const P = new THREE.Vector3(s * 2.32, 3.15, 12.75), n = new THREE.Vector3(s, 0.12, 0.3).normalize();
-      k.porthole(P.clone().addScaledVector(n, 0.42), n, 0.62, 0x6af2e0, { rim: gold });
-      k.sphere(0.5, P, k.glow(0x6af2e0, 2.4), 1, 16);
+      k.eyeball(P, n, 0.62, 0x3fe6d0, { rim: gold, glow: 1.2 });
       k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
       k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], gold, 18);
     });

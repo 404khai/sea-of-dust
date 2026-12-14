@@ -39,7 +39,7 @@ export default {
       f = S.subtract(f, S.ellipsoid([0, 1.35, 14.6], [0.42, 0.3, 1.4], dark), 0.1);
       f = S.subtract(f, S.mirrorX(S.sphere([1.62, 2.55, 12.05], 0.5, dark)), 0.12);
       f = S.displace(f, S.hammered(0.02, 3, 8));
-      return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.06 };
+      return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.042, smooth: 1 };
     },
   },
   build(k, THREE) {
@@ -98,8 +98,7 @@ export default {
     k.sculpt('head', k.sculptMat(0.62, 0.05));
     k.both((s) => {
       const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
-      k.porthole(P.clone().addScaledVector(n, 0.32), n, 0.36, 0xffd36a, { rim: gold });
-      k.sphere(0.34, P, k.glow(0xffc24a, 2.2), 1, 14);
+      k.eyeball(P, n, 0.36, 0xffc24a, { rim: gold, glow: 0.8 });
       k.tube([P.clone().add(new THREE.Vector3(s * 0.4, 0.7, -0.5)), P.clone().add(new THREE.Vector3(s * 0.9, 1.3, -1.9)), P.clone().add(new THREE.Vector3(s * 1.1, 1.9, -3.2))], 0.09, red);
     });
     for (let a = 0; a < 7; a++) {
@@ -114,13 +113,13 @@ export default {
     const cream = { color: 0xe6e0d0, seed: 45, seams: 9, seamAxis: 'u', stains: 0.3, edge: 0x3d3324,
       stripes: [{ v0: 0.0, v1: 0.03, color: 0x3a4c8e }] };
     const big = wing(k, {
-      name: 'port wing', rootLE: [-4.0, 0.9, 3], tipLE: [-17, -1.5, -30], rootTE: [-3.6, 0.2, -6.5], tipTE: [-16.6, -1.8, -31.5],
-      curve: [-4.5, 1.6, 2.0], flex: 0.28, nu: 8, nv: 18, battens: 6, battenK: 0.3, slack: 1.03,
+      name: 'port wing', rootLE: [-4.0, 0.9, 4.5], tipLE: [-19.5, -2.2, -24], rootTE: [-3.4, 0.1, -7.5], tipTE: [-18.8, -2.5, -26.5],
+      curve: [-6.0, 1.9, 3.4], flex: 0.28, nu: 8, nv: 20, battens: 6, battenK: 0.3, slack: 1.03,
       mask: tatter({ seed: 13, leech: 0.08, freq: 12 }), cloth: cream, sparMat: spar, sparR: 0.26,
     });
     const slate = { color: 0x4c5a6c, seed: 46, seams: 6, seamAxis: 'u', stains: 0.2, edge: 0x2a3038 };
     wing(k, {
-      name: 'starboard wing', rootLE: [3.4, 2.4, 2], tipLE: [11, 8.5, -18], rootTE: [3.2, 1.6, -5], tipTE: [10.8, 8.2, -19],
+      name: 'starboard wing', rootLE: [3.4, 2.4, 3], tipLE: [12, 7.5, -15], rootTE: [3.2, 1.6, -6], tipTE: [11.8, 7.2, -16.5],
       curve: [2.0, 1.0, 1.0], flex: 0.3, nu: 6, nv: 12, battens: 6, battenK: 0.3,
       mask: tatter({ seed: 15, leech: 0.1 }), cloth: slate, sparMat: spar, sparR: 0.2,
     });
@@ -144,8 +143,8 @@ export default {
 
     // feathers and tassels
     const feather = { color: 0xa3281e, stripe: 0xd2b13a };
-    k.pennant([-17, -1.5, -30], [-0.3, 0.2, -1], 3.4, feather);
-    k.pennant([11, 8.5, -18], [0.2, 0.4, -1], 2.6, feather);
+    k.pennant([-19.5, -2.2, -24], [-0.3, 0.2, -1], 3.4, feather);
+    k.pennant([12, 7.5, -15], [0.2, 0.4, -1], 2.6, feather);
     k.pennant([0, 18.5, 1.5], [0, 0.4, -1], 3.2, { color: 0xd88a2a, stripe: 0x6b2a1a });
     for (let t = 0.2; t < 0.95; t += 0.15) {
       const j = Math.round(t * big.nv);
