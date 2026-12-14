@@ -25,7 +25,7 @@ await new Promise((r) => ws.addEventListener('open', r, { once: true }));
 let id = 0; const pend = new Map();
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m.result); pend.delete(m.id); } });
 const send = (method, params = {}) => new Promise((res) => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
-const ev = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.value;
+const ev = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }))?.result?.value;
 await send('Page.enable'); await send('Page.bringToFront');
 const rows = []; let ok = true;
 for (const s of ships) {
