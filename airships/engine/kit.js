@@ -560,7 +560,9 @@ export class ShipKit {
 
   // Tapered curved strand: a smooth tube whose radius falls from r0 to ~0 along a quadratic arc. For
   // whiskers, tendrils, antennae and hanging lines that must not read as a bent cylinder.
-  tendril(points, r0, r1, mat, { segs = 26, radial = 8, taper = 1.6, colorStain = null } = {}) {
+  // gradient: [root, mid, tip] vertex colours along the length (teeth: warm ivory root, pale body,
+  // cool translucent-looking tip); colorStain darkens the last few % at the root on top of it
+  tendril(points, r0, r1, mat, { segs = 26, radial = 8, taper = 1.6, colorStain = null, gradient = null } = {}) {
     const curve = new THREE.CatmullRomCurve3(points.map(V));
     const pos = [], idx = [], uv = [];
     const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -585,13 +587,15 @@ export class ShipKit {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    if (colorStain) {
+    if (colorStain || gradient) {
       // darken toward the root: enamel staining where a fang meets the gum
-      const n2 = g.attributes.position.count, col = new Float32Array(n2 * 3), c3 = new THREE.Color(colorStain);
+      const n2 = g.attributes.position.count, col = new Float32Array(n2 * 3), c3 = new THREE.Color(colorStain ?? 0xffffff);
+      const G = gradient ? gradient.map((c) => new THREE.Color(c)) : null, base = new THREE.Color();
       const uv2 = g.attributes.uv;
       for (let i = 0; i < n2; i++) {
-        const t = uv2.getY(i), k = Math.pow(1 - t, 3) * 0.85;
-        col[i * 3] = 1 + (c3.r - 1) * k; col[i * 3 + 1] = 1 + (c3.g - 1) * k; col[i * 3 + 2] = 1 + (c3.b - 1) * k;
+        const t = uv2.getY(i), k = colorStain ? Math.pow(1 - t, 3) * 0.85 : 0;
+        if (G) { if (t < 0.5) base.copy(G[0]).lerp(G[1], t * 2); else base.copy(G[1]).lerp(G[2], Math.pow((t - 0.5) * 2, 1.4)); } else base.setRGB(1, 1, 1);
+        col[i * 3] = base.r * (1 + (c3.r - 1) * k); col[i * 3 + 1] = base.g * (1 + (c3.g - 1) * k); col[i * 3 + 2] = base.b * (1 + (c3.b - 1) * k);
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     }
@@ -768,6 +772,13 @@ export class ShipKit {
   }
   sculptMat(roughness = 0.6, metalness = 0.1, extra = {}) {
     return this.track(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness, envMapIntensity: 0.8, ...extra }));
+  }
+  // tooth enamel: vertex-coloured (pair with tendril/fangs gradients), a wet clearcoat, a faint warm
+  // sheen, and a little back-scatter so a backlit fang glows at its thin tip instead of reading as
+  // flat white plastic
+  enamelMat({ roughness = 0.3, clearcoat = 0.6, clearcoatRoughness = 0.18, translucency = 0.35 } = {}) {
+    const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness: 0, clearcoat, clearcoatRoughness, sheen: 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xfff0d8), envMapIntensity: 1.0 });
+    return this.track(translucent(m, translucency));
   }
   // keratin (beaks, horns, claws): vertex-coloured sculpt with a thin, slightly rough clearcoat so it
   // takes a soft sheen instead of reading as unglazed clay; growth ridges come from the sculpt itself
