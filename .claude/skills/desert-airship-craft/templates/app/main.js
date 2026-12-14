@@ -504,7 +504,8 @@ window.__hero = () => {
   const d = Math.max(size.x, size.y, size.z) * (ship.def.hero?.k ?? 1.32);
   // start from the reference's own framing (its az/el), lifted slightly so the deck plan reads
   const sh = ship.def.hero?.shift ?? [0, 0, 0];
-  viewCamera((ship.def.view?.az ?? 55), (ship.def.view?.el ?? 12) + 6, d, [c.x + sh[0], c.y + size.y * 0.04 + sh[1], c.z + sh[2]]);
+  // hero.az / hero.el override the reference angle when a long ship needs a diagonal to fill the card
+  viewCamera(ship.def.hero?.az ?? (ship.def.view?.az ?? 55), ship.def.hero?.el ?? (ship.def.view?.el ?? 12) + 6, d, [c.x + sh[0], c.y + size.y * 0.04 + sh[1], c.z + sh[2]]);
   renderFrame();
   return { c: c.toArray(), d };
 };

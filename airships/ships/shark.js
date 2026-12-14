@@ -9,7 +9,7 @@ import { rng } from '../engine/textures.js';
 // around a stern propeller housing.
 const crest = (g, w, h) => {
   g.translate(w * 0.42, h * 0.38); g.rotate(-0.2);
-  g.strokeStyle = 'rgba(245,235,225,0.92)'; g.lineWidth = w * 0.03; g.lineCap = 'square';
+  g.strokeStyle = 'rgba(214,196,168,0.82)'; g.lineWidth = w * 0.03; g.lineCap = 'square';
   g.strokeRect(-w * 0.13, -w * 0.13, w * 0.26, w * 0.26);
   g.beginPath(); g.moveTo(-w * 0.1, -w * 0.05); g.lineTo(w * 0.1, -w * 0.05); g.moveTo(-w * 0.08, w * 0.03); g.lineTo(w * 0.08, w * 0.03);
   g.moveTo(0, -w * 0.12); g.lineTo(0, w * 0.12); g.moveTo(-w * 0.09, w * 0.1); g.lineTo(w * 0.09, -w * 0.1); g.stroke();
@@ -60,11 +60,13 @@ export default {
       f = S.union(f, S.cone([0, 2.35, 17], [0, 2.0, 20.1], 1.15, 0.32), 0.8);
       f = S.union(f, S.mirrorX(S.cone([1.5, 4.05, 9.4], [2.25, 3.75, 14.2], 0.6, 0.26)), 0.55);
       f = S.intersect(f, (x, y, z) => 1.0 - y + Math.max(0, 9.4 - z) * 0.6, 0.25);
-      f = S.displace(f, S.plating({ len: 1.55, arc: 0.62, lift: 0.07, groove: 0.05, center: [0, 2.4], origin: 8.2, seed: 7 }));
-      f = S.displace(f, S.hammered(0.025, 2.4, 3));
-      f = S.recolor(f, iron);
+      // riveted hard plate: flat sheets with chamfered, lightly rolled edges stepping over each other
+      f = S.displace(f, S.plating({ len: 1.55, arc: 0.62, lift: 0.055, groove: 0.03, gw: 0.07, rim: 0.008, center: [0, 2.4], origin: 8.2, seed: 7, hard: true }));
+      f = S.displace(f, S.hammered(0.006, 9, 3));
+      f = S.wornMetal(S.recolor(f, iron), { patina: 0x4a3c30, scratch: 0xc4b6a4, seed: 3 });
       f = S.subtract(f, S.mirrorX(S.sphere([2.35, 3.15, 12.75], 0.72, dark)), 0.1);
       f = S.union(f, S.mirrorX(S.cone([2.36, 3.15, 12.75], [2.86, 3.22, 12.55], 0.78, 0.62, dark)), 0.12);
+      f = S.subtract(f, S.mirrorX(S.sphere([2.985, 3.24, 12.5], 0.52, dark)), 0.05);
       f = S.subtract(f, S.mirrorX(S.ellipsoid([0.55, 2.05, 19.55], [0.1, 0.09, 0.16], dark)), 0.04);
       for (const z of [9.6, 10.15, 10.7]) f = S.subtract(f, S.mirrorX(S.box([3.05, 2.1, z], [0.5, 0.75, 0.06], 0.03, [0, 0, 0], dark)), 0.04);
       const horn = S.strand([[0, 3.1, 17.4], [0, 3.8, 19.4], [0, 4.6, 21.0], [0, 5.5, 22.3]], [0.6, 0.38, 0.2, 0.03], red);
@@ -72,20 +74,20 @@ export default {
       const pts = rimSockets(f, 11.2, 19.6, 0.6, 2.6, -1, 0.84, 0.02);
       f = S.union(f, collars(pts, 0.33, 0.045, 0x5e3a30), 0.2);
       f = S.subtract(f, sockets(pts, 0.31, 0x2a0c08), 0.06);
-      return { sdf: f, sockets: pts, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.058, smooth: 1 };
+      return { sdf: f, sockets: pts, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.048, smooth: 1 };
     },
     jaw: () => {
       const iron = 0x7e6a5e, dark = 0x24160f;
       let f = S.union(S.ellipsoid([0, -0.7, 12.0], [3.0, 1.45, 3.6]), S.cone([0, -0.55, 13.5], [0, -0.55, 18.6], 1.75, 0.5), 1.0);
       f = S.intersect(f, (x, y, z) => y - 0.25, 0.2);
-      f = S.displace(f, S.plating({ len: 1.5, arc: 0.7, lift: 0.06, groove: 0.05, center: [0, -0.4], origin: 8.6, seed: 9 }));
-      f = S.displace(S.recolor(f, iron), S.hammered(0.025, 2.4, 5));
+      f = S.displace(f, S.plating({ len: 1.5, arc: 0.7, lift: 0.05, groove: 0.03, gw: 0.07, rim: 0.008, center: [0, -0.4], origin: 8.6, seed: 9, hard: true }));
+      f = S.displace(S.wornMetal(S.recolor(f, iron), { patina: 0x4a3c30, scratch: 0xc4b6a4, seed: 5 }), S.hammered(0.006, 9, 5));
       f = S.subtract(f, S.ellipsoid([0, 0.35, 14.5], [1.6, 0.55, 4.4], dark), 0.2);
       f = S.rotate(f, [0, 0.4, 9.2], [0.14, 0, 0]);
       const pts = rimSockets(f, 11.4, 18.6, 0.64, -1.0, 1, 0.8, -0.02);
       f = S.union(f, collars(pts, 0.26, 0.045, 0x5e3a30), 0.2);
       f = S.subtract(f, sockets(pts, 0.24, 0x2a0c08), 0.06);
-      return { sdf: f, sockets: pts, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.058, smooth: 1 };
+      return { sdf: f, sockets: pts, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.048, smooth: 1 };
     },
   },
   build(k, THREE) {
@@ -133,8 +135,8 @@ export default {
     for (const x of [-1.6, 0, 1.6]) k.pane([x, 3.9, -11.75], [0, 0.2, -1], 0.9, 0.9, 0xffc66a, gold);
 
     // shark head prow: sculpted plated skull and dropped jaw (baked SDF), bone teeth probed onto the
-    // jaw rims, glowing teal eye in a carved socket, hinge bosses, twin-barrel cannon in the maw
-    const ironS = k.sculptMat(0.5, 0.55);
+    // jaw rims, wet dark eye in a hollowed socket boss, hinge bosses, twin-barrel cannon in the maw
+    const ironS = k.sculptMat(0.48, 0.72);
     k.sculpt('skull', ironS);
     k.sculpt('jaw', ironS);
     const skullF = this.sculpts.skull().sdf, jawF = this.sculpts.jaw().sdf;
@@ -176,19 +178,29 @@ export default {
     falloff(k.lathe([[1.0, 0], [0.92, 0.3], [0.66, 0.65], [0.34, 0.92], [0.18, 1], [0, 1]], [0, 0.1, 11.6], [0, 0.1, 8.6], flesh, 24));
     for (const [z, r] of [[11.1, 0.92], [10.55, 0.8], [10.0, 0.62], [9.5, 0.45]]) falloff(k.mesh(new THREE.TorusGeometry(r, 0.045, 6, 28), flesh, { pos: [0, 0.1, z] }));
     // bolts on the plate corners: probe out from the skull axis on the plating grid
+    // rivet rows: small iron heads in a line just behind each plate's proud edge and down each seam,
+    // the way sheet armour is actually fastened (a few big gold knobs read as upholstery buttons)
     const bp = [], bn = [];
     for (const [F, cy, z0, z1, len, arc, org] of [[skullF, 2.4, 9.0, 19, 1.55, 0.62, 8.2], [jawF, -0.4, 9.4, 17.5, 1.5, 0.7, 8.6]])
       for (let zi = Math.ceil((z0 - org) / len); org + zi * len < z1; zi++) for (let a = -2; a <= 4; a++) k.both((sd) => {
-        const ang = (a - (zi & 1) * 0.5 + 0.5) * arc, z = org + zi * len + 0.22;
-        const h = S.probe(F, [0, cy, z], [sd * Math.cos(ang), Math.sin(ang), 0], 6);
-        if (h && Math.abs(h.n[2]) < 0.8) { bp.push(h.p); bn.push(h.n); }
+        const a0 = (a - (zi & 1) * 0.5) * arc;
+        for (let i = 1; i < 5; i++) {
+          const ang = a0 + (arc * i) / 5, z = org + zi * len + 0.14;
+          const h = S.probe(F, [0, cy, z], [sd * Math.cos(ang), Math.sin(ang), 0], 6);
+          if (h && Math.abs(h.n[2]) < 0.8) { bp.push(h.p); bn.push(h.n); }
+        }
+        for (let i = 1; i < 4; i++) {
+          const ang = a0 + 0.09, z = org + zi * len + (len * i) / 4;
+          const h = S.probe(F, [0, cy, z], [sd * Math.cos(ang), Math.sin(ang), 0], 6);
+          if (h && Math.abs(h.n[2]) < 0.8) { bp.push(h.p); bn.push(h.n); }
+        }
       });
-    k.studs(bp, bn, 0.11, gold);
+    k.studs(bp, bn, 0.055, k.brass(0x8a7a6a), { jitter: 0.15 });
     k.both((s) => {
-      const P = new THREE.Vector3(s * 2.32, 3.15, 12.75), n = new THREE.Vector3(s, 0.12, 0.3).normalize();
-      k.eyeball(P, n, 0.62, 0x3fe6d0, { rim: gold, glow: 1.2 });
+      // eye seated in the hollowed iron socket boss (its axis), the bezel standing in for lids
+      k.organicEye([s * 2.51, 3.17, 12.69], [s * 0.5, 0.07, -0.2], 0.5, { iris: 0x1f5a52, lidMat: false, glow: 0.35, seed: 11, sink: 0.35 });
       k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1], [0, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
-      k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], gold, 18);
+      k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], k.brass(0x7c6e60), 18);
     });
     // twin cannon seated low on the tongue and run out just short of the front fangs, so the upper fang row reads
     k.both((s) => k.lathe([[0, 0], [0.3, 0], [0.29, 0.85], [0.37, 0.88], [0.37, 1], [0.18, 1]], [s * 0.4, 0.0, 11.8], [s * 0.4, 0.0, 17.9], gun, 16));

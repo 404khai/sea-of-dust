@@ -318,7 +318,11 @@ export const rotate = (f, pivot, rot) => {
 // round: scalloped feather/scale edges instead of square plates.
 // flat > 0 (round only): plateau each scale once its edge distance passes `flat`, and give the free
 // edge a rounded lobe, so scales read as shingled plates instead of pyramids
-export const plating = ({ len = 1.6, arc = 0.6, lift = 0.07, groove = 0.05, gw = 0.06, center = [0, 0], origin = 0, seed = 3, round = false, jitter = 0, rim = 0, flat = 0 } = {}) => (x, y, z) => {
+// hard: riveted sheet armour instead of quilted pillows. Each plate is nearly flat (a shallow 40%
+// fall from its proud edge), steps sharply over the next one (an overlap shadow), and has a straight
+// chamfer `gw` wide at every edge plus an optional rolled lip `rim` just inside it. Pair with a fine,
+// low-amplitude hammered() (≤ 0.008), never a 0.025 low-frequency one, which is what inflates plates.
+export const plating = ({ len = 1.6, arc = 0.6, lift = 0.07, groove = 0.05, gw = 0.06, center = [0, 0], origin = 0, seed = 3, round = false, jitter = 0, rim = 0, flat = 0, hard = false } = {}) => (x, y, z) => {
   const fz = (z - origin) / len, zi = Math.floor(fz), uz = fz - zi;
   const a = Math.atan2(y - center[1], Math.abs(x - center[0])) / arc + (zi & 1) * 0.5, ai = Math.floor(a), ua = a - ai;
   const sz = Math.min(uz, 1 - uz) * len, sa = Math.min(ua, 1 - ua) * arc * 2;
@@ -336,5 +340,24 @@ export const plating = ({ len = 1.6, arc = 0.6, lift = 0.07, groove = 0.05, gw =
       + groove * Math.max(0, 1 - (edge + 0.05) / 0.12)
       + (rim > 0 ? rim * Math.exp(-(lipPos * lipPos) / 0.0016) : 0);
   }
+  if (hard) {
+    const e = Math.min(sz, sa), bev = Math.max(0, 1 - e / gw);
+    const lip = rim > 0 ? rim * Math.exp(-((e - gw * 1.4) ** 2) / (gw * gw * 0.2)) : 0;
+    return groove * bev - lip - lift * (1 - 0.6 * uz) - 0.01 * h3(zi, ai, 0, seed);
+  }
   return g - lift * (1 - uz) - 0.03 * h3(zi, ai, 0, seed);
+};
+// worn metal colour: dark patina pooled in blotches, and bright scratches cut through it. Returns a
+// shape-preserving paint pass (wrap the final sdf).
+export const wornMetal = (f, { patina = 0x3a3a30, scratch = 0xb8b0a4, seed = 1, amount = 1 } = {}) => {
+  f = paint(f, (x, y, z) => (fbm(x * 1.3, y * 1.3, z * 1.3, 3, seed) - 0.42) * 3.2 * amount, patina);
+  return paint(f, (x, y, z) => {
+    let m = 0;
+    for (let k = 0; k < 3; k++) {
+      const a = 1.7 + k * 2.1 + seed, u = x * Math.cos(a) + z * Math.sin(a) + y * 0.3 * k, w = noise3(x * 0.7, y * 0.7, z * 0.7, seed + k);
+      const line = Math.abs(Math.sin((u + w * 2.5) * (9 + k * 4)));
+      if (w > 0.55) m = Math.max(m, (0.06 - line) / 0.06);
+    }
+    return m * 0.75 * amount;
+  }, scratch);
 };

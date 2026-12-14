@@ -134,7 +134,7 @@ export default {
     k.sculpt('beak', k.hornMat());
     k.both((s) => {
       const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
-      k.eyeball(P, n, 0.36, 0xffc24a, { rim: gold, glow: 0.8 });
+      k.organicEye(P, n, 0.45, { iris: 0xb07a22, lidMat: k.matte(0x8a6040, 0.62), glow: 0.5, seed: 7, sink: 0.25 }); // wet raptor eye under a brow, not a lamp
       k.tube([[s * 0.4, 0.7, -0.5], [s * 0.9, 1.3, -1.9], [s * 1.1, 1.9, -3.2]].map((o) => k.onSurface(P.clone().add(new THREE.Vector3(o[0] + s * 1.2, o[1], o[2])), [-s, 0, 0], 2.5).add(new THREE.Vector3(s * 0.04, 0, 0))), 0.09, red); // brow ridge laid on the head
     });
     // crest: vane-and-quill feathers fanned over the crown, alternating green and gold, with a red
@@ -182,7 +182,7 @@ export default {
     const crescent = customSail(k, {
       name: 'crescent sail', nu: 9, nv: 14, pins: { luff: 1, foot: 0.4 }, slack: 1.03,
       mask: tatter({ seed: 17, leech: 0.04 }),
-      cloth: { color: 0xeee9dc, seed: 47, seams: 8, seamAxis: 'v', stains: 0.25, edge: 0x5a3a24 },
+      cloth: { color: 0xdcd3c0, seed: 47, seams: 8, seamAxis: 'v', stains: 0.25, edge: 0x5a3a24, translucency: 0.28 },
       sparMat: spar, sparR: 0.22, extraSpars: [],
     }, (u, v) => { const a = luff(v), b = leech(v); const bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * v) * 0.8; return [a[0] + (b[0] - a[0]) * u + bl, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; });
 

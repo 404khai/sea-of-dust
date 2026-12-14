@@ -500,3 +500,43 @@ none of them blooms to a white disc. The sail patches are muted mustard and oxbl
 **Saw-Jaw Brig.** The near-black liner and the black throat disc became wet dark-red flesh with a
 baked z-falloff, ribbed palate rugae and a hollow gullet ringed with cartilage that fades to near
 black.
+
+## Round 14: hero framing, painted insignia, hard armour, organic eyes, Dhow hull, toy-look sweep
+
+**Crimson Split-Raider.** Broadside, the 62 m hull filled about 40% of the card. `hero: { az: 45,
+el: 14, k: 1.25, shift: [0, -3, 5] }` gives a three-quarter view that fills ~80% and keeps the bow
+lantern in frame. The sail skull was a set of filled circles (a polka-dot mask). It is now painted
+on an OffscreenCanvas layer: a ragged base coat, brush strokes, ragged dark sockets, a nasal notch,
+a broken tooth row, `destination-out` chips, hairline cracks and a sun-fade.
+
+**Saw-Jaw Brig and Wyrm skulls.** Soft-seamed plating read as quilted pillows. Both skulls and jaws
+use `plating({ hard: true })` (lift 0.045–0.055, groove 0.025–0.03, gw 0.055–0.07, rim 0.007–0.008), a
+fine `hammered(0.006, 9)` and `S.wornMetal`; the shark skull cell went 0.058 → 0.048 for the edges.
+The shark's few gold knobs became rivet rows (4 per plate edge, 3 per seam, r 0.055, `k.brass`).
+`k.metal` rivets rendered black: it needs vertex colours.
+
+**Eyes.** The manta's glowing ring is now `k.organicEye` (amber iris, pupil, hooded lids, glow 0.5).
+The shark's teal LED and the Wyrm's orange crescent are organic eyes seated on the axis of each
+skull's socket boss, with the boss end hollowed by a sphere subtract and `lidMat: false` (the
+bezel is the lid). Lid caps on a side-facing eye looked like a bowler hat.
+
+**Ash Dhow hull.** `strakes` 6 → 9, `lap` 0.12 → 0.16, a third wale, `sheer: [1.7, 1.6]`, stern
+station `top` 1.2 → 2.8 and `bot` 0.4 → 1.0. The flat rail became a spiked rail: 27 raked stanchions
+per side off `H.at(t, gunwale)` running past the rail as thorns, with the rail threaded through
+each stanchion's mid point. One transom spike rooted at y 0 then floated 8 cm off the raised stern
+(caught by the attach gate) and was re-rooted.
+
+**Toy-look sweep at hero framing** (fixed: 1–6; noted: 7–9):
+
+1. Shark teal glowing eye (LED): organic eye in a hollowed bezel.
+2. Wyrm teeth: low-poly matte white fangs with torus gums read as white candy with red hooks;
+   now enamel tendrils with a stained gradient, as on the Saw-Jaw.
+3. Wyrm eye: orange crescent fragments; now an organic slit eye.
+4. Wyrm hull rivets in bone white read as polka dots; now dark iron.
+5. Shark jaw-hinge cap in polished gold read as a toy ball; now dull iron-brass.
+6. Backlit pale sails blew out to glowing white (Trident, Manta) and the shark's near-white crest
+   glowed like a neon sign; `translucency` 0.45 → 0.28 and the canvas albedo cut (Trident 0xe9e3d4 → 0xd6ccb8, Manta 0xeee9dc →
+   0xdcd3c0; translucency alone did not stop the bloom), and the crest ink is muted bone.
+7. Manta: the blue cushion body with yellow ribs still reads plush.
+8. Trident and Saw-Jaw portholes: bright pearl glints.
+9. Dauntless: teal glowing engine pods.
