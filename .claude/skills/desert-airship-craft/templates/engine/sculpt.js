@@ -316,11 +316,22 @@ export const rotate = (f, pivot, rot) => {
 // overlapping armour plates: rows along `axis` of length `len`, columns around it every `arc`
 // radians; each plate stands proud toward its rear edge, seams are grooves.
 // round: scalloped feather/scale edges instead of square plates.
-export const plating = ({ len = 1.6, arc = 0.6, lift = 0.07, groove = 0.05, gw = 0.06, center = [0, 0], origin = 0, seed = 3, round = false } = {}) => (x, y, z) => {
+export const plating = ({ len = 1.6, arc = 0.6, lift = 0.07, groove = 0.05, gw = 0.06, center = [0, 0], origin = 0, seed = 3, round = false, jitter = 0, rim = 0 } = {}) => (x, y, z) => {
   const fz = (z - origin) / len, zi = Math.floor(fz), uz = fz - zi;
   const a = Math.atan2(y - center[1], Math.abs(x - center[0])) / arc + (zi & 1) * 0.5, ai = Math.floor(a), ua = a - ai;
   const sz = Math.min(uz, 1 - uz) * len, sa = Math.min(ua, 1 - ua) * arc * 2;
   const g = groove * Math.max(0, 1 - Math.min(sz, sa) / gw);
-  if (round) { const sc = Math.sin(Math.PI * ua); return -lift * Math.max(0, sc - uz * 0.9) - 0.02 * h3(zi, ai, 0, seed) + groove * Math.max(0, 1 - (sc - uz * 0.9 + 0.05) / 0.12); }
+  if (round) {
+    // shingle: size, lift and row offset vary per scale, and a raised lip sits just inside the edge
+    const j1 = h3(zi, ai, 1, seed), j2 = h3(zi, ai, 2, seed), j3 = h3(zi, ai, 3, seed);
+    const sc = Math.sin(Math.PI * Math.pow(ua, 0.85 + j1 * (jitter || 0.01)));
+    const sz = 0.78 + (jitter ? j1 * jitter : 0);
+    const edge = sc * sz - uz * (0.9 + (jitter ? j2 * jitter * 0.4 : 0));
+    const lipPos = Math.min(Math.abs(edge - 0.16), Math.abs(edge - 0.3));
+    return -lift * (1 + (jitter ? j3 * jitter : 0)) * Math.max(0, edge)
+      - 0.02 * j1
+      + groove * Math.max(0, 1 - (edge + 0.05) / 0.12)
+      + (rim > 0 ? rim * Math.exp(-(lipPos * lipPos) / 0.0016) : 0);
+  }
   return g - lift * (1 - uz) - 0.03 * h3(zi, ai, 0, seed);
 };

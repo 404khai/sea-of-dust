@@ -25,7 +25,7 @@ export class Ship {
     this.body.calibrate({ refArea: area, ceHeight: Math.abs(ceY - this.com[1]), length: def.length ?? 30, ...(def.calibration || {}) });
     this.windShading = opts.windShading ?? true;
     this.substeps = opts.substeps ?? 4;
-    this.halfRate = opts.halfRate ?? false; // heavy membrane sets: solve on alternate ticks, 2x dt
+    this.halfRate = opts.halfRate ?? def.halfRate ?? false; // heavy membrane sets: solve on alternate ticks, 2x dt
     this._tick = 0;
     this.iterations = opts.iterations ?? 4;
     this.time = 0;

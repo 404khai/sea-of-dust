@@ -372,3 +372,29 @@ own vertex weathering at `dust 0.6` so they sit in the sand instead of floating 
 
 **Presentation.** `__hero()` now starts from the ship's own reference azimuth and elevation plus six
 degrees, framed on its bounding box at 1.32×, so the hero comparison is fair to the reference.
+
+---
+
+## Round 9: sail plans, tar-black cloth, shingled scales, physics budget, gallery
+
+**Shark sail plan.** The masts moved forward to z 2.2 / 6.4 / 8.8, with wider chords of 15.5 / 9.5 / 6.5.
+Clew and peak are computed from the mast (`m.z - m.ch*0.62`, `m.z - m.ch*0.95`), and the crow's nest,
+pennant, ratlines and ropes are keyed to the same mast table, so they move with it.
+
+**Ash Dhow balance.** The bow stations were lengthened (z 16.5, 20.5). The masts are at z 13 / 8 / −1.5 / −10
+with heights 12 / 18 / 28 / 31, so the tall sails sit aft and the long swan-neck prow balances them. The prow
+sculpt is placed with `{ pos: [0, 0, 2.4] }` to meet the longer stem.
+
+**Wyrm sails.** The cloth is now `0x2b2e28` with translucency 0.1 and mottle 0.28, which reads as
+tar-black at the reference framing. The stitched patches are kept.
+
+**Manta scales.** The head plating uses `plating({ round: true, jitter: 0.55, rim: 0.02 })`, giving
+irregular plate lengths, staggered rows and a lit lip on each scale. The head was rebaked.
+
+**Physics budget.** The shark's eight membrane oars went from 10×10 to 7×7. Its physics fell from
+7.18 to 2.38 ms per step, and every ship runs at 119.8–120.1 fps. `halfRate` exists for ships that
+need finer grids; no ship uses it yet.
+
+**Gallery.** `airships/gallery.html` shows each reference beside its hero render, with a one-line
+note and a link into the wind tunnel.
+
