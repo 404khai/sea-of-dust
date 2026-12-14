@@ -128,6 +128,14 @@ export default {
     k.both((s) => k.sphere(0.36, [s * 1.6, 2.32, 13.75], k.glow(0xff5a2a, 2.6), [1, 0.65, 1.25], 12));
     k.spar([0, 1.25, 23.8], [0, 1.9, 31], 0.12, 0.04, iron);
 
+    // deck clutter: plated crates, coils, two deck guns
+    const deckAt = (t, s, dy = 0) => { const p = H.at(t, s); return [p.x, p.y + dy, p.z]; };
+    for (const [t, s, w] of [[0.34, 0.12, 0.85], [0.40, 0.14, 0.7], [0.60, 0.88, 0.95], [0.48, 0.90, 0.7]])
+      k.crate(deckAt(t, s, w * 0.5), [w, w * 0.75, w], tar, iron, [0, (t * 7) % 0.5 - 0.25, 0]);
+    for (const [t, s] of [[0.42, 0.10], [0.56, 0.9]]) k.coil(deckAt(t, s, 0.05), 0.45, k.cordage(), 4);
+    k.cannon(deckAt(0.30, 0.90, 0.05), [-0.2, 0.08, -1], iron, redTrim, 1.0);
+    k.cannon(deckAt(0.68, 0.10, 0.05), [0.2, 0.08, 1], iron, redTrim, 1.0);
+
     // two raked masts with torn black sails
     const black = (seed) => ({ color: 0x353d3b, seed, seams: 7, seamAxis: 'u', stains: 0.25, edge: 0x141716, mottle: 0.16, streaks: 1.2, wear: 4, fade: 0.06, hem: 0.022 });
     const fore = [[0, 1.4, 4], [0, 21, -3]], main = [[0, 1.4, -5], [0, 30, -17]];

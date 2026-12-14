@@ -63,8 +63,8 @@ export default {
     const gun = k.metal(0x2b2b2d, { roughness: 0.4, metalness: 0.85 });
     const bone = k.matte(0xf0e8d8, 0.5);
 
-    k.hull({
-      mat: plank, deckMat: deck, plank: 2.4, rail: k.wood(0x8a2a20, { seed: 104 }), railHeight: 1.0, strakes: 8, lap: 0.09, tumble: 0.1, sheer: [0.6, 0.3], seed: 5,
+    const H = k.hull({
+      mat: plank, deckMat: deck, plank: 2.4, rail: k.wood(0x8a2a20, { seed: 104 }), railHeight: 1.0, strakes: 8, lap: 0.09, tumble: 0.1, sheer: [0.6, 0.3], seed: 5, seams: 3.2, seamDepth: 0.05,
       stations: [
         { z: -11.5, hw: 2.0, top: 3.4, bot: 0.4 },
         { z: -9, hw: 3.2, top: 2.6, bot: -2.6, vee: 0.8 },
@@ -134,6 +134,15 @@ export default {
     k.both((s) => k.lathe([[0, 0], [0.34, 0], [0.33, 0.85], [0.42, 0.88], [0.42, 1], [0.2, 1]], [s * 0.42, 0.45, 12.6], [s * 0.42, 0.45, 19.4], gun, 16));
     k.lathe([[0, 0], [0.9, 0], [0.95, 0.3], [0.8, 0.7], [0.5, 1]], [0, 0.45, 11.6], [0, 0.45, 13.4], gun, 18);
     k.both((s) => k.mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), gold, { pos: [s * 0.42, 0.45, 19.3] }));
+
+    // deck clutter: cargo, hawser coils, a bow swivel gun, hatch grating
+    const deckAt = (t, s, dy = 0) => { const p = H.at(t, s); return [p.x, p.y + dy, p.z]; };
+    for (const [t, s, w] of [[0.30, 0.08, 1.1], [0.36, 0.13, 0.85], [0.62, 0.90, 1.1], [0.52, 0.86, 0.9], [0.70, 0.10, 0.9], [0.26, 0.9, 0.8], [0.66, 0.94, 0.7]])
+      k.crate(deckAt(t, s, w * 0.5), [w, w * 0.8, w * 1.1], plank, gold, [0, (t * 9) % 0.6 - 0.3, 0]);
+    for (const [t, s] of [[0.44, 0.08], [0.58, 0.92]]) k.coil(deckAt(t, s, 0.06), 0.5, k.cordage(), 4);
+    k.cannon(deckAt(0.80, 0.06, 0.05), [-0.25, 0.1, 1], gun, gold, 1.1);
+    k.cannon(deckAt(0.80, 0.94, 0.05), [0.25, 0.1, 1], gun, gold, 1.1);
+    for (let i = 0; i < 4; i++) { const p = deckAt(0.50 - i * 0.03, 0.5, 0.12); if (i === 0) k.box([1.5, 0.14, 1.1], p, deck, [0, 0, 0], 0.1); }
 
     // masts, crow's nest, junk sails
     const red = (seed, stencil = null) => ({ color: 0xd0473b, seed, seams: 1, stains: 0.35, edge: 0x7a2018, stencil });

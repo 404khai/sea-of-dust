@@ -67,8 +67,8 @@ export default {
       ],
       weatherOpts: { dust: 0.3, grime: 0.4 },
     });
-    k.hull({
-      mat: tap, closeTop: true, plank: 6, obstacle: false,
+    const DOME = k.hull({
+      mat: tap, closeTop: true, plank: 6, obstacle: false, seams: 2.6, seamDepth: 0.06,
       stations: [
         { z: -9.6, hw: 0.4, top: 0.9, bot: 0.3 },
         { z: -6, hw: 3.0, top: 3.0, bot: 0.2, wall: 0.7 },
@@ -77,6 +77,20 @@ export default {
         { z: 9.6, hw: 1.2, top: 1.5, bot: 0.3 },
       ],
     });
+    // tapestry modelled, not painted: rope ribs across the dome, ochre bands, and hanging tags
+    const ochre = k.matte(0xc79a3c, 0.7);
+    const boneBand = k.matte(0xd8c39a, 0.75);
+    for (let i = 0; i < 9; i++) {
+      const t = 0.12 + i * 0.095;
+      k.bandOn(DOME, t, i % 2 ? 0.05 : 0.09, i % 2 ? boneBand : ochre, 0.02, 0.98, 26);
+    }
+    // a woven fringe hanging off the mid-rope, and tassels on the quarter seam
+    for (let i = 0; i < 16; i++) {
+      const q = DOME.at(0.22 + i * 0.045, 0.86), q2 = DOME.at(0.22 + i * 0.045, 0.14);
+      const tag = (p, s2) => { if (p) k.pennant([p.x, p.y, p.z], [s2 * 0.35, -1, -0.25], 0.85 + (i % 3) * 0.12, { color: i % 2 ? 0xc79a3c : 0xd8c39a, stripe: 0x2f4c9e, nu: 5 }); };
+      tag(q, 1); tag(q2, -1);
+    }
+    for (const [t2, s3] of [[0.62, 0.9], [0.62, 0.1]]) { const p = DOME.at(t2, s3); if (p) k.pennant([p.x, p.y + 0.1, p.z], [0, -0.5, -1], 2.2, { color: 0xa3281e, stripe: 0xd2b13a, nu: 8 }); }
     k.both((s) => k.tube([[s * 0.5, 0.5, -9.8], [s * 3.1, 0.45, -6], [s * 4.1, 0.4, 0], [s * 3.5, 0.4, 6], [s * 1.4, 0.4, 9.8]], 0.12, red));
     k.both((s) => k.tube([[s * 0.4, 0.95, -9.4], [s * 2.0, 3.3, -3], [s * 2.2, 3.6, 3], [s * 1.0, 2.0, 9.2]], 0.07, gold));
 

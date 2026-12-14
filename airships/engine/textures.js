@@ -31,47 +31,101 @@ function tex(c, { repeat = [1, 1], srgb = true } = {}) {
 
 export const css = (c) => '#' + new THREE.Color(c).getHexString();
 
-export function woodPlanks({ base = 0x7a4a2a, seed = 3, planks = 8, w = 512, h = 512, grain = 0.22, repeat = [1, 1], tar = 0 } = {}) {
+export function woodPlanks({ base = 0x7a4a2a, seed = 3, planks = 8, w = 1024, h = 1024, grain = 0.22, repeat = [1, 1], tar = 0 } = {}) {
   const [c, g] = canvas(w, h);
   const r = rng(seed);
   const col = new THREE.Color(base);
   const ph = h / planks;
   for (let p = 0; p < planks; p++) {
-    const k = 0.82 + r() * 0.3;
-    g.fillStyle = css(col.clone().multiplyScalar(k));
-    g.fillRect(0, p * ph, w, ph);
-    for (let l = 0; l < 26; l++) {
-      g.strokeStyle = `rgba(${r() < 0.5 ? '30,16,8' : '255,230,190'},${grain * r() * 0.5})`;
-      g.lineWidth = 0.5 + r() * 1.4;
-      g.beginPath();
-      const y0 = p * ph + r() * ph;
-      g.moveTo(0, y0);
-      for (let x = 0; x <= w; x += 32) g.lineTo(x, y0 + Math.sin(x * 0.02 + l) * 1.5 + (r() - 0.5) * 1.2);
+    const k = 0.78 + r() * 0.38;
+    const tone = col.clone().multiplyScalar(k);
+    g.fillStyle = css(tone); g.fillRect(0, p * ph, w, ph);
+    // grain: arcs that follow the plank length, denser toward the edges (flat-sawn figure)
+    for (let l = 0; l < 64; l++) {
+      const y0 = p * ph + (r() < 0.5 ? r() * ph * 0.25 : ph * (0.75 + r() * 0.25));
+      const dark = r() < 0.62;
+      g.strokeStyle = dark ? `rgba(24,12,6,${grain * (0.25 + r() * 0.9)})` : `rgba(255,232,196,${grain * r() * 0.35})`;
+      g.lineWidth = 0.6 + r() * 2.2;
+      g.beginPath(); g.moveTo(0, y0);
+      const wob = 1 + r() * 2.4;
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, y0 + Math.sin(x * 0.012 * wob + l) * (0.8 + l * 0.04) + (r() - 0.5) * 0.8);
       g.stroke();
     }
+    // knots with concentric rings and a darker halo
+    const knots = Math.floor(r() * 2.4);
+    for (let kn = 0; kn < knots; kn++) {
+      const kx = r() * w, ky = p * ph + ph * (0.3 + r() * 0.4), kr = ph * (0.05 + r() * 0.09);
+      const gr = g.createRadialGradient(kx, ky, kr * 0.2, kx, ky, kr * 3.2);
+      gr.addColorStop(0, 'rgba(28,14,6,0.9)'); gr.addColorStop(0.35, 'rgba(60,32,14,0.55)'); gr.addColorStop(1, 'rgba(60,32,14,0)');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(kx, ky, kr * 3.2, kr * 3.2, 0, 0, 7); g.fill();
+      for (let q = 1; q <= 4; q++) { g.strokeStyle = `rgba(30,16,8,${0.5 - q * 0.09})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(kx, ky, kr * q * 0.55, kr * q * 0.34, 0.2, 0, 7); g.stroke(); }
+    }
+    // butt joints, with a tarred dark seam and treenails either side
     const off = r() * w;
-    for (let x = off % 170; x < w; x += 150 + r() * 60) { g.fillStyle = 'rgba(20,10,5,0.55)'; g.fillRect(x, p * ph, 2, ph); }
-    g.fillStyle = 'rgba(15,8,4,0.7)';
-    g.fillRect(0, p * ph, w, 1.5);
+    for (let x = off % 190; x < w; x += 170 + r() * 70) {
+      g.fillStyle = 'rgba(16,8,4,0.8)'; g.fillRect(x, p * ph + 1, 3.5, ph - 2);
+      g.fillStyle = 'rgba(255,225,185,0.12)'; g.fillRect(x + 3.5, p * ph + 1, 1.5, ph - 2);
+      for (const yy of [0.28, 0.72]) { g.fillStyle = 'rgba(18,10,5,0.75)'; g.beginPath(); g.arc(x + (r() < 0.5 ? -12 : 14), p * ph + ph * yy, 3.4, 0, 7); g.fill(); g.fillStyle = 'rgba(220,190,150,0.12)'; g.beginPath(); g.arc(x - 13, p * ph + ph * yy, 1.4, 0, 7); g.fill(); }
+    }
+    // plank seam: a tar line with a bleached lip on the sunlit side (reads as a lap in the albedo)
+    g.fillStyle = 'rgba(12,7,4,0.92)'; g.fillRect(0, p * ph, w, 3);
+    g.fillStyle = 'rgba(255,236,200,0.16)'; g.fillRect(0, p * ph + 3, w, 2.5);
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, p * ph + ph - 2, w, 2);
+    // sun bleaching across the plank, strongest at the top of each plank
+    const bg = g.createLinearGradient(0, p * ph, 0, p * ph + ph);
+    bg.addColorStop(0, 'rgba(255,240,214,0.14)'); bg.addColorStop(0.45, 'rgba(255,240,214,0.02)'); bg.addColorStop(1, 'rgba(20,10,5,0.14)');
+    g.fillStyle = bg; g.fillRect(0, p * ph, w, ph);
   }
-  if (tar > 0) { g.fillStyle = `rgba(12,8,6,${tar})`; g.fillRect(0, 0, w, h); }
+  if (tar > 0) {
+    g.fillStyle = `rgba(12,8,6,${tar})`; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(0,0,0,${tar * r() * 0.5})`; g.beginPath(); g.arc(r() * w, r() * h, 6 + r() * 40, 0, 7); g.fill(); }
+  }
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '255,235,200' : '40,22,10'},${r() * 0.05})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 1); }
   return tex(c, { repeat });
 }
 
-export function metalPlates({ base = 0x5a5550, seed = 5, w = 512, h = 512, cells = [4, 3], rivet = 0xb8a890, rust = 0.25, repeat = [1, 1] } = {}) {
+export function metalPlates({ base = 0x5a5550, seed = 5, w = 1024, h = 1024, cells = [4, 3], rivet = 0xb8a890, rust = 0.25, repeat = [1, 1] } = {}) {
   const [c, g] = canvas(w, h);
   const r = rng(seed);
   const col = new THREE.Color(base);
   const cw = w / cells[0], ch = h / cells[1];
   for (let y = 0; y < cells[1]; y++) for (let x = 0; x < cells[0]; x++) {
-    g.fillStyle = css(col.clone().multiplyScalar(0.85 + r() * 0.3));
+    // each plate its own tone, so the surface never reads as one flat sheet
+    g.fillStyle = css(col.clone().multiplyScalar(0.82 + r() * 0.34));
     g.fillRect(x * cw, y * ch, cw, ch);
-    const gr = g.createRadialGradient(x * cw + cw * r(), y * ch + ch * r(), 4, x * cw + cw / 2, y * ch + ch / 2, cw);
-    gr.addColorStop(0, `rgba(140,70,30,${rust * r()})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(x * cw, y * ch, cw, ch);
-    g.strokeStyle = 'rgba(10,8,6,0.8)'; g.lineWidth = 2; g.strokeRect(x * cw + 1, y * ch + 1, cw - 2, ch - 2);
+    // rolled-steel mottling and hammer marks
+    for (let i = 0; i < 60; i++) {
+      const px = x * cw + r() * cw, py = y * ch + r() * ch, rad = 4 + r() * 30;
+      const gr = g.createRadialGradient(px, py, 1, px, py, rad);
+      gr.addColorStop(0, r() < 0.5 ? `rgba(255,255,255,${0.05 * r()})` : `rgba(0,0,0,${0.09 * r()})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+    // rust blooms from the edges and around rivets
+    for (let i = 0; i < 7; i++) {
+      const px = x * cw + (r() < 0.5 ? r() * cw * 0.2 : cw * (0.8 + r() * 0.2)), py = y * ch + r() * ch, rad = cw * (0.08 + r() * 0.3);
+      const gr = g.createRadialGradient(px, py, 2, px, py, rad);
+      gr.addColorStop(0, `rgba(140,66,26,${rust * (0.5 + r() * 0.5)})`); gr.addColorStop(0.6, `rgba(110,52,20,${rust * 0.25})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(px - rad, py - rad, rad * 2, rad * 2);
+    }
+    // scratches: fine bright lines with a dark twin, mostly along one direction
+    for (let i = 0; i < 26; i++) {
+      const px = x * cw + r() * cw, py = y * ch + r() * ch, L = 10 + r() * 70, a = (r() - 0.5) * 0.9;
+      g.strokeStyle = `rgba(255,250,240,${0.05 + r() * 0.1})`; g.lineWidth = 0.6 + r() * 0.9;
+      g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * L, py + Math.sin(a) * L); g.stroke();
+      g.strokeStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.moveTo(px, py + 1.2); g.lineTo(px + Math.cos(a) * L, py + 1.2 + Math.sin(a) * L); g.stroke();
+    }
+    // plate seam: dark gap, bright worn lip on the outer edge (edge wear)
+    g.fillStyle = 'rgba(6,5,4,0.92)'; g.fillRect(x * cw, y * ch, cw, 4); g.fillRect(x * cw, y * ch, 4, ch);
+    g.fillStyle = 'rgba(255,246,232,0.22)'; g.fillRect(x * cw + 4, y * ch + 4, cw - 4, 2.5); g.fillRect(x * cw + 4, y * ch + 4, 2.5, ch - 4);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x * cw, y * ch + ch - 3, cw, 3); g.fillRect(x * cw + cw - 3, y * ch, 3, ch);
+    // rivet line along the top and bottom edges, each with a shadow and a highlight
     g.fillStyle = css(rivet);
-    for (let k = 8; k < cw; k += 22) { g.beginPath(); g.arc(x * cw + k, y * ch + 7, 2.4, 0, 7); g.arc(x * cw + k, y * ch + ch - 7, 2.4, 0, 7); g.fill(); }
+    for (let k = 10; k < cw - 6; k += 26) for (const yy of [10, ch - 10]) {
+      g.beginPath(); g.arc(x * cw + k, y * ch + yy, 3.6, 0, 7); g.fill();
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.arc(x * cw + k + 1.4, y * ch + yy + 1.6, 2.6, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,240,0.35)'; g.beginPath(); g.arc(x * cw + k - 1.1, y * ch + yy - 1.1, 1.4, 0, 7); g.fill();
+      g.fillStyle = css(rivet);
+    }
   }
   return tex(c, { repeat });
 }

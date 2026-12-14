@@ -18,22 +18,22 @@ export default {
     // with a raised spine ridge and carved notches down its face
     prow: () => {
       const tar = 0x262422, notch = 0x0e0d0c;
-      const neck = S.strand([[0, 1.6, 16.6], [0, 3.2, 18.4], [0, 6.0, 19.6], [0, 9.0, 19.5], [0, 11.0, 18.4], [0, 11.6, 17.0]], [0.62, 0.52, 0.42, 0.36, 0.3, 0.26], tar, 0.2);
-      const curl = S.volute([0, 10.35, 16.9], [0, 0, 1], [0, 1, 0], { r0: 0.75, turns: 1.25, r1: 0.12, t0: 0.26, t1: 0.08 });
+      const neck = S.strand([[0, 1.6, 16.6], [0, 3.2, 18.4], [0, 6.0, 19.6], [0, 9.0, 19.5], [0, 11.0, 18.4], [0, 11.6, 17.0]], [0.66, 0.56, 0.46, 0.4, 0.34, 0.34], tar, 0.25);
+      const curl = S.volute([0, 10.3, 16.85], [0, 0, 1], [0, 1, 0], { r0: 0.95, turns: 1.3, r1: 0.1, t0: 0.34, t1: 0.09, n: 40 });
       const pinch = (f, k) => (x, y, z) => f(x * k, y, z) / k;
       let f = pinch(S.union(neck, S.recolor(curl, tar), 0.15), 1.6);
       f = S.union(f, S.strand([[0, 2.2, 17.6], [0, 5.5, 19.9], [0, 9.2, 19.9], [0, 11.3, 18.7]], [0.12, 0.1, 0.09, 0.05], tar), 0.12);
       for (let i = 0; i < 9; i++) { const y = 2.6 + i * 0.9; f = S.subtract(f, S.mirrorX(S.box([0.42, y, 19.0 + Math.sin(i * 0.4) * 0.5], [0.1, 0.12, 0.9], 0.04, [0, 0, 0], notch)), 0.04); }
       f = S.displace(f, S.hammered(0.02, 2.8, 5));
-      return { sdf: f, bounds: [[-1.4, 0.6, 15.2], [1.4, 12.6, 21.0]], cell: 0.045 };
+      return { sdf: f, bounds: [[-1.4, 0.6, 15.2], [1.4, 12.6, 21.0]], cell: 0.028, smooth: 6 };
     },
   },
   build(k) {
     const hull = k.wood(0x2a2827, { seed: 51, planks: 7, tar: 0.25 });
     const deck = k.wood(0x3e3a36, { seed: 52, planks: 12 });
     const spar = k.wood(0x1c1a19, { seed: 53 });
-    k.hull({
-      mat: hull, deckMat: deck, plank: 5, keel: spar, wales: [{ s: 0.1, r: 0.09, mat: spar }, { s: 0.25, r: 0.06, mat: spar }], strakes: 6, lap: 0.07, crown: 0.04, tumble: 0.08, sheer: [0.6, 1.4], seed: 2,
+    const H = k.hull({
+      mat: hull, deckMat: deck, plank: 5, keel: spar, wales: [{ s: 0.1, r: 0.09, mat: spar }, { s: 0.25, r: 0.06, mat: spar }], strakes: 6, lap: 0.07, crown: 0.04, tumble: 0.08, sheer: [0.6, 1.4], seed: 2, seams: 3.0, seamDepth: 0.05,
       stations: [
         { z: -17, hw: 0.4, top: 1.2, bot: 0.4 },
         { z: -14, hw: 1.7, top: 1.0, bot: -1.3, vee: 1.3 },
@@ -49,6 +49,11 @@ export default {
     k.both((s) => k.tube([[s * 0.6, 1.0, -16], [s * 0.9, 0.6, -20], [s * 1.1, 0.3, -24.5]], 0.14, spar));
     k.tube([[0, -0.5, -15], [0, -1.6, -20], [0, -2.0, -26]], 0.16, spar);
     k.both((s) => { for (let z = -12; z <= 14; z += 2) k.box([0.12, 0.9, 0.12], [s * 2.1, 1.35, z], spar); k.tube([[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]], 0.06, spar); });
+
+    const deckAt = (t, s, dy = 0) => { const p = H.at(t, s); return [p.x, p.y + dy, p.z]; };
+    for (const [t, s, w] of [[0.3, 0.12, 0.55], [0.34, 0.14, 0.45], [0.62, 0.88, 0.6], [0.46, 0.9, 0.45]])
+      k.crate(deckAt(t, s, w * 0.5), [w, w * 0.8, w], hull, spar, [0, (t * 6) % 0.4 - 0.2, 0]);
+    for (const [t, s] of [[0.40, 0.1], [0.54, 0.9]]) k.coil(deckAt(t, s, 0.04), 0.32, k.cordage(), 3);
 
     const rake = 0.32;
     const masts = [

@@ -121,7 +121,7 @@ export class ShipKit {
   // plank maps onto its own row of the wood texture (own colour, staggered butt joints) and gets a
   // per-plank tint; `crown` rounds each plank so it carries its own light-to-shadow gradient. `sheer` (number or [stern, bow]) lifts the gunwale toward the ends; `tumble`
   // pulls the topsides inward above the widest point (tumblehome).
-  hull({ stations, segs = 80, ring = 32, mat, deckMat = null, deckDrop = 0.12, plank = 5, weatherOpts = {}, obstacle = true, closeTop = false, offset = [0, 0, 0], rail = null, railHeight = 0.9, keel = null, wales = [], rivets = null, position = null, rot = null, scale = null, pivot = null, strakes = 0, lap = 0.05, crown = 0.04, tumble = 0, sheer = 0, tint = 0.14, seed = 1 }) {
+  hull({ stations, segs = 80, ring = 32, mat, deckMat = null, deckDrop = 0.12, plank = 5, weatherOpts = {}, obstacle = true, closeTop = false, offset = [0, 0, 0], rail = null, railHeight = 0.9, keel = null, wales = [], rivets = null, position = null, rot = null, scale = null, pivot = null, strakes = 0, lap = 0.05, crown = 0.04, tumble = 0, sheer = 0, tint = 0.14, seed = 1, seams = 0, seamDepth = 0.05 }) {
     // rot/scale act about `pivot` (default: the first station's centre, i.e. a jaw hinge), then `position` translates
     const pv = V(pivot || [0, (stations[0].top + stations[0].bot) / 2, stations[0].z]);
     const X = new THREE.Matrix4().makeTranslation(pv.x, pv.y, pv.z)
@@ -169,9 +169,22 @@ export class ShipKit {
             const l = Math.hypot(nx, ny) || 1;
             p[0] += (nx / l) * offs[r]; p[1] += (ny / l) * offs[r];
           }
+          let shade = 1;
+          if (seams > 0) {
+            const fz = (s.z - seams * 0.5) / seams, dz = Math.abs(fz - Math.round(fz)) * seams;
+            if (dz < seamDepth * 2.2) {
+              sec(s, phis[r] - 0.01, pa); sec(s, phis[r] + 0.01, pb);
+              let nx = pb[1] - pa[1], ny = -(pb[0] - pa[0]);
+              const cx = s.x + offset[0], cy = (s.top + s.bot) / 2 + offset[1];
+              if (nx * (p[0] - cx) + ny * (p[1] - cy) < 0) { nx = -nx; ny = -ny; }
+              const l = Math.hypot(nx, ny) || 1, k = 1 - dz / (seamDepth * 2.2);
+              p[0] -= (nx / l) * seamDepth * k; p[1] -= (ny / l) * seamDepth * k;
+              shade = 1 - 0.55 * k;
+            }
+          }
           pos.push(p[0], p[1], p[2]);
           uv.push(s.z / (strakes > 0 && !closeTop ? plank * 3 : plank) + uOff, vOf(s, r));
-          tints.push(tc[0], tc[1], tc[2]);
+          tints.push(tc[0] * shade, tc[1] * shade, tc[2] * shade);
         }
       }
       for (let a = 0; a < segs; a++) for (let r = 0; r < w - 1; r++) {
@@ -217,7 +230,7 @@ export class ShipKit {
       rows.forEach((s, a) => {
         const y = s.top - deckDrop, hw = (sec(s, 0)[0] - offset[0] - s.x) * 0.98;
         dp.push(s.x - hw + offset[0], y + offset[1], s.z + offset[2], s.x + hw + offset[0], y + offset[1], s.z + offset[2]);
-        du.push(s.z / plank, 0, s.z / plank, (hw * 2) / plank);
+        du.push(s.z / (plank * 4), 0, s.z / (plank * 4), (hw * 2) / (plank * 2));
         if (a < segs) { const p = a * 2; di.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
       });
       const dg = new THREE.BufferGeometry();
@@ -468,6 +481,40 @@ export class ShipKit {
     }
     return m;
   }
+  // ---- deck clutter: what makes a deck read as a working ship rather than a shell
+  // Banded cargo crate: bevelled body, iron corner straps, a lid with a raised lip.
+  crate(pos, size, mat, bandMat = null, rot = [0, 0, 0]) {
+    const [w, h, d] = size;
+    this.box([w, h, d], pos, mat, rot, 0.06);
+    this.box([w * 1.02, h * 0.12, d * 1.02], [pos[0], pos[1] + h * 0.5, pos[2]], bandMat ?? mat, rot, 0.2);
+    if (bandMat) {
+      const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const p = new THREE.Vector3(sx * w * 0.46, 0, sz * d * 0.46).applyMatrix4(m).add(V(pos));
+        this.box([w * 0.07, h * 1.02, d * 0.07], p.toArray(), bandMat, rot, 0.3);
+      }
+    }
+  }
+  // Coiled hawser: a stack of tori with a vertical tail.
+  coil(pos, r = 0.55, mat = null, turns = 4) {
+    const m = mat ?? this.cordage();
+    for (let i = 0; i < turns; i++) {
+      const rr = r * (1 - i * 0.07), y = pos[1] + i * 0.12;
+      this.mesh(new THREE.TorusGeometry(rr, r * 0.14, 6, 20), m, { pos: [pos[0] + (i % 2) * r * 0.05, y, pos[2]], rot: [Math.PI / 2, 0, i * 0.7] });
+    }
+    this.tube([[pos[0] + r * 0.9, pos[1] + 0.1, pos[2]], [pos[0] + r * 1.15, pos[1] + 0.05, pos[2] + r * 0.5], [pos[0] + r * 0.6, pos[1] + 0.02, pos[2] + r * 1.1]], r * 0.07, m, { segs: 12, radial: 5 });
+  }
+  // Deck gun / harpoon mount: a banded carriage, a swivel yoke, a tapered barrel with muzzle rings.
+  cannon(pos, dir, mat, brassMat = null, scale = 1) {
+    const D = V(dir).normalize(), P = V(pos);
+    this.box([0.9 * scale, 0.42 * scale, 1.25 * scale], P.toArray(), mat, [0, 0, 0], 0.18);
+    for (const o of [-0.32, 0.32]) this.mesh(new THREE.TorusGeometry(0.4 * scale, 0.06 * scale, 5, 14), brassMat ?? mat, { pos: [P.x, P.y + 0.2 * scale, P.z + o * scale], rot: [0, 0, Math.PI / 2] });
+    this.mesh(new THREE.CylinderGeometry(0.13 * scale, 0.13 * scale, 0.34 * scale, 12), brassMat ?? mat, { pos: [P.x, P.y + 0.42 * scale, P.z] });
+    const a = P.clone().add(new THREE.Vector3(0, 0.42 * scale, 0)), b = a.clone().addScaledVector(D, 1.5 * scale);
+    this.lathe([[0.24, 0], [0.24, 0.1], [0.2, 0.16], [0.19, 0.62], [0.22, 0.68], [0.22, 0.76], [0.17, 0.8], [0.14, 1]], a, b, mat, 14);
+    if (brassMat) this.mesh(new THREE.TorusGeometry(0.2 * scale, 0.03 * scale, 5, 14), brassMat, { pos: b.toArray() }).quaternion.setFromUnitVectors(UP, D);
+  }
+
   // Fin / blade / oar / vane: a solid lofted airfoil (NACA-style thickness, camber) from `root` to
   // `tip`. chord: [root, tip] or fn(v); dir: chord direction at the root (toward the trailing edge);
   // sweep: leading-edge shift along the chord at the tip (fraction of span); bend: [x,y,z] offset of

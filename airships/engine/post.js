@@ -16,7 +16,7 @@ const vertexShader = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = pr
 
 export function makeContactPass(depthOf, normalOf) {
   const pass = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, tNormal: { value: null }, projInv: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() }, resolution: { value: new THREE.Vector2(1, 1) }, lightDir: { value: new THREE.Vector3(0, 1, 0) }, strength: { value: 0.4 }, rayLength: { value: 0.7 }, thickness: { value: 0.35 } },
+    uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, tNormal: { value: null }, projInv: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() }, resolution: { value: new THREE.Vector2(1, 1) }, lightDir: { value: new THREE.Vector3(0, 1, 0) }, strength: { value: 0.5 }, rayLength: { value: 1.25 }, thickness: { value: 0.55 } },
     vertexShader,
     fragmentShader: common + /* glsl */`
       uniform vec3 lightDir; uniform float strength; uniform float rayLength; uniform float thickness; uniform sampler2D tNormal;
@@ -30,13 +30,13 @@ export function makeContactPass(depthOf, normalOf) {
         if (ndl < 0.08 || max(col.r, max(col.g, col.b)) > 1.6) { gl_FragColor = col; return; }
         vec3 p = viewPos(vUv, d);
         float bias = 0.02 + 0.004 * -p.z, jitter = hash(vUv * resolution), occ = 0.0;
-        for (int i = 1; i <= 14; i++) {
-          vec3 q = p + lightDir * (bias + rayLength * (float(i) - jitter) / 14.0);
+        for (int i = 1; i <= 18; i++) {
+          vec3 q = p + lightDir * (bias + rayLength * (float(i) - jitter) / 18.0);
           vec4 c = proj * vec4(q, 1.0);
           vec2 uv = c.xy / c.w * 0.5 + 0.5;
           if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
           float dz = viewPos(uv, texture2D(tDepth, uv).x).z - q.z;
-          if (dz > 0.01 && dz < thickness) { occ = 1.0 - float(i) / 16.0; break; }
+          if (dz > 0.01 && dz < thickness) { occ = 1.0 - float(i) / 20.0; break; }
         }
         col.rgb *= 1.0 - strength * occ * smoothstep(0.08, 0.35, ndl);
         gl_FragColor = col;
