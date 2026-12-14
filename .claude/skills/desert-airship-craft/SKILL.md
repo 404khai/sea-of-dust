@@ -216,6 +216,18 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 - Eyes: `k.eyeball(pos, normal, r, iris, { rim, glow })` — a glossy clearcoat sphere, an emissive iris
   disc and a dark pupil, set proud of a socket you cut in the SDF and ringed with a metal rim. A glowing
   dot (porthole, sphere) is the primitive tell up close; a wet eyeball is not.
+- Tooth sockets are cut into the sculpt, not faked with a gum tube. Have the factory probe its own
+  rim (`S.probe`), cut a gum-dark pit at each point, union a gum collar (a torus field) around it
+  with a 0.12 blend so it reads as a swollen gum rather than an O-ring, and return those points
+  as `sockets` with the SDF. `build()` then reads `this.sculpts.jaw().sockets` and sinks each fang
+  0.12 m into its pit. Sculpt and teeth share one list of points, so they can never drift apart.
+- Anatomy pass on a creature head:
+  - Grade the scales: blend a fine `plating` near the face into a coarse one on the crown with a
+    smoothstep on z.
+  - Fade the plating to zero at the eye ring and at the base of the bill (cere).
+  - Add a brow ridge (a `strand`) over each eye socket.
+  - Give the bill a culmen ridge, slit nostrils through the cere, and a dark gape line.
+  - Place the gape by probing the head surface from the side, not by guessing coordinates.
 - Hardware: `studs()` and `rivetsOn()` jitter size and tilt per instance; identical hemispheres in a
   perfect grid read as a texture, not as bolts.
 - Nostrils, jaw hinges, brow ridges and scale rings are SDF `subtract`/`union` calls (spheres, cones),
@@ -249,10 +261,13 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   - `crescent` for a scooped junk leech
   - `scallop` + `battens` for bat-wing edges between ribs
   - `holes` for shot-through canvas
-  - `shred: { n, depth }` for shredded leech strips (the Wyrm Corsair's black sails): wedge-shaped
-    rips whose gaps widen toward the edge so the leech hangs in tapering tongues.
-- **Tears must fray.** `sailCloth` draws loose threads crossing every tear edge (short strokes just
-  outside the mask, after the mask pass), and a stitched repair is a `patches` entry with a darker
+  - `shred: { n, depth, gap, taper, ragged }` for shredded leech strips (the Wyrm Corsair's black
+    sails). Each rip is a wedge whose gap widens toward the edge, so the leech hangs in tongues.
+    `gap: 0.8` with `taper: 0.7` narrows each tongue to a point, and `ragged: 0.2` frays the tongue
+    edges at a fine scale. Keep `leech` low (≤0.05) on a shredded sail: its notches are stepped
+    per band and read as rectangular bites next to the tongues.
+- **Tears must fray.** `sailCloth` draws loose threads crossing every tear edge: short strokes on a
+  separate layer just outside the mask, and they are the only pixels that keep alpha outside it, and a stitched repair is a `patches` entry with a darker
   cloth colour: the dashed stitch outline is already drawn. A hole with a clean edge reads as a
   punched hole.
 - **Canvas is sewn, not a decal.** `sailCloth` paints panel tone variation, double-stitched seams,
@@ -261,6 +276,26 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   darkened band inside every tear (a two-pass distance transform on the mask, not a blur). Dark
   canvas needs its stitching and fray inverted (light ink) or it reads as a flat black cutout.
   `boltRope: ['foot', 'luff', ...]` runs a real rope along those edges, riding the cloth particles.
+- **Check that the alpha actually cuts.** Geometry keeps every partly covered cell, so if the
+  texture alpha stops cutting, a torn sail still looks torn, but only at cell resolution, in
+  rectangular bites. Round 8 shipped exactly that regression and nobody saw it until round 10:
+  every shredded leech had turned into blocks. After any change to `sailCloth`, look at a hero
+  shot of a shredded sail and confirm the tongues taper to points.
+- **Running rigging ends in blocks.** `k.rope(a, b, { block })` defaults to `'auto'`: a line with
+  exactly one end on a membrane (a sheet, a halyard, a clew line) gets an instanced rigging block
+  near each end, oriented along the line and moving with the cloth. Pass `block: false` for
+  standing rigging and lacing, or `true` to force blocks. All the ship's blocks share a single
+  draw call.
+- **Bowsprit, not a needle.** `k.bowsprit(base, tip, { r0, r1, mat, bandMat, jib, striker, stem })`
+  builds a tapered spar with iron bands, a cap, a jib-boom run out above it, a dolphin striker
+  below, a martingale, taut back ropes and an optional bobstay to `stem`. It returns the jib-boom
+  end; lead the forestay to it. At reference distance a lone thin spar disappears, and this
+  assembly is what reads as a bowsprit.
+- **Put a helm on every open deck.** `k.helm(pos, { axis, r, spokes, mat, trim, post })` builds a
+  merged wheel (rim, inner ring, hub, and turned spokes that run past the rim as handles) on a
+  binnacle post. Set `pos` (the hub) at deck height + `post` + 0.07. Put it just forward of the
+  stern castle, with clear deck around it, and check it in a close-up from forward of the
+  cabin; from astern the cabin hides it.
 - **Brace sails to show their face.** `quadSail({ brace })` swings a sail about its own luff, the
   mast it hangs on, like bracing a yard. Concept art almost always shows sails partly face-on;
   a centre-plane sail seen from three-quarters reads as a sliver.
@@ -447,7 +482,9 @@ Shape mismatch is the thing critique, not colour. Measure it:
 node .claude/skills/desert-airship-craft/scripts/silhouettes.mjs --ships shark,ashdhow --out renders/iou
 ```
 
-For each ship it loads `?silhouette=1` (flat black ship, alpha background, no ground, sky, fog or post),
+For each ship it loads `?silhouette=1` (a flat black, **double-sided** ship on an alpha background,
+with no ground, sky, fog or post. A one-sided override culls every sail seen from its back face, and
+the Dauntless lost its whole dorsal fin that way until round 10),
 renders the alpha silhouette, thresholds the reference against the colours found on its own border (so
 white paper, caption bands, painted skies and corner emblems drop out), keeps the largest connected
 component, crops both images to their bounding boxes, and searches ±45° of azimuth and five elevations
@@ -525,6 +562,10 @@ Typical moves that closed the gap on the reference ships:
 - Moving a sail plan to match the reference's mass distribution rather than its sail count (round 9:
   the shark's masts moved forward and its chords widened; the dhow's bow was lengthened so the prow
   balances the tall aft masts). Read where the sail area sits along the hull in the IoU overlay.
+- Matching wing and fin span and sweep to the reference (round 10: the Dauntless's fan fins went from
+  r 21 to r 29 and were raked aft, and the side wings went from 21 to 27.5 m with more sweep). When
+  the fins grow, check the wind-on heel again: big dorsal and ventral fins cancel each other's heel
+  moment, so `calibration: { heelRad }` may need raising to stay at 7–15°.
 - Taking a dark cloth to near-black albedo (0x2b2e28) with translucency ≤0.1. Above that, the sun
   through the cloth lifts it to olive at the reference framing. Keep the mottle and patches so it
   still reads as woven cloth.
