@@ -497,9 +497,12 @@ window.__setWind = (o) => { wind.set(o); ui.syncWind(); return { ...o }; };
 // hero framing: a 3/4 close-up on the ship's own bounding box, at half the usual distance
 window.__hero = () => {
   const b = new THREE.Box3().setFromObject(ship.root), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
-  const d = Math.max(size.x, size.y, size.z) * 1.32;
+  // def.hero { k, shift } widens and re-centres the close-up for ships whose identifying feature sits
+  // at the bbox edge (a prow beyond long stern spars)
+  const d = Math.max(size.x, size.y, size.z) * (ship.def.hero?.k ?? 1.32);
   // start from the reference's own framing (its az/el), lifted slightly so the deck plan reads
-  viewCamera((ship.def.view?.az ?? 55), (ship.def.view?.el ?? 12) + 6, d, [c.x, c.y + size.y * 0.04, c.z]);
+  const sh = ship.def.hero?.shift ?? [0, 0, 0];
+  viewCamera((ship.def.view?.az ?? 55), (ship.def.view?.el ?? 12) + 6, d, [c.x + sh[0], c.y + size.y * 0.04 + sh[1], c.z + sh[2]]);
   renderFrame();
   return { c: c.toArray(), d };
 };

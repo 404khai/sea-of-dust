@@ -13,6 +13,7 @@ export default {
   length: 36,
   com: [0, 0, 0],
   view: { az: 90, el: 4, dist: 118, target: [0, 11, -6] },
+  hero: { k: 1.5, shift: [0, -2, 7] },
   sculpts: {
     // carved swan-neck prow: a tapering neck rising from the stem, curling back into a scroll volute,
     // with a raised spine ridge and carved notches down its face
@@ -44,7 +45,6 @@ export default {
       ],
       weatherOpts: { dust: 0.25, grime: 0.5 },
     });
-    k.helm([0, 2.03, -12.5], { r: 0.6, mat: spar, trim: hull, post: 1.0 });
     // hooked prow and the stern overhang spars
     // scaled 1.45x about the neck base so the swan neck reads at gallery scale; the base stays on the stem
     k.sculpt('prow', k.sculptMat(0.8, 0.05), { pos: [0, 1.6 - 1.45 * 1.6, 19.0 - 1.45 * 16.6], scale: [1.45, 1.45, 1.45] });

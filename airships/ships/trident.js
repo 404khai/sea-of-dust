@@ -91,7 +91,6 @@ export default {
     });
     for (let z = -8; z <= 6; z += 2.8) k.both((s) => k.porthole([s * 2.42, -0.45, z], [s, 0, 0], 0.24, 0xffb547, { rim: ochre, glass: true }));
 
-    k.helm([0, 2.77, -6.6], { r: 0.66, mat: spar, trim: ironLight, post: 1.0 });
     // stern castle: curved-roof beveled cabin with lit windows, a gallery rail and a rudder blade
     k.cabin({ profile: [[-12.9, 1.8], [-7.4, 1.2], [-7.4, 3.6], [-8.6, 3.9], [-11.6, 4.3], [-13.3, 4.0]], width: 3.9, mat: hullWood, trim: ochre, bevel: 0.15 });
     k.tube([[-1.95, 4.0, -7.6], [-1.95, 4.3, -11.5], [-1.7, 4.15, -13.3], [1.7, 4.15, -13.3], [1.95, 4.3, -11.5], [1.95, 4.0, -7.6]], 0.07, ochre, { segs: 40 });
