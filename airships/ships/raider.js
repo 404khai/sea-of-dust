@@ -29,6 +29,7 @@ export default {
   length: 62,
   com: [0, 0, -3],
   view: { az: 78, el: 10, dist: 100, target: [0, 5, -4] },
+  hero: { k: 1.85, shift: [0, -1, 4] }, // 62 m long: the bow lanterns must stay in the gallery frame
   build(k, THREE) {
     const rust = k.metal(0x7a3a28, { plates: true, cells: [5, 3], rust: 0.6, roughness: 0.62, metalness: 0.45, weather: false });
     const deck = k.wood(0x6a4a34, { seed: 141, planks: 12 });
