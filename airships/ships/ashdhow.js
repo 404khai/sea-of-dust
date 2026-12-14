@@ -33,7 +33,7 @@ export default {
     const deck = k.wood(0x3e3a36, { seed: 52, planks: 12 });
     const spar = k.wood(0x1c1a19, { seed: 53 });
     const H = k.hull({
-      mat: hull, deckMat: deck, plank: 5, keel: spar, wales: [{ s: 0.1, r: 0.09, mat: spar }, { s: 0.25, r: 0.06, mat: spar }], strakes: 6, lap: 0.07, crown: 0.04, tumble: 0.08, sheer: [0.6, 1.4], seed: 2, seams: 3.0, seamDepth: 0.05,
+      mat: hull, deckMat: deck, plank: 5, keel: spar, wales: [{ s: 0.1, r: 0.09, mat: spar }, { s: 0.25, r: 0.06, mat: spar }], strakes: 6, lap: 0.12, crown: 0.04, tumble: 0.08, sheer: [0.6, 1.4], seed: 2, seams: 3.0, seamDepth: 0.05,
       stations: [
         { z: -17, hw: 0.4, top: 1.2, bot: 0.4 },
         { z: -14, hw: 1.7, top: 1.0, bot: -1.3, vee: 1.3 },
@@ -50,7 +50,7 @@ export default {
     k.tube([[0, -0.5, -15], [0, -1.6, -20], [0, -2.0, -26]], 0.16, spar);
     k.both((s) => { for (let z = -12; z <= 14; z += 2) k.box([0.12, 0.9, 0.12], [s * 2.1, 1.35, z], spar); k.tube([[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]], 0.06, spar); });
 
-    const deckAt = (t, s, dy = 0) => { const p = H.at(t, s); return [p.x, p.y + dy, p.z]; };
+    const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
     for (const [t, s, w] of [[0.3, 0.12, 0.55], [0.34, 0.14, 0.45], [0.62, 0.88, 0.6], [0.46, 0.9, 0.45]])
       k.crate(deckAt(t, s, w * 0.5), [w, w * 0.8, w], hull, spar, [0, (t * 6) % 0.4 - 0.2, 0]);
     for (const [t, s] of [[0.40, 0.1], [0.54, 0.9]]) k.coil(deckAt(t, s, 0.04), 0.32, k.cordage(), 3);
@@ -70,7 +70,7 @@ export default {
       const tack = L(0.06), head = L(0.97);
       const sail = quadSail(k, {
         name: `junk ${n + 1}`, tack, head,
-        clew: [0, tack[1] + 0.6, tack[2] - m.ch * 1.15], peak: [0, head[1] - m.h * 0.12, head[2] - m.ch * 0.32],
+        clew: [0, tack[1] + 0.6, tack[2] - m.ch * 1.75], peak: [0, head[1] - m.h * 0.12, head[2] - m.ch * 0.4],
         camber: 0.06, bellyDir: [1, 0, 0], nu: 10, nv: 12, battens: 6, battenK: 0.5, pins: { luff: 1, head: 0.6 }, slack: 1.03,
         mask: tatter({ seed: 61 + n, crescent: 0.38, leech: 0.16, freq: 6, scallop: 0.18, battens: 6 }), cloth: ash(70 + n), sparMat: spar, sparR: 0.12, headSpar: false, footSpar: true,
       });

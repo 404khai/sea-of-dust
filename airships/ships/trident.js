@@ -47,12 +47,12 @@ export default {
     const hullWood = k.wood(0x3e2a1e, { seed: 21, planks: 9, tar: 0.15 });
     const deck = k.wood(0x6b4a30, { seed: 22, planks: 14 });
     const iron = k.metal(0x4a443e, { roughness: 0.5, metalness: 0.72 });
-    const ironLight = k.metal(0x6a635a, { roughness: 0.45, metalness: 0.75 });
+    const ironLight = k.metal(0x7d766a, { roughness: 0.42, metalness: 0.72 });
     const spar = k.wood(0x2e1f15, { seed: 23 });
     const ochre = k.matte(0xb2802e, 0.6, { metalness: 0.3 });
 
     const H = k.hull({
-      mat: hullWood, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6, keel: iron, strakes: 6, lap: 0.07, crown: 0.04, tumble: 0.1, sheer: [0.7, 0.5], seed: 3, seams: 3.4, seamDepth: 0.05,
+      mat: hullWood, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6, keel: iron, strakes: 6, lap: 0.12, crown: 0.04, tumble: 0.1, sheer: [0.7, 0.5], seed: 3, seams: 3.4, seamDepth: 0.05,
       wales: [{ s: 0.12, r: 0.1, mat: ochre }, { s: 0.28, r: 0.06, mat: iron }],
       stations: [
         { z: -13, hw: 0.6, top: 2.6, bot: 1.4 },
@@ -90,11 +90,19 @@ export default {
     k.lathe([[0, 0], [0.5, 0], [0.62, 0.4], [0.5, 1], [0, 1]], [0, 1.0, 12.4], [0, 1.05, 13.3], ochre, 16);
     // swept crest blades along both gunwales and long dark fore-fins under the bow: solid tapered fins
     for (let z = -9; z <= 11; z += 1.6) k.both((s) => k.fin({ root: [s * 1.95, 1.25, z + 0.4], tip: [s * 3.0, 3.4 + 0.6 * Math.sin(z * 1.7), z - 1.9], dir: [0, -0.3, -1], chord: [1.2, 0.12], thick: 0.1, camber: 0.04, bend: [s * 0.15, 0, 0.25], tipRound: 0.15, nu: 12, nv: 10, mat: iron }));
-    k.both((s) => k.fin({ root: [s * 1.5, -0.6, 6.4], tip: [s * 4.1, -1.6, 17.4], dir: [0, -1, -0.25], chord: (v) => 2.2 * (1 - v) ** 0.8 + 0.3 + 0.5 * Math.sin(Math.PI * v), thick: 0.1, camber: 0.06, bend: [s * 0.6, 0.5, 0], sweep: 0.06, twist: s * -0.25, tipRound: 0.24, nu: 16, nv: 12, mat: ironLight }));
+    k.both((s) => k.fin({ root: [s * 1.5, -0.6, 6.4], tip: [s * 4.6, -1.9, 18.4], dir: [0, -1, -0.25], chord: (v) => 2.2 * (1 - v) ** 0.8 + 0.3 + 0.5 * Math.sin(Math.PI * v), thick: 0.1, camber: 0.06, bend: [s * 0.6, 0.5, 0], sweep: 0.06, twist: s * -0.25, tipRound: 0.24, nu: 16, nv: 12, mat: ironLight }));
     k.both((s) => k.strakeOn(H, s > 0 ? 0.44 : 0.56, 0.05, ironLight, { t0: 0.1, t1: 0.9 }));
+    // rib bands across the under-fins and a bright leading-edge tube so they stop reading as flat plates
+    k.both((s) => {
+      for (const v of [0.25, 0.5, 0.75]) {
+        const a = s * (1.4 + v * 2.8), y = -0.7 - v * 1.1, z = 6.9 + v * 10.4;
+        k.tube([[a, y, z], [a + s * 0.9, y - 0.15, z - 0.7]], 0.045, ironLight, { segs: 6, radial: 5 });
+      }
+      k.tube([[s * 1.5, -0.6, 6.4], [s * 2.6, -1.05, 11.2], [s * 4.6, -1.9, 18.4]], 0.055, ironLight, { segs: 24, radial: 6 });
+    });
     k.fin({ root: [0, 1.0, -12.3], tip: [0, -2.1, -13.9], dir: [0, 0.1, -1], chord: [2.2, 1.1], thick: 0.12, camber: 0, tipRound: 0.2, nu: 14, nv: 10, mat: iron });
 
-    const deckAt = (t, s, dy = 0) => { const p = H.at(t, s); return [p.x, p.y + dy, p.z]; };
+    const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
     for (const [t, s, w] of [[0.34, 0.1, 0.8], [0.40, 0.12, 0.65], [0.62, 0.9, 0.9], [0.50, 0.88, 0.7]])
       k.crate(deckAt(t, s, w * 0.5), [w, w * 0.8, w], deck, ochre, [0, (t * 8) % 0.5 - 0.25, 0]);
     k.cannon(deckAt(0.72, 0.1, 0.05), [0.2, 0.1, 1], iron, ochre, 1.0);

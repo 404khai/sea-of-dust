@@ -70,11 +70,11 @@ export default {
     const DOME = k.hull({
       mat: tap, closeTop: true, plank: 6, obstacle: false, seams: 2.6, seamDepth: 0.06,
       stations: [
-        { z: -9.6, hw: 0.4, top: 0.9, bot: 0.3 },
+        { z: -10.6, hw: 0.35, top: 0.8, bot: 0.25 },
         { z: -6, hw: 3.0, top: 3.0, bot: 0.2, wall: 0.7 },
-        { z: 0, hw: 4.05, top: 4.0, bot: 0.1, wall: 0.7 },
+        { z: 0, hw: 4.05, top: 4.0, bot: 0.1, wall: 0.62 },
         { z: 6, hw: 3.5, top: 3.4, bot: 0.1, wall: 0.7 },
-        { z: 9.6, hw: 1.2, top: 1.5, bot: 0.3 },
+        { z: 10.4, hw: 1.5, top: 1.8, bot: 0.3 },
       ],
     });
     // tapestry modelled, not painted: rope ribs across the dome, ochre bands, and hanging tags
@@ -102,9 +102,9 @@ export default {
       k.sphere(0.34, P, k.glow(0xffc24a, 2.2), 1, 14);
       k.tube([P.clone().add(new THREE.Vector3(s * 0.4, 0.7, -0.5)), P.clone().add(new THREE.Vector3(s * 0.9, 1.3, -1.9)), P.clone().add(new THREE.Vector3(s * 1.1, 1.9, -3.2))], 0.09, red);
     });
-    for (let a = 0; a < 11; a++) {
-      const t = (a / 10 - 0.5) * 2.0, L = 3.6 + 1.6 * Math.cos(t * 0.9);
-      const root = [Math.sin(t) * 1.2, 3.4 + Math.cos(t) * 0.4, 10.2 + Math.cos(t) * 0.6];
+    for (let a = 0; a < 7; a++) {
+      const t = (a / 6 - 0.5) * 1.8, L = 2.6 + 1.1 * Math.cos(t * 0.9);
+      const root = [Math.sin(t) * 1.1, 3.5 + Math.cos(t) * 0.3, 10.4 + Math.cos(t) * 0.5];
       k.fin({ root, tip: [root[0] + Math.sin(t) * L * 0.55, root[1] + L * 0.75, root[2] - L * 0.55], dir: [Math.cos(t), 0, -Math.sin(t) * 0.3], chord: [0.55, 0.05], thick: 0.14, camber: 0.08, bend: [Math.sin(t) * 0.2, 0, -0.5], tipRound: 0.35, nu: 10, nv: 10, mat: a % 2 ? gold : green });
     }
     k.tube([[0.8, -1.8, 9], [1.4, -3.2, 13], [1.0, -3.0, 18], [0.4, -1.8, 21.5]], 0.28, bone, { segs: 24 });

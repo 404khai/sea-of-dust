@@ -16,7 +16,7 @@ function catmull(p0, p1, p2, p3, t) {
 // grime collects on down-facing ones and toward the keel. Anchored to geometry, so it never
 // swims when the hull pitches and rolls.
 // multiply: keep existing normals and albedo (sculpts) and layer the weathering on top.
-export function weather(geometry, { dust = 0.35, grime = 0.35, dustColor = 0xd8b27a, keelY = null, topY = null, multiply = false } = {}) {
+export function weather(geometry, { dust = 0.35, grime = 0.35, dustColor = 0xd8b27a, keelY = null, topY = null, multiply = false, salt = 0.16, rust = 0.0, grit = 0.12, seed = 3 } = {}) {
   if (!multiply) geometry.computeVertexNormals();
   const prev = multiply ? geometry.attributes.color : null;
   const n = geometry.attributes.normal, p = geometry.attributes.position;
@@ -29,9 +29,18 @@ export function weather(geometry, { dust = 0.35, grime = 0.35, dustColor = 0xd8b
     const low = 1 - THREE.MathUtils.clamp((p.getY(i) - keelY) / Math.max(1e-3, topY - keelY), 0, 1);
     const g = 1 - grime * (0.45 * Math.max(0, -ny) + 0.55 * low * low);
     const r0 = prev ? prev.getX(i) : 1, g0 = prev ? prev.getY(i) : 1, b0 = prev ? prev.getZ(i) : 1;
-    col[i * 3] = (r0 + (dc.r - r0) * up) * g;
-    col[i * 3 + 1] = (g0 + (dc.g - g0) * up) * g;
-    col[i * 3 + 2] = (b0 + (dc.b - b0) * up) * g;
+    // salt bloom and sun bleach on upward faces; rust streaks and silt under the gunwale
+    const px = p.getX(i), pz = p.getZ(i);
+    const n1 = Math.sin(px * 1.7 + pz * 0.9 + seed) * Math.sin(pz * 2.3 - px * 0.6) * 0.5 + 0.5;
+    const bleach = salt * Math.max(0, ny) ** 1.5 * (0.5 + 0.5 * n1);
+    const run = rust > 0 ? rust * Math.max(0, 1 - ny) * Math.max(0, Math.sin(px * 3.1 + pz * 1.3 + seed * 2)) ** 3 : 0;
+    const gt = grit * Math.max(0, 1 - Math.abs(ny)) * n1;
+    const rr = r0 + (1 - r0) * bleach * 0.7 - run * 0.25 - gt * 0.1;
+    const gg2 = g0 + (1 - g0) * bleach * 0.55 - run * 0.33 - gt * 0.1;
+    const bb = b0 + (1 - b0) * bleach * 0.35 - run * 0.45 - gt * 0.1;
+    col[i * 3] = (rr + (dc.r - rr) * up) * g;
+    col[i * 3 + 1] = (gg2 + (dc.g - gg2) * up) * g;
+    col[i * 3 + 2] = (bb + (dc.b - bb) * up) * g;
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return geometry;
@@ -403,9 +412,9 @@ export class ShipKit {
   porthole(pos, normal, r, color, { rim = null, light = false } = {}) {
     const n = V(normal).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-    const disc = this.mesh(new THREE.CircleGeometry(r, 18), this._glowMat(color));
+    const disc = this.mesh(new THREE.CircleGeometry(r, 36), this._glowMat(color));
     disc.position.copy(V(pos)).addScaledVector(n, 0.03); disc.quaternion.copy(q); disc.castShadow = false;
-    if (rim) { const t = this.mesh(new THREE.TorusGeometry(r * 1.05, r * 0.18, 6, 18), rim); t.position.copy(disc.position); t.quaternion.copy(q); }
+    if (rim) { const t = this.mesh(new THREE.TorusGeometry(r * 1.05, r * 0.18, 10, 36), rim); t.position.copy(disc.position); t.quaternion.copy(q); }
     if (light && this.lights.length < 4) {
       const L = new THREE.PointLight(color, 6, r * 14, 2);
       L.position.copy(V(pos)).addScaledVector(n, r * 2.5);
@@ -572,8 +581,8 @@ export class ShipKit {
   // Hanging lantern: lathe cage + glowing core + hook.
   lantern(pos, mat, color = 0xffc85a, s = 1) {
     const P = V(pos), up = (y) => P.clone().add(new THREE.Vector3(0, y * s, 0));
-    this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color), 10);
-    this.lathe([[0, 0], [0.22, 0], [0.24, 0.3], [0.1, 0.8], [0.03, 1]].map(([r, y]) => [r * s, y]), up(0.6), up(0.85), mat, 10);
+    this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color), 20);
+    this.lathe([[0, 0], [0.22, 0], [0.24, 0.3], [0.1, 0.8], [0.03, 1]].map(([r, y]) => [r * s, y]), up(0.6), up(0.85), mat, 24);
     this.lathe([[0, 0], [0.22, 0], [0.2, 0.6], [0, 1]].map(([r, y]) => [r * s, y]), up(0.12), up(0), mat, 10);
   }
 
