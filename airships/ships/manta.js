@@ -31,7 +31,7 @@ export default {
       const pinch = (f, k) => (x, y, z) => f(x * k, y, z) / k;
       let f = S.union(S.ellipsoid([0, 1.4, 10.4], [2.45, 2.3, 2.7]), S.ellipsoid([0, 2.2, 12.1], [1.7, 1.35, 1.9]), 0.9);
       f = S.union(f, S.mirrorX(S.cone([1.0, 3.45, 10.4], [0.85, 3.15, 13.0], 0.55, 0.3)), 0.5);
-      f = S.displace(f, S.plating({ len: 0.55, arc: 0.36, lift: 0.09, groove: 0.03, center: [0, 1.6], origin: 8.0, seed: 41, round: true }));
+      f = S.displace(f, S.plating({ len: 0.58, arc: 0.37, lift: 0.1, groove: 0.03, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.55, rim: 0.02 }));
       f = S.paint(S.recolor(f, wood), (x, y, z) => (0.55 - Math.abs(z - 11.9 + (y - 2.6) * 0.35)) * 6 * (y > 1.4 ? 1 : 0), red);
       const upper = pinch(S.strand([[0, 2.6, 12.8], [0, 2.6, 14.4], [0, 2.15, 15.7], [0, 1.25, 16.45], [0, 0.35, 16.5], [0, -0.25, 16.05]], [1.0, 0.78, 0.52, 0.32, 0.16, 0.03], ivory, 0.15), 1.6);
       const lower = pinch(S.strand([[0, 0.6, 12.7], [0, 0.45, 14.2], [0, 0.6, 15.2], [0, 0.8, 15.6]], [0.8, 0.55, 0.25, 0.04], ivory, 0.12), 1.5);

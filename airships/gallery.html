@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Desert airship study — gallery</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root { --sand:#e8d3ac; --ink:#231a12; --card:#f6ebd6; --line:#c9b189; --accent:#8f3a2b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:linear-gradient(180deg,#d9c3a0,#c2a680); color:var(--ink); font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+  header { padding:40px 32px 12px; max-width:1400px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:30px; letter-spacing:-0.01em; }
+  header p { margin:0; max-width:70ch; opacity:.8; }
+  main { display:grid; grid-template-columns:repeat(auto-fit,minmax(560px,1fr)); gap:22px; padding:20px 32px 60px; max-width:1400px; margin:0 auto; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:0 8px 24px rgba(60,40,20,.16); display:flex; flex-direction:column; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line); }
+  .pair figure { margin:0; background:#efe3cd; position:relative; }
+  .pair img { display:block; width:100%; aspect-ratio:1/1; object-fit:contain; background:#efe3cd; }
+  .pair figcaption { position:absolute; top:8px; left:10px; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#5d4a34; background:rgba(246,235,214,.82); padding:2px 7px; border-radius:4px; }
+  .body { padding:16px 18px 18px; display:flex; flex-direction:column; gap:8px; }
+  .body h2 { margin:0; font-size:19px; }
+  .body .arch { font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:#7a6347; }
+  .body p { margin:0; opacity:.86; }
+  .body a { margin-top:auto; align-self:flex-start; color:var(--accent); font-weight:600; text-decoration:none; border-bottom:2px solid rgba(143,58,43,.25); padding-bottom:1px; }
+  .body a:hover { border-bottom-color:var(--accent); }
+  footer { max-width:1400px; margin:0 auto; padding:0 32px 50px; opacity:.7; font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Seven desert airships</h1>
+  <p>Offline WebGL2 studies built from concept art. Each card pairs the reference (left) with the model rendered from that reference's own camera (right). Click a ship to fly it, wind and all.</p>
+</header>
+<main id="roster"></main>
+<footer>Rendered with three.js, vendored. No network assets: textures and sculpts are generated or baked into this folder.</footer>
+<script type="module">
+import { SHIPS } from './ships/index.js';
+const notes = {
+  dauntless: 'Batten-fin clipper: fan-wing fins, glass canopy, brass rail work.',
+  trident: 'Magipunk lugger: forged trident prow, painted waterline band, lantern string.',
+  manta: 'Avian barge: sculpted hook-beak, modelled tapestry bands and fringe, one huge swept wing.',
+  ashdhow: 'Ragged junk-schooner: swan-neck prow, crescent junk sails, sennit-laced deck.',
+  dragon: 'Dragon-prow corsair: plated skull, riveted armour belts, shredded tar-black sails.',
+  shark: 'Shark-jaw brig: plated skull and jaw with fangs, membrane oar wings, junk sails.',
+  raider: 'Split-hull truss raider: exposed frame, crimson triangle, spiked fins.',
+};
+const root = document.getElementById('roster');
+for (const s of SHIPS) {
+  const card = document.createElement('article');
+  card.className = 'card';
+  const pair = document.createElement('div');
+  pair.className = 'pair';
+  const mk = (src, label, alt) => {
+    const fig = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = src; img.alt = alt; img.loading = 'lazy';
+    const cap = document.createElement('figcaption');
+    cap.textContent = label;
+    fig.append(img, cap);
+    return fig;
+  };
+  pair.append(mk(`./gallery/${s.id}.png`, 'Model', `${s.name} render`), mk(s.reference, 'Reference', `${s.name} reference`));
+  const body = document.createElement('div');
+  body.className = 'body';
+  const h = document.createElement('h2'); h.textContent = s.name;
+  const arch = document.createElement('div'); arch.className = 'arch'; arch.textContent = s.archetype;
+  const p = document.createElement('p'); p.textContent = notes[s.id] || s.credit || '';
+  const a = document.createElement('a'); a.href = `./?ship=${s.id}`; a.textContent = 'Open in the wind tunnel →';
+  body.append(h, arch, p, a);
+  card.append(pair, body);
+  root.append(card);
+}
+</script>
+<script>window.__ready = true;</script>
+</body>
+</html>
