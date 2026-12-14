@@ -854,7 +854,7 @@ export class ShipKit {
       const t = this.mesh(new THREE.TorusGeometry(r * 1.06, Math.max(0.03, r * 0.12), 5, 14), hoopMat);
       t.position.copy(A).addScaledVector(d, f); t.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
     }
-    if (cap) this.lathe([[0, 0], [r1 * 1.5, 0], [r1 * 1.6, 0.3], [r1 * 0.8, 0.7], [0, 1]], B, B.clone().addScaledVector(d.clone().normalize(), r1 * 3), cap, 12);
+    if (cap) this.lathe([[0, 0], [r1 * 1.5, 0], [r1 * 1.6, 0.3], [r1 * 0.8, 0.7], [0, 1]], B, B.clone().addScaledVector(d.clone().normalize(), r1 * 3), cap === true ? mat : cap, 12);
     if (top) {
       const at = A.clone().addScaledVector(d, top.at ?? 0.78);
       this.lathe([[0, 0], [top.r, 0], [top.r * 1.05, top.h * 0.15], [top.r * 1.1, top.h], [top.r * 0.95, top.h], [top.r * 0.9, top.h * 0.2], [0, top.h * 0.2]], at, at.clone().add(new THREE.Vector3(0, 1, 0)), top.mat ?? mat, 18);
@@ -878,7 +878,7 @@ export class ShipKit {
   }
   // ---- deck clutter: what makes a deck read as a working ship rather than a shell
   // Banded cargo crate: bevelled body, iron corner straps, a lid with a raised lip.
-  crate(pos, size, mat, bandMat = null, rot = [0, 0, 0]) { this.seat(this.record(() => this._crate(pos, size, mat, bandMat, rot))); }
+  crate(pos, size, mat, bandMat = null, rot = [0, 0, 0]) { if (typeof rot === 'number') rot = [0, rot, 0]; this.seat(this.record(() => this._crate(pos, size, mat, bandMat, rot))); }
   _crate(pos, size, mat, bandMat, rot) {
     const [w, h, d] = size;
     const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.06);

@@ -137,7 +137,9 @@ stern (−z) to the bow (+z). Each station is `{ z, hw, top, bot, vee, wall, tum
 - Use 5–7 stations, ending in `hw ≈ 0.15–0.4` at both ends so the hull closes.
 - Use `closeTop: true` for a closed fuselage or dome (the manta's tapestry dome).
 - To get a two-tone hull, loft a second hull just outside the first with a different material and
-  `obstacle: false` (the dragon's red belly, the shark's iron underbody).
+  `obstacle: false` (the dragon's red belly, the shark's iron underbody). Offset it by `hw + 0.04–0.05`
+  with `lap` ≥ 0.07 so the laps interpenetrate; at `hw + 0.1` the skin floats about 3 cm off and fails
+  `--attach`. A hull with no `deckMat` is fine as an outer skin.
 
 **A hull must never read as one flat-shaded surface.** Pass `strakes: n` (5–8 planks per side) and the
 hull is built as overlapping planks instead of one sheet:
@@ -153,7 +155,9 @@ hull is built as overlapping planks instead of one sheet:
 
 Finished armour uses `k.platesOn(H, { t0, t1, s0, s1, cols, rows, lift, thick, mat, rivetMat })`:
 overlapping curved plates that conform to the hull, each lapped over the next and optionally
-riveted. That is the difference between a corsair and a model with a decal on it.
+riveted. That is the difference between a corsair and a model with a decal on it. On a straked hull
+keep `lift` at or below `lap` (0.02–0.04 for `lap` 0.07–0.12) so the plates touch the strakes: at
+`lift: 0.05` (the *sculpt* plating value) a whole belt floated 2.9 cm off and failed `--attach`.
 
 `hull()` also builds the trim that makes a hull read as finished instead of as a primitive:
 
@@ -336,8 +340,12 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 - **Canvas is sewn, not a decal.** `sailCloth` paints panel tone variation, double-stitched seams,
   sewn hems on every surviving edge, triangular corner reinforcement patches with stitching, reef
   points, mottling, drip streaks under seams and battens, sun-fade toward the head, and a frayed,
-  darkened band inside every tear (a two-pass distance transform on the mask, not a blur). Dark
-  canvas needs its stitching and fray inverted (light ink) or it reads as a flat black cutout.
+  darkened band inside every tear (a two-pass distance transform on the mask, not a blur). On dark
+  canvas (luminance < 0.35) the default ink and stitch go *darker* (near-black), which disappears, so
+  pass a light thread yourself (`stitch: 'rgba(200,188,165,0.45)'`) or it reads as a flat black cutout.
+  For near-black cloth use `0x141512` with `fade: 0`: `0x2b2e28` reads grey-beige under the current
+  look-dev, because the default `fade` (0.12) bleaches the head. Patches on tar-black cloth read as
+  framed rectangles: give them `blend` ≥ 0.6 or leave them off.
   `boltRope: ['foot', 'luff', ...]` runs a real rope along those edges, riding the cloth particles.
 - **Check that the alpha actually cuts.** Geometry keeps every partly covered cell, so if the
   texture alpha stops cutting, a torn sail still looks torn, but only at cell resolution, in
@@ -515,7 +523,16 @@ one-line note, and a link to `./?ship=<id>`. It imports `ships/index.js`, so it 
 import map as `index.html`**. Without it the module fails silently and the page renders as empty
 background. Set `window.__ready` only after every `<img>` has decoded, and don't use `loading=lazy`,
 or headless screenshots come out blank. Refresh `gallery/*.png` from the round's `--hero` renders
-(`sips -Z 900`), then screenshot the page in headless Chrome at 1440 wide and look at it.
+(`sips -Z 900`), then screenshot the page in headless Chrome at 1440 wide and look at it:
+
+```bash
+for s in dauntless shark; do sips -Z 900 renders/hero/$s-hero.png --out airships/gallery/$s.png; done
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+  --user-data-dir=$(mktemp -d) --window-size=1440,2050 --virtual-time-budget=8000 \
+  --screenshot=$PWD/renders/gallery.png http://127.0.0.1:$PORT/airships/gallery.html
+```
+
+(On Linux use `google-chrome`; raise the window height by ~290 px per extra ship.)
 
 ### 10. Quality loop: iterate until it holds up next to the reference
 
@@ -606,6 +623,9 @@ coordinates):**
 - `k.seat(k.record(() => { ...build a fitting... }), dir)` drops a fitting along `dir` onto structure,
   or backs it out if it is buried. `record` collects the meshes built inside the callback. Seating
   ignores other loose fittings, so a barrel never perches on a crate.
+- `seat` searches only `max` = 0.8 m along `dir`: a prop that starts higher stays in the air and
+  fails `--attach`. A `barrel`'s `pos` is its base; a `crate`'s `pos` is its centre (so lift a crate
+  by half its height). `crate`'s `rot` is an Euler array or a number (yaw).
 - `crate`, `coil`, `barrel` and `cannon` seat down. `porthole` and `pane` seat along −normal.
   `lantern` hangs from whatever is overhead, else from a bracket in toward the centreline, else it
   stands on what is below. `pennant` raises a flag staff down to its masthead. `mast` and `spar` run
@@ -641,8 +661,8 @@ two or three ships per `capture.mjs --stress --attach` call, `--leak` on its own
 three ships at a time. Push the branch before you start gating, so a drop costs nothing. If `fps.mjs`
 hangs with no output, the dev server has died: check that port 5317 answers before you retry.
 
-On battery, macOS caps the display at 60 Hz, so ships measure 59.8–60.1 and `fps.mjs --min 60`
-flags some of them; compare against `main` on the same run (a `git worktree` served under the same
+On battery, macOS caps the display at 60 Hz, so ships measure 59.8–60.1; `fps.mjs` allows 0.5 fps
+under `--min` for that, so a ship that still fails at `--min 60` is really below the cap; compare against `main` on the same run (a `git worktree` served under the same
 port) before treating that as a regression.
 
 ### Silhouette fidelity (`silhouettes.mjs`)
@@ -666,7 +686,7 @@ to make it a gate. Two consequences of the grid:
 - It starts from `view.az`, so changing `view.az` alone can move the score. Compare rounds with the
   same `view`.
 - When the best fit sits on the edge of the grid (el −16° or 44°, or ±60°), the true optimum is
-  outside it, and the number is a lower bound.
+  outside it, and the number is a lower bound. The script appends `(edge: lower bound)` to that line.
 
 How to read the numbers:
 - **0.90 is only reachable against an orthographic, clean-background reference.** Illustrated concept
@@ -678,6 +698,8 @@ How to read the numbers:
 - The overlay tells you *which* way to move: red-only lobes mean the model is too large or too far
   outboard there, blue-only lobes mean missing mass (a sail that should be wider, a hull that should be
   deeper). Change one proportion at a time and re-run; each run costs a few seconds.
+- A soft drop shadow under the ship in the reference counts as ship: it shows as a blue lobe below the
+  hull and caps IoU. Ignore that lobe instead of deepening the hull to fill it.
 
 ### By eye
 
@@ -685,6 +707,13 @@ Then check by eye, with the reference open beside each render:
 
 - [ ] **Backlight.** Orbit to look toward the sun (`__view({ az: -128, el: 6 })`). The sails should
       glow, and their battens, stencils and patches should show as shadows inside the cloth.
+- [ ] **Close-ups.** Frame any part with `__view({ az, el, dist, target: [x, y, z] })` (`target` is in
+      ship metres; without it every close-up frames the hull centre). Batch views with
+      `capture.mjs --jobs jobs.json --out <dir>`, where each job is
+      `{ "name", "query", "size": [w, h], "eval" }`:
+      `[{ "name": "prow", "query": "ship=wyrm&manual=1&wind=0&warm=200&flow=0&hud=0", "size": [1200, 900], "eval": "__view({ az: 70, el: 12, dist: 14, target: [0, 2, 16] })" },
+        { "name": "backlight", "query": "ship=wyrm&manual=1&warm=200&flow=0&hud=0", "size": [1440, 900], "eval": "__view({ az: -128, el: 6 })" }]`.
+      The read tool caches images by path: write re-renders to a new `--out` before looking.
 - [ ] **Silhouette.** At the `view` camera, squint at the reference and the render together. Sail
       count, rake and proportions should match, and the prow should be recognisable.
 - [ ] **Wind off.** Sails hang with a slight belly and no flutter. Pennants droop. The ship is level
@@ -703,13 +732,16 @@ Then check by eye, with the reference open beside each render:
 
 QA hooks on `window`:
 - `__ready`, `__tick(n)`, `__setWind({ enabled, speed, fromDeg, gust })`, `__setShip(id)`
-- `__burst(s)`, `__blow({ origin, dir, speed } | null)`, `__view({ az, el, dist })`
+- `__burst(s)`, `__blow({ origin, dir, speed } | null)`, `__view({ az, el, dist, target })`
 - `__leakCheck(cycles)`, `__hub.telemetry()`
 
 URL parameters:
 - `ship`, `wind`, `speed`, `from`, `gust`
 - `flow`, `forces`, `hud=0`
 - `manual=1`, `warm=N`
+- Defaults: the app opens with wind **on** at 14 m/s; pass `wind=0` for wind-off renders (the capture
+  jobs do). `contact=0`, `fx=0` and `shade=0` drop the contact pass, all post and wind shading, which
+  is how you bisect a render artefact.
 
 ## Pitfalls (each one happened)
 
@@ -754,13 +786,13 @@ Grouped by where they bite. Each entry is the symptom first, then the fix.
 - **Corduroy decks.** Deck UVs derived from the hull's plank spacing tile the plank texture dozens of
   times across the beam, so a deck reads as ribbed fabric. Scale deck UVs about four times coarser
   than the hull's.
-- **Decorations nobody sees.** Clutter placed at the hull's centre line or below the gunwale disappears
-  under the rail. Sample the deck with `H.at(t, s)` near `s = 0.1 / 0.9` and lift by the prop's half height.
 - **Clutter behind the bulwark.** Deck props placed at the gunwale section (`s ≈ 0.05`) sink below the
   rail and disappear. Sample the deck top (`H.at(t, 0.0).y`) and slide the prop inboard about a third
   of the half-beam, or it will never be seen at reference framing.
 - **Facing the wrong way.** Don't rotate the ship to match the reference. Bow-left is `az ≈ 90`,
-  bow-right is `az ≈ -90`, and raising `el` shows the deck and wing planforms.
+  bow-right is `az ≈ -90`, and raising `el` shows the deck and wing planforms. Run `silhouettes.mjs`
+  once, set `view.az`/`el` to its best fit, and only then tune `hero: { k, shift }`: moving `view.az`
+  later re-crops the hero.
 
 ### Sculpts and creatures
 
@@ -919,6 +951,17 @@ someone is editing. Round 12's test built a passing Dauntless with no NaN, no le
 about an hour. It found 17 gaps, which are fixed here: missing `--base`/`PORT`, a silhouette
 default that could never pass, a renamed template, an undocumented network step, no gallery
 template, rain in hero shots, a haze contradiction, a duplicated pitfall, and no API reference.
+
+Round 16 repeated it on the Wyrm Corsair, pinned to the restructured skill. The agent built a
+recognisable ship (sculpted skull and jaw, shredded sails, armour belt) in about 19 minutes with
+every gate passing and IoU 0.559. It needed engine source for 9 of 22 gaps, all fixed here: `crate`
+`rot` and `mast` `cap` types (both now also accept the obvious guess), the `sheer` order, a
+contradictory clutter pitfall, `seat` reach, `platesOn` lift and belly-hull offsets, undocumented
+sculpt displacement fields and rotate sign, stale dark-cloth and stitch-ink advice, sculpt weathering
+on dark iron, standing-rigging slack, `fps.mjs` failing at exactly the 60 Hz cap, undocumented
+`--jobs`/`__view` targets, reference shadows in IoU, no edge warning, view/hero ordering, `bake --help`
+running a bake, patches on black cloth, and no gallery screenshot recipe. The lesson: a fresh agent
+trusts the cheat sheet over prose, so every signature there needs types and defaults.
 
 ## Extending
 

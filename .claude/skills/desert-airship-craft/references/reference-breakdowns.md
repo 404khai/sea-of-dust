@@ -386,7 +386,8 @@ with heights 12 / 18 / 28 / 31, so the tall sails sit aft and the long swan-neck
 sculpt is placed with `{ pos: [0, 0, 2.4] }` to meet the longer stem.
 
 **Wyrm sails.** The cloth is now `0x2b2e28` with translucency 0.1 and mottle 0.28, which reads as
-tar-black at the reference framing. The stitched patches are kept.
+tar-black at the reference framing. The stitched patches are kept. (Round 16: under the later
+look-dev this colour reads grey-beige; a fresh build needed `0x141512` with `fade: 0`.)
 
 **Manta scales.** The head plating uses `plating({ round: true, jitter: 0.55, rim: 0.02 })`, giving
 irregular plate lengths, staggered rows and a lit lip on each scale. The head was rebaked.
@@ -601,7 +602,7 @@ Typical moves that closed the gap on the reference ships:
   spikes off the transom and forked horn tips on the overhang spars. Hang low outrigger floats
   (`k.loft` with up-swept ends) on curved booms well **below** the hull line. At hull height they
   hide behind the hull in a side view.
-- Taking a dark cloth to near-black albedo (0x2b2e28) with translucency ≤0.1. Above that, the sun
+- Taking a dark cloth to near-black albedo (`0x141512` with `fade: 0`; `0x2b2e28` now reads grey) with translucency ≤0.1. Above that, the sun
   through the cloth lifts it to olive at the reference framing. Keep the mottle and patches so it
   still reads as woven cloth.
 

@@ -39,7 +39,7 @@ for (const s of ships) {
   if (!r || r.iou < 0) { console.log(`FAIL ${s}: no silhouette`); ok = false; continue; }
   rows.push(r);
   if (r.iou < min) ok = false;
-  console.log(`${r.iou >= min ? 'ok  ' : 'FAIL'} ${s.padEnd(10)} IoU ${r.iou.toFixed(3)}  az ${String(r.az).padStart(4)}°  el ${String(r.el).padStart(3)}°  ref px ${r.refPx}  ship px ${r.shipPx}`);
+  console.log(`${r.iou >= min ? 'ok  ' : 'FAIL'} ${s.padEnd(10)} IoU ${r.iou.toFixed(3)}  az ${String(r.az).padStart(4)}°  el ${String(r.el).padStart(3)}°  ref px ${r.refPx}  ship px ${r.shipPx}${r.el === -16 || r.el === 44 || Math.abs(r.az - r.baseline.az) >= daz ? '  (edge: lower bound, widen the search)' : ''}`);
   if (out) writeFileSync(join(out, `${s}-iou.png`), Buffer.from(String(r.overlay).split(',')[1], 'base64'));
 }
 if (out) writeFileSync(join(out, 'silhouette-iou.json'), JSON.stringify(rows.map(({ overlay, ...r }) => r), null, 2));
