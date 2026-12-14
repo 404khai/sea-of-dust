@@ -844,12 +844,18 @@ Grouped by where they bite. Each entry is the symptom first, then the fix.
   flexes and pushes the hull like every other surface.
 - **Pennants frozen in their rest pose.** Pennants need real gravity (7) and a high `flutter`, or they
   stay rigid in still air.
-- **Plush envelopes.** A dome of matte cloth with a single tone reads as a cushion. Lacquer it
-  (`clearcoat ≈ 0.55`, roughness 0.55, translucency ≈ 0.05, `shadowSide: BackSide`), make the ribs
-  brass or lacquered bone, and displace the shell between ribs: a sag of ~0.12·sin(πu) plus tension
-  wrinkles that fan out from each rib (`sin(φ·16 ± u·6)·√sin(πu)`). Raise the dome's `ring`/`segs`
-  (120/200) first, or the wrinkles alias into facets. Never hang cloth pennants on a closed
-  envelope: with no wind they lie on it and z-fight into dark streaks; hang them off a rope.
+- **Plush envelopes.** A dome of one-tone cloth reads as a cushion, and a deep sag between ribs reads
+  as inflated pillows. Keep the cloth matte (roughness ≈ 0.86) with a thin, tight lacquer
+  (`clearcoat ≈ 0.22`, `clearcoatRoughness ≈ 0.12`) so the sheen only shows in the highlights; set
+  translucency ≈ 0.05 and `shadowSide: BackSide`; make the ribs brass or lacquered bone; displace
+  the shell only slightly between ribs (sag ≈ 0.045·sin(πu) plus tension wrinkles
+  `0.012·sin(φ·16 ± u·6)·√sin(πu)`), at `ring`/`segs` 120/200 so the wrinkles don't facet. Print a
+  woven pattern on it (twill, panel stripes, borders of stepped diamonds). Never hang cloth pennants
+  on a closed envelope: with no wind they lie on it and z-fight into dark streaks.
+- **Prints that vanish on a hull.** The hull's plank UVs squeeze a cloth stencil into a sliver and
+  the cloth texture clamps (it does not repeat), so a tapestry print on a `closeTop` dome never
+  shows. Rewrite the dome's UVs: u = length fraction in [0, 1], v = the mirrored section angle
+  `(atan2(y − cy, |x|) + π/2) / π`, so borders run along both flanks.
 - **Polka-dot skull insignia.** A skull built from filled circles reads as a cartoon mask at hero
   scale. Paint it on an OffscreenCanvas layer: ragged base coat, directional brush strokes, ragged
   dark sockets and a nasal notch, a broken tooth row, chips cut with `destination-out`, hairline
@@ -864,6 +870,20 @@ Grouped by where they bite. Each entry is the symptom first, then the fix.
   `kit.mesh()` auto-weathers missing colours; if you build meshes by hand, call `weather()` on them.
 - **Black rivets.** `k.metal()` sets `vertexColors: true`; on a mesh without a colour attribute
   (studs, lids, any primitive) every vertex reads black. Use `k.brass(color)` or `k.matte` there.
+- **Ghosted parts through a sail.** GTAO's depth/normal prepass renders the scene with a single
+  `MeshNormalMaterial` override, which is single-sided: every sail seen from its back face is
+  missing from it, and the occlusion of whatever sits behind (ports, rivets, a pod) is drawn onto
+  the cloth. `main.js` sets `gtao.normalMaterial.side = DoubleSide`; keep it. To isolate such
+  artefacts, render the same view with `?contact=0` and then `?fx=0`.
+- **Glowing sail glyphs.** Light ink on a translucent sail transmits more backlight than the cloth
+  around it, so a near-white glyph glows like a sign. Paint glyphs in a mid-tone ink (Saw-Jaw:
+  rgba(158,136,108,0.86) on red), not cream.
+- **Plastic membranes.** A saturated colour at low mottle reads as plastic: give fin and oar canvas
+  `stains` ≈ 0.6, `mottle` ≈ 0.34, `fade` ≈ 0.4, `streaks` ≈ 0.9, `wear` 3, translucency ≈ 0.2,
+  a desaturated base, and matte (not glossy, not wood-grained) ribs.
+- **Stick clusters.** Many dark battens running past a scooped leech, plus near-black rigging,
+  read as a bundle of sticks at gallery scale. Use 3–4 battens, `sparR` ≈ 0.085 in a mid-grey
+  wood, and greyed, thinner lines (`k.rope(a, b, { color: 0x4e463e, radius: 0.032 })`).
 - **Translucent panes leak.** `MeshPhysicalMaterial` with `transmission > 0` allocates a transmission
   render target per material, and the leak gate (`--leak`) fails with one extra texture. Use one
   shared pane material with `transparent` + `clearcoat` and no transmission, or accept the target and

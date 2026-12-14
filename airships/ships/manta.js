@@ -6,12 +6,32 @@ import * as S from '../engine/sculpt.js';
 // yellow-green feather crest and ivory tusk, one enormous swept cream wing with a curved dark
 // leading spar, a smaller dark far wing, a tall crescent sail over the bow, and a dark ventral fin
 // with pale battens. Red feather tassels at the tips.
+// woven tapestry print (round 16): a fine twill over the whole cloth, darker indigo panel stripes,
+// and woven borders of stepped diamonds in ochre, oxblood and bone, as on the reference's envelope
 const tapestry = (g, w, h) => {
-  for (let y = h / 8; y < h; y += h / 4) {
-    g.fillStyle = '#c79a3c';
-    g.fillRect(0, y, w, h / 40);
-    for (let x = 0; x < w; x += w / 16) { g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + w / 32, y + 16); g.lineTo(x + w / 16, y + 6); g.strokeStyle = '#d8c39a'; g.lineWidth = 2; g.stroke(); }
-  }
+  g.save();
+  g.globalAlpha = 0.18; g.strokeStyle = '#0d1a3a'; g.lineWidth = 1.5;
+  for (let d = -h; d < w; d += 6) { g.beginPath(); g.moveTo(d, 0); g.lineTo(d + h, h); g.stroke(); }
+  g.globalAlpha = 0.35; g.fillStyle = '#121e44';
+  for (let y = 0; y < h; y += h / 9) g.fillRect(0, y, w, h / 90);
+  g.globalAlpha = 0.18; g.fillStyle = '#4a64b0';
+  for (let y = h / 18; y < h; y += h / 9) g.fillRect(0, y, w, h / 36);
+  g.globalAlpha = 1;
+  const band = (y, bh) => {
+    g.fillStyle = '#7a2a20'; g.fillRect(0, y, w, bh);
+    g.fillStyle = '#b8903e'; g.fillRect(0, y + bh * 0.12, w, bh * 0.1); g.fillRect(0, y + bh * 0.78, w, bh * 0.1);
+    const n = 24, dw = w / n;
+    for (let k = 0; k < n; k++) {
+      const cx = k * dw + dw / 2, cy = y + bh / 2, r = bh * 0.26;
+      g.fillStyle = k % 2 ? '#d3c39c' : '#b8903e';
+      g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy); g.closePath(); g.fill();
+      g.fillStyle = '#2a1a14'; g.fillRect(cx - r * 0.2, cy - r * 0.2, r * 0.4, r * 0.4);
+      g.fillStyle = '#d3c39c'; g.fillRect(k * dw, y + bh * 0.3, dw * 0.06, bh * 0.4);
+    }
+    const a0 = g.globalAlpha; g.globalAlpha = 0.22; g.strokeStyle = '#000'; for (let x = 0; x < w; x += 3) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + bh); g.stroke(); } g.globalAlpha = a0;
+  };
+  g.globalAlpha = 0.86; band(h * 0.27, h * 0.1); band(h * 0.66, h * 0.06); g.globalAlpha = 1;
+  g.restore();
 };
 
 export default {
@@ -139,16 +159,21 @@ export default {
       const j = ribZ.findIndex((rz, n) => n < ribZ.length - 1 && z >= rz && z < ribZ[n + 1]);
       if (j < 0) return 0;
       const u = (z - ribZ[j]) / (ribZ[j + 1] - ribZ[j]), b = Math.sin(Math.PI * u);
-      return 0.12 * b + 0.026 * Math.sin(phi * 16 + (u - 0.5) * 6 * (j & 1 ? 1 : -1)) * Math.pow(b, 0.5) * (0.6 + 0.4 * Math.sin(phi * 3.1 + j));
+      return 0.045 * b + 0.012 * Math.sin(phi * 16 + (u - 0.5) * 6 * (j & 1 ? 1 : -1)) * Math.pow(b, 0.5) * (0.6 + 0.4 * Math.sin(phi * 3.1 + j));
     };
     const phiOf = (p) => Math.atan2(p.y - 1.8, p.x);
     {
       const g = DOME.shell.geometry, P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(), n = new THREE.Vector3();
       for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); v.addScaledVector(n, -sag(v.z, phiOf(v))); P.setXYZ(i, v.x, v.y, v.z); }
+      // own UVs: the hull's plank UVs squeeze the print into a sliver; map length → u and the
+      // section angle (mirrored, so both flanks match) → v, so the woven borders run along each flank
+      const UV = g.attributes.uv;
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); UV.setXY(i, Math.min(1, Math.max(0, (v.z + 10.8) / 21.4)), (Math.atan2(v.y - 1.8, Math.abs(v.x)) + Math.PI / 2) / Math.PI); }
+      UV.needsUpdate = true;
       P.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
     }
     const onDome = (t, sr) => { const p = DOME.at(t, sr); return p && p.addScaledVector(DOME.normalAt(t, sr), -sag(p.z, phiOf(p))); };
-    tap.roughness = 0.55; tap.clearcoat = 0.55; tap.clearcoatRoughness = 0.32; tap.sheen = 0.1; tap.normalScale.set(0.3, 0.3); tap.shadowSide = THREE.BackSide; if (tap.userData.translucency) tap.userData.translucency.value = 0.05;
+    tap.roughness = 0.86; tap.clearcoat = 0.22; tap.clearcoatRoughness = 0.12; tap.sheen = 0.2; tap.normalScale.set(0.3, 0.3); tap.shadowSide = THREE.BackSide; if (tap.userData.translucency) tap.userData.translucency.value = 0.05;
     const ochre = k.brass(0x9a7436);
     const boneBand = k.matte(0xcdb88e, 0.42, { metalness: 0.05 });
     for (let i = 0; i < 9; i++) k.bandOn(DOME, ribT[i], i % 2 ? 0.06 : 0.1, i % 2 ? boneBand : ochre, 0.02, 0.98, 26);

@@ -616,3 +616,19 @@ The round-13 detached-part audit (about 170 floating groups before `--attach` ex
 - pennants pinned in the air beside a masthead
 - a stern lantern with nothing to hang from
 - rope ends belayed to thin air, whose rigging block read as a grey disc beside the manta's beak
+
+## Round 16: polish and consolidation
+
+- **Kestrel Manta envelope.**
+  - The sag between ribs went from 0.12 to 0.045, and the wrinkles from 0.026 to 0.012.
+  - The cloth is now matte: roughness 0.86, with a thin, tight lacquer (clearcoat 0.22, clearcoat roughness 0.12).
+  - The tapestry print is visible for the first time. The dome's plank UVs had squeezed it into a sliver, and the texture clamps. With UVs rewritten to length × mirrored section angle, a twill, indigo panel stripes and two woven borders of stepped diamonds run along both flanks.
+- **Dauntless.** The "transparency" ghosting of the pod through the wing came from GTAO: its single-sided normal override dropped back-facing sails. It is now double-sided in `main.js`.
+- **Saw-Jaw Brig.**
+  - The crest ink is now mid-tone (158,136,108).
+  - The oar canvas is sun-faded and stained (0x5a988c base, stains 0.6, mottle 0.34, fade 0.4, translucency 0.2).
+  - The oar ribs are matte grey-teal, not glossy teal or wood-grained.
+- **Ash Dhow.**
+  - Four battens per sail instead of six, sparR 0.12 → 0.085, in ash-grey wood.
+  - The rigging is greyed and thinner (0x4e463e, r 0.032).
+- **SKILL.md** was restructured: a procedure-at-a-glance list, then the procedure in ten steps, then a gates section with one table, then pitfalls grouped by area. The round history moved here.

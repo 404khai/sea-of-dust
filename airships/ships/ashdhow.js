@@ -86,6 +86,9 @@ export default {
       { z: -10, h: 31, ch: 21 },
     ];
     const ash = (seed) => ({ color: 0x3b3b3d, seed, seams: 1, stains: 0.15, edge: 0x141414 });
+    // round 16: at gallery scale six dark battens per sail plus near-black rigging read as a cluster of
+    // sticks; four ash-grey battens and thinner, greyed lines keep the sails reading as cloth
+    const batten = k.wood(0x4a4642, { seed: 57 }), line = { color: 0x4e463e, radius: 0.032 };
     masts.forEach((m, n) => {
       const top = [0, 1 + m.h, m.z - m.h * Math.tan(rake) * 0.55];
       k.spar([0, 0.8, m.z], top, 0.24, 0.1, spar);
@@ -96,12 +99,12 @@ export default {
       const sail = quadSail(k, {
         name: `junk ${n + 1}`, tack, head,
         clew: [0, tack[1] + 0.6, tack[2] - m.ch * 1.5], peak: [0, head[1] + m.h * 0.62, head[2] - m.ch * 0.55],
-        camber: 0.06, bellyDir: [1, 0, 0], nu: 11, nv: 13, battens: 6, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03,
-        mask: tatter({ seed: 61 + n, crescent: 0.62, leech: 0.06, freq: 6, scallop: 0.2, battens: 6 }), cloth: ash(70 + n), sparMat: spar, sparR: 0.12, headSpar: true, footSpar: true,
+        camber: 0.06, bellyDir: [1, 0, 0], nu: 11, nv: 13, battens: 4, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03,
+        mask: tatter({ seed: 61 + n, crescent: 0.62, leech: 0.06, freq: 6, scallop: 0.2, battens: 4 }), cloth: ash(70 + n), sparMat: batten, sparR: 0.085, headSpar: true, footSpar: true,
       });
-      k.rope(top, k.onSurface([0, 4, m.z + 8], [0, -1, 0], 6));
-      k.rope(top, { m: sail, i: sail.nu, j: sail.nv });
-      k.rope([0, 1.0, m.z - 7], { m: sail, i: sail.nu, j: 0 });
+      k.rope(top, k.onSurface([0, 4, m.z + 8], [0, -1, 0], 6), line);
+      k.rope(top, { m: sail, i: sail.nu, j: sail.nv }, line);
+      k.rope([0, 1.0, m.z - 7], { m: sail, i: sail.nu, j: 0 }, line);
     });
     k.pennant([0, 31, -8 - 30 * Math.tan(rake) * 0.55], [0, 0, -1], 4, { color: 0x1a1a1a, stripe: 0x555555 });
   },
