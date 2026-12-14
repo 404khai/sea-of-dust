@@ -769,6 +769,12 @@ export class ShipKit {
   sculptMat(roughness = 0.6, metalness = 0.1, extra = {}) {
     return this.track(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness, envMapIntensity: 0.8, ...extra }));
   }
+  // keratin (beaks, horns, claws): vertex-coloured sculpt with a thin, slightly rough clearcoat so it
+  // takes a soft sheen instead of reading as unglazed clay; growth ridges come from the sculpt itself
+  hornMat({ roughness = 0.42, clearcoat = 0.45, clearcoatRoughness = 0.32 } = {}) {
+    const g = gritSet();
+    return this.track(new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness: 0, clearcoat, clearcoatRoughness, normalMap: g.normalMap, normalScale: new THREE.Vector2(0.18, 0.18), envMapIntensity: 0.9 }));
+  }
 
   // ---- dynamic surfaces
   membrane(opts) {
