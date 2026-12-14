@@ -1,4 +1,4 @@
-import { quadSail, fanFin, tatter } from '../engine/sails.js';
+import { quadSail, fanFin, wing, tatter } from '../engine/sails.js';
 import * as S from '../engine/sculpt.js';
 import { rng } from '../engine/textures.js';
 
@@ -193,13 +193,19 @@ export default {
     k.rope([0, 25, -1.6], [0, 3.8, 18]);
     k.rope([0, 18, 4], { m: sails[0], i: sails[0].nu, j: sails[0].nv });
 
-    // teal scimitar oars: iron rowlock collars and curved, tapered, cambered blades sweeping aft
+    // teal membrane oars: leading-edge spar, ribs fanning aft, scalloped trailing edge, slight camber
+    const oarCloth = { color: 0x46b7a6, seed: 141, seams: 3, seamAxis: 'u', stains: 0.28, edge: 0x20564f, fade: 0.16, mottle: 0.14, hem: 0.02 };
     k.both((s) => {
       for (let n = 0; n < 4; n++) {
-        const z = 4.5 - n * 3.6;
-        k.lathe([[0, 0], [0.42, 0], [0.46, 0.3], [0.3, 1]], [s * 3.0, -2.5, z], [s * 3.6, -3.1, z], gun, 14);
-        k.fin({ root: [s * 3.3, -2.8, z], tip: [s * 4.8, -9.4, z - 3.6], dir: [0, 0, -1], chord: (v) => 0.55 + 1.0 * Math.sin(Math.PI * Math.min(1, v * 1.25)) * (1 - 0.4 * v),
-          thick: 0.16, camber: 0.05, bend: [s * 0.2, 0.4, 1.3], sweep: 0.08, twist: s * 0.25, tipRound: 0.22, mat: teal });
+        const z0 = 4.5 - n * 3.6;
+        k.lathe([[0, 0], [0.42, 0], [0.46, 0.3], [0.3, 1]], [s * 3.0, -2.5, z0], [s * 3.6, -3.1, z0], gun, 14);
+        const pivot = [s * 3.3, -2.8, z0];
+        fanFin(k, {
+          name: `oar ${n}`, pivot, lead: [s * 0.32, -1, -0.1], trail: [s * 0.2, -0.55, -1], battens: 4, nv: 9, nu: 9,
+          radius: (v) => 7.2 - 1.6 * v, camber: 0.05, bellyDir: [0, 0.2, -1],
+          mask: tatter({ seed: 150 + n, scallop: 0.22, battens: 4, leech: 0.05 }),
+          cloth: { ...oarCloth, seed: 151 + n }, sparMat: teal, sparR: 0.1, battenK: 0.62, interiorK: 0.05,
+        });
       }
     });
 

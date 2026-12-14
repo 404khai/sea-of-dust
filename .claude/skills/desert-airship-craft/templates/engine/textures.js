@@ -228,11 +228,29 @@ export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams 
     for (let i = 0; i < w * h; i++) dist[i] = inside[i] ? 255 : 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!dist[i]) continue; let v = dist[i]; if (x) v = Math.min(v, dist[i - 1] + 1); if (y) v = Math.min(v, dist[i - w] + 1); dist[i] = v; }
     for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (!dist[i]) continue; let v = dist[i]; if (x < w - 1) v = Math.min(v, dist[i + 1] + 1); if (y < h - 1) v = Math.min(v, dist[i + w] + 1); dist[i] = v; }
+    // loose threads: short strokes crossing the tear edge, so a rip reads as frayed weave rather
+    // than a punched hole (drawn after the mask, only just outside it)
+    g.globalAlpha = 0.9;
+    for (let n = 0; n < 900; n++) {
+      const x = Math.floor(r() * w), y = Math.floor(r() * h), o = (y * w + x) * 4;
+      if (inside[y * w + x] || d[o + 3] !== 0) continue;
+      let near = false;
+      for (let k2 = 1; k2 <= 4 && !near; k2++) for (let a2 = 0; a2 < 8; a2++) {
+        const xx = x + Math.round(Math.cos(a2) * k2), yy = y + Math.round(Math.sin(a2) * k2);
+        if (xx >= 0 && yy >= 0 && xx < w && yy < h && inside[yy * w + xx]) near = true;
+      }
+      if (!near) continue;
+      const ang = r() * Math.PI * 2, len = 2 + r() * 7;
+      g.strokeStyle = `rgba(${ink === '8,8,8' ? '200,195,185' : '40,30,20'},${0.35 + r() * 0.5})`;
+      g.lineWidth = 0.8 + r() * 0.7;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke();
+    }
+    g.globalAlpha = 1;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, o = i * 4;
-      if (!inside[i]) { d[o + 3] = 0; continue; }
+      if (!inside[i]) { if (d[o + 3] === 0) continue; }
       const near = dist[i];
-      if (near <= R) { const k = 0.4 + 0.6 * (near / R); const n = 0.8 + 0.4 * hashNoise(x * 0.37 + y * 0.11, seed); d[o] *= k * n; d[o + 1] *= k * n * 0.95; d[o + 2] *= k * n * 0.9; }
+      if (near > 0 && near <= R) { const k = 0.4 + 0.6 * (near / R); const n = 0.8 + 0.4 * hashNoise(x * 0.37 + y * 0.11, seed); d[o] *= k * n; d[o + 1] *= k * n * 0.95; d[o + 2] *= k * n * 0.9; }
     }
     g.putImageData(img, 0, 0);
   }
@@ -318,6 +336,7 @@ export function woodSet({ base = 0x7a4a2a, seed = 3, planks = 8, w = 512, h = 51
     const off = r() * w;
     for (let x = off % 170; x < w; x += 150 + r() * 60) { hg.fillStyle = '#2a2a2a'; hg.fillRect(x, p * ph, 2.5, ph); hg.fillStyle = '#d0d0d0'; hg.beginPath(); hg.arc(x + 7, p * ph + ph * 0.3, 2, 0, 7); hg.arc(x + 7, p * ph + ph * 0.7, 2, 0, 7); hg.fill(); }
   }
+  for (let i = 0; i < 9000; i++) { const v = 120 + r() * 40; hg.fillStyle = `rgba(${v},${v},${v},0.22)`; hg.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
   return { map, normalMap: heightToNormal(hc, 3.2, { repeat }), roughnessMap: grey(rc, false, repeat) };
 }
 
@@ -339,7 +358,8 @@ export function metalSet({ base = 0x5a5550, seed = 5, w = 512, h = 512, cells = 
       for (let k = 8; k < cw; k += 22) { hg.beginPath(); hg.arc(x * cw + k, y * ch + 7, 3, 0, 7); hg.arc(x * cw + k, y * ch + ch - 7, 3, 0, 7); hg.fill(); }
     }
   }
-  return { map, normalMap: heightToNormal(hc, 2.4, { repeat }), roughnessMap: grey(rc, false, repeat) };
+  for (let i = 0; i < 7000; i++) { const v = 110 + r() * 50; hg.fillStyle = `rgba(${v},${v},${v},0.2)`; hg.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+  return { map, normalMap: heightToNormal(hc, 3.0, { repeat }), roughnessMap: grey(rc, false, repeat) };
 }
 
 let _weave = null;

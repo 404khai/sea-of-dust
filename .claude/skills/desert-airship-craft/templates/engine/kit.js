@@ -122,7 +122,7 @@ export class ShipKit {
   // battens/patches/stencils (darker texels) read as shadows inside the sail.
   cloth(opts = {}) {
     const map = sailCloth(opts);
-    const m = new THREE.MeshStandardMaterial({ map, normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.45, 0.45), side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.88, metalness: 0, envMapIntensity: 0.6 });
+    const m = new THREE.MeshPhysicalMaterial({ map, normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.85, 0.85), side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.92, metalness: 0, envMapIntensity: 0.6, sheen: 0.28, sheenRoughness: 0.9, sheenColor: new THREE.Color(opts.sheen ?? 0xbfae92) });
     translucent(m, opts.translucency ?? 0.45);
     return this.track(m);
   }
@@ -645,7 +645,9 @@ export class ShipKit {
   // Banded cargo crate: bevelled body, iron corner straps, a lid with a raised lip.
   crate(pos, size, mat, bandMat = null, rot = [0, 0, 0]) {
     const [w, h, d] = size;
-    this.box([w, h, d], pos, mat, rot, 0.06);
+    const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.06);
+    weather(g, { dust: 0.6, grime: 0.35, salt: 0.1 });
+    if (mat.vertexColors) this.mesh(g, mat, { pos, rot }); else this.mesh(g, mat, { pos, rot });
     this.box([w * 1.02, h * 0.12, d * 1.02], [pos[0], pos[1] + h * 0.5, pos[2]], bandMat ?? mat, rot, 0.2);
     if (bandMat) {
       const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot));

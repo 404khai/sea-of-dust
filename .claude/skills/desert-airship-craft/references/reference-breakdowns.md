@@ -351,3 +351,24 @@ path leaks a texture per material), highlight streak, brass frame.
 **Global value pass.** All wood, metal, brass and matte materials take a seeded per-instance value and
 saturation jitter (±15%), which breaks the "every accent fully saturated" toy look without touching the
 palette.
+
+---
+
+## Round 8: cloth read, membrane fins, AO and micro-normal, reference framing
+
+**Sails.** Cloth moved to `MeshPhysicalMaterial` with `sheen: 0.28` and a stronger weave normal
+(0.85), so a billowing sail shades across its belly instead of reading as a flat decal; the Wyrm's
+translucency dropped to 0.22 so a backlit shot keeps its folds. Tear edges now carry loose taken
+threads (short strokes drawn just outside the mask), and the Wyrm's main sail has two stitched patch
+repairs (darker cloth, dashed stitch outline, per `patches`).
+
+**Shark oars.** The four rigid teal blades per side became membrane `fanFin` wings: a rowlock hub, four
+ribs fanning aft, scalloped trailing edge, camber and a slightly sun-faded cloth. They now flex under
+load and push the hull like the sails.
+
+**Material realism.** Fine noise was added into the wood and metal height fields before normal
+conversion (micro-breakup at close range), sail mottle was raised (AO into albedo), and crates get their
+own vertex weathering at `dust 0.6` so they sit in the sand instead of floating on it.
+
+**Presentation.** `__hero()` now starts from the ship's own reference azimuth and elevation plus six
+degrees, framed on its bounding box at 1.32×, so the hero comparison is fair to the reference.
