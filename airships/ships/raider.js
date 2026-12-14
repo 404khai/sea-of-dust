@@ -35,7 +35,7 @@ export default {
 
     // fore-hull: tall, boxy, high on the truss
     const H = k.hull({
-      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.08, crown: 0.02, seed: 13, seams: 3.0, seamDepth: 0.05,
+      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.12, crown: 0.02, seed: 13, seams: 3.0, seamDepth: 0.05,
       rivets: { s: [0.05, 0.16, 0.3], spacing: 0.55, r: 0.06, mat: iron },
       stations: [
         { z: 2, hw: 2.4, top: 6.0, bot: 0.6, vee: 0.6, wall: 0.6 },
@@ -48,7 +48,7 @@ export default {
     });
     // aft-hull: long and low, tapering into a spiked tail
     k.hull({
-      mat: rust, deckMat: deck, plank: 5, keel: iron, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.08, crown: 0.02, seed: 14,
+      mat: rust, deckMat: deck, plank: 5, keel: iron, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.12, crown: 0.02, seed: 14,
       rivets: { s: [0.05, 0.2, 0.33], spacing: 0.55, r: 0.06, mat: iron },
       stations: [
         { z: -27, hw: 0.2, top: -0.6, bot: -1.4 },

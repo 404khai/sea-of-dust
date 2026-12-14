@@ -56,7 +56,7 @@ export default {
     const spar = k.wood(0x4a3020, { seed: 84 });
 
     const H = k.hull({
-      mat: tar, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6, strakes: 7, lap: 0.08, crown: 0.05, tumble: 0.12, sheer: [1.2, 0.5], seed: 8,
+      mat: tar, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6, strakes: 7, lap: 0.12, crown: 0.05, tumble: 0.12, sheer: [1.2, 0.5], seed: 8,
       stations: [
         { z: -15, hw: 0.8, top: 2.8, bot: 1.6 },
         { z: -12, hw: 2.8, top: 2.4, bot: -0.6, vee: 0.9 },
@@ -95,7 +95,16 @@ export default {
     });
     k.rivetsOn(B, 0.12, 0.55, 0.06, iron); k.rivetsOn(B, 0.88, 0.55, 0.06, iron);
     // bone ribs over the waist, deck gear
-    for (let z = -3.5; z <= 4; z += 2.5) k.tube([[1.8, 1.2, z], [1.2, 3.3, z], [0, 4.0, z - 0.5], [-1.2, 3.3, z], [-1.8, 1.2, z]], 0.12, bone, { segs: 20 });
+    const ribMat = k.matte(0x87795f, 0.8);
+    for (let z = -3.5; z <= 4; z += 2.5) {
+      const rib = [[1.85, 1.2, z], [1.25, 3.15, z], [0, 3.85, z - 0.5], [-1.25, 3.15, z], [-1.85, 1.2, z]];
+      k.tube(rib, 0.085, ribMat, { segs: 26, radial: 7 });
+      for (let i = 0; i < rib.length - 1; i++) {
+        const a = rib[i], b = rib[i + 1], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+        k.sphere(0.115, m, ribMat, [1, 1, 1], 10);
+      }
+      k.cone(0.1, 0.7, [0, 3.9, z - 0.5], [0, 1, -0.35], ribMat, 6);
+    }
     for (const [x, z] of [[1.6, -6.2], [1.0, -7.0], [-1.7, -6.5], [1.9, 7.2], [-1.8, 7.6]]) k.barrel([x, 1.3, z], 0.42, 1.0, red, iron);
     k.lathe([[0, 0], [0.55, 0], [0.45, 0.2], [0.42, 0.8], [0.6, 0.9], [0.3, 1]], [0, 1.3, -1.6], [0, 2.6, -1.6], iron, 16);
     k.both((s) => { for (const z of [-4.8, 0.8]) { k.lathe([[0, 0], [0.28, 0], [0.24, 0.15], [0.2, 0.85], [0.26, 0.9], [0.18, 1]], [s * 2.6, 1.85, z], [s * 4.1, 2.0, z], iron, 12); } });
@@ -129,10 +138,11 @@ export default {
     k.spar([0, 1.25, 23.8], [0, 1.9, 31], 0.12, 0.04, iron);
 
     // deck clutter: plated crates, coils, two deck guns
-    const deckAt = (t, s, dy = 0) => { const p = H.at(t, s); return [p.x, p.y + dy, p.z]; };
-    for (const [t, s, w] of [[0.34, 0.12, 0.85], [0.40, 0.14, 0.7], [0.60, 0.88, 0.95], [0.48, 0.90, 0.7]])
+    const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
+    for (const [t, s, w] of [[0.30, 0.10, 0.95], [0.34, 0.13, 0.85], [0.38, 0.10, 0.6], [0.44, 0.15, 0.75], [0.58, 0.88, 1.0], [0.62, 0.91, 0.85], [0.66, 0.87, 0.6], [0.50, 0.90, 0.7], [0.26, 0.88, 0.62], [0.72, 0.10, 0.7]])
       k.crate(deckAt(t, s, w * 0.5), [w, w * 0.75, w], tar, iron, [0, (t * 7) % 0.5 - 0.25, 0]);
-    for (const [t, s] of [[0.42, 0.10], [0.56, 0.9]]) k.coil(deckAt(t, s, 0.05), 0.45, k.cordage(), 4);
+    for (const [t, s, r] of [[0.42, 0.24, 0.42], [0.47, 0.28, 0.34], [0.56, 0.76, 0.42], [0.53, 0.72, 0.3]]) k.coil(deckAt(t, s, 0.05), r, k.cordage(), 4);
+    for (const [t, s, w] of [[0.24, 0.26, 0.5], [0.76, 0.74, 0.55]]) k.barrel(deckAt(t, s, 0.02), w * 0.5, w, red, iron);
     k.cannon(deckAt(0.30, 0.90, 0.05), [-0.2, 0.08, -1], iron, redTrim, 1.0);
     k.cannon(deckAt(0.68, 0.10, 0.05), [0.2, 0.08, 1], iron, redTrim, 1.0);
 

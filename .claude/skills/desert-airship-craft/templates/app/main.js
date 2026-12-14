@@ -24,8 +24,11 @@ const DT = 1 / 60;
 // environment for image-based light, soft PCF sun shadows, GTAO contact shadowing, gentle bloom
 // on emissive ports and lanterns, and exponential haze. Set ?fx=0 to drop the post stack.
 const FX = flag('fx', true);
+// silhouette mode: flat black ship on a transparent background, no ground, sky, fog or post, for the
+// IoU gate in scripts/silhouettes.mjs
+const SIL = flag('silhouette', false);
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !FX, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !FX, alpha: SIL, preserveDrawingBuffer: MANUAL, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, MANUAL ? 1 : 2));
 renderer.toneMapping = params.get('tone') === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = num('exposure', params.get('tone') === 'agx' ? 1.15 : 0.9);
@@ -35,7 +38,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const SUN_DIR = new THREE.Vector3(0.45, 0.62, 0.35).normalize();
 const HAZE = new THREE.Color(0xd8c3a0);
-scene.fog = new THREE.FogExp2(HAZE, num('haze', 0.00065));
+if (SIL) scene.background = null; else scene.fog = new THREE.FogExp2(HAZE, num('haze', 0.00032));
 
 function skyMaterial() {
   return new THREE.ShaderMaterial({
@@ -70,8 +73,8 @@ controls.minDistance = 10;
 controls.autoRotateSpeed = 0.5;
 controls.autoRotate = flag('turntable', false);
 
-scene.add(new THREE.HemisphereLight(0xcfe0ff, 0xa8794a, 0.35));
-const sun = new THREE.DirectionalLight(0xfff0d8, 3.6);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0xa8794a, 0.16));
+const sun = new THREE.DirectionalLight(0xffeccc, 5.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 20, far: 320 });
@@ -80,12 +83,15 @@ sun.shadow.normalBias = 0.03;
 sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 // cool fill from the shadow side so dark hulls (Trident, Wyrm Corsair) never go to a flat silhouette
-const fill = new THREE.DirectionalLight(0xc8d8ff, 0.45);
+const fill = new THREE.DirectionalLight(0xb8c8e8, 0.22);
 fill.position.set(-55, 18, 60);
 scene.add(fill);
-const rim = new THREE.DirectionalLight(0xffc89a, 0.7);
+const rim = new THREE.DirectionalLight(0xffd0a0, 1.15);
 rim.position.set(-60, 25, -70);
 scene.add(rim);
+const kick = new THREE.DirectionalLight(0xffe0b8, 0.5);
+kick.position.set(30, -20, -90);
+scene.add(kick);
 
 let composer = null, gtao = null, contact = null, dof = null;
 if (FX) {
@@ -152,6 +158,16 @@ function frameCamera(def) {
   controls.update();
 }
 
+// camera at an arbitrary az/el at the ship's preset distance and target (silhouette search)
+function viewCamera(az, el, dist = null, target = null) {
+  const v = ship.def.view || {};
+  const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el), d = dist ?? (v.dist ?? 70) * 1.2;
+  const t = new THREE.Vector3(...(target || v.target || [0, 4, 0]));
+  camera.position.set(t.x + d * Math.sin(a) * Math.cos(e), t.y + d * Math.sin(e), t.z + d * Math.cos(a) * Math.cos(e));
+  controls.target.copy(t);
+  controls.update();
+}
+
 function loadShip(id) {
   const def = SHIPS.find((s) => s.id === id) || SHIPS[0];
   if (ship) { ship.dispose(); for (const a of arrows) { a.lift.dispose(); a.drag.dispose(); } arrows = []; }
@@ -164,6 +180,7 @@ function loadShip(id) {
     arrows.push({ m, lift, drag });
   }
   frameCamera(def);
+  ship.setView = (az, el, dist) => { viewCamera(az, el, dist); renderFrame(); };
   ui.setShip(def);
   renderer.compile(scene, camera); // compile every program now, not mid-flight (avoids 400 ms first-view hitches)
   return ship;
@@ -215,6 +232,7 @@ function renderFrame() {
   sun.target.position.copy(ship.root.position);
   sun.position.copy(ship.root.position).addScaledVector(SUN_DIR, 150);
   sky.position.copy(camera.position);
+  if (SIL) { silRender(); return; }
   if (composer) {
     const sz = renderer.getDrawingBufferSize(tmpSize);
     if (contact.enabled) contact.update(camera, SUN_DIR, sz.x, sz.y);
@@ -223,6 +241,130 @@ function renderFrame() {
   } else renderer.render(scene, camera);
 }
 const tmpSize = new THREE.Vector2();
+const SIL_MAT = new THREE.MeshBasicMaterial({ color: 0x000000 });
+function silRender() {
+  const kids = scene.children, vis = kids.map((o) => o.visible);
+  for (const o of kids) o.visible = o === ship.root;
+  renderer.setClearAlpha(0);
+  scene.overrideMaterial = SIL_MAT;
+  renderer.render(scene, camera);
+  scene.overrideMaterial = null;
+  for (let i = 0; i < kids.length; i++) kids[i].visible = vis[i];
+}
+function silMask() {
+  const gl = renderer.getContext(), w = canvas.width, h = canvas.height;
+  const px = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[(h - 1 - y) * w + x] = px[(y * w + x) * 4 + 3] > 127 ? 1 : 0;
+  return { w, h, m };
+}
+function bbox(img) {
+  let x0 = img.w, y0 = img.h, x1 = -1, y1 = -1, n = 0;
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) if (img.m[y * img.w + x]) { n++; if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
+  return n ? { x0, y0, x1, y1, n } : null;
+}
+async function refMask(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  // background colours are read off the image border (white paper, a caption band, a painted sky), so
+  // any flat region that touches the frame is ignored whatever its colour
+  const bg = [];
+  const push = (i) => {
+    const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
+    for (const c2 of bg) if (Math.abs(c2[0] - r) + Math.abs(c2[1] - gg) + Math.abs(c2[2] - b) < 26) { c2[3]++; return; }
+    bg.push([r, gg, b, 1]);
+  };
+  for (let x = 0; x < w; x += 2) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y += 2) { push(y * w); push(y * w + w - 1); }
+  const keep = bg.filter((c2) => c2[3] > 12);
+  const m = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
+    let isBg = false;
+    for (const c2 of keep) if (Math.abs(c2[0] - r) + Math.abs(c2[1] - gg) + Math.abs(c2[2] - b) < 42) { isBg = true; break; }
+    const lum = (0.3 * r + 0.55 * gg + 0.15 * b) / 255, sat = (Math.max(r, gg, b) - Math.min(r, gg, b)) / 255;
+    m[i] = isBg && !(sat > 0.22) ? 0 : 1;
+  }
+  return dropSmall({ w, h, m }, 0.25);
+}
+// Keep the largest connected component (the ship), so painted emblems, signatures and caption
+// flourishes in the reference art do not count as ship silhouette.
+function dropSmall(img, keepFrac) {
+  const { w, h, m } = img, lab = new Int32Array(w * h), stack = new Int32Array(w * h);
+  let best = { id: 0, n: 0 }, id = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (!m[i] || lab[i]) continue;
+    id++; let sp = 0, n = 0; stack[sp++] = i; lab[i] = id;
+    while (sp) {
+      const p = stack[--sp]; n++;
+      const x = p % w, y = (p - x) / w;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const q = ny * w + nx;
+        if (m[q] && !lab[q]) { lab[q] = id; stack[sp++] = q; }
+      }
+    }
+    if (n > best.n) best = { id, n };
+  }
+  const keep = id === 1 ? m : m.map((v, i) => (v && lab[i] === best.id ? 1 : 0));
+  return { w, h, m: keep };
+}
+// IoU of two silhouettes after each is cropped to its bounding box and the render is rescaled into
+// the reference's box: measures shape and proportions, not framing or zoom.
+function silCompare(a, b) {
+  const A = bbox(a), B = bbox(b);
+  if (!A || !B) return { iou: 0, A, B };
+  const bw = B.x1 - B.x0 + 1, bh = B.y1 - B.y0 + 1, inter = { w: 0, h: 0 };
+  const N = Math.max(bw, bh), samp = new Uint8Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const ax = A.x0 + Math.min(A.x1 - A.x0, Math.floor((x / N) * (A.x1 - A.x0 + 1)));
+    const ay = A.y0 + Math.min(A.y1 - A.y0, Math.floor((y / N) * (A.y1 - A.y0 + 1)));
+    samp[y * N + x] = a.m[ay * a.w + ax];
+  }
+  let u = 0, i = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const bx = B.x0 + Math.min(bw - 1, Math.floor((x / N) * bw)), by = B.y0 + Math.min(bh - 1, Math.floor((y / N) * bh));
+    const p = b.m[by * b.w + bx], q = samp[y * N + x];
+    if (p || q) u++; if (p && q) i++;
+  }
+  return { iou: u ? i / u : 0, A, B, N, samp };
+}
+function silOverlay(a, b, cmp) {
+  const { N, samp, B } = cmp, c = document.createElement('canvas');
+  c.width = N; c.height = N;
+  const g = c.getContext('2d'), img = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const bx = B.x0 + Math.min(B.x1 - B.x0, Math.floor((x / N) * (B.x1 - B.x0 + 1)));
+    const by = B.y0 + Math.min(B.y1 - B.y0, Math.floor((y / N) * (B.y1 - B.y0 + 1)));
+    const p = b.m[by * b.w + bx], q = samp[y * N + x], o = (y * N + x) * 4;
+    img.data[o] = p && q ? 40 : q ? 230 : 60; img.data[o + 1] = p && q ? 40 : p ? 90 : 120; img.data[o + 2] = p && q ? 44 : p ? 230 : 200; img.data[o + 3] = p || q ? 255 : 30;
+  }
+  g.putImageData(img, 0, 0);
+  return c.toDataURL('image/png');
+}
+// search the camera that best matches the reference, then report the best IoU for that ship
+window.__silBest = async (refUrl, opts = {}) => {
+  const ref = await refMask(refUrl);
+  const daz = opts.daz ?? 60, dazStep = opts.dazStep ?? 15, els = opts.els ?? [-6, 4, 14, 24, 34];
+  let best = { iou: -1 };
+  for (let az = ship.def.view.az - daz; az <= ship.def.view.az + daz; az += dazStep) {
+    for (const el of els) {
+      ship.setView?.(az, el);
+      const m = silMask();
+      const cmp = silCompare(m, ref);
+      if (cmp.iou > best.iou) best = { iou: cmp.iou, az, el, refPx: bbox(ref).n, shipPx: bbox(m).n, overlay: silOverlay(m, ref, cmp) };
+    }
+  }
+  return { ship: ship.def.id, ...best, baseline: ship.def.view };
+};
 
 function resize() {
   const w = innerWidth, h = innerHeight;

@@ -33,6 +33,7 @@ desert-airship-craft/
     capture.mjs                    headless Chrome renders (wind off / on / --stress) + runtime QA gate
     fps.mjs                        real (visible) Chrome window frame-rate + physics-cost gate
     bake.mjs                       bake every ship's SDF sculpts to ships/baked/*.bin (--check for CI)
+    silhouettes.mjs                silhouette-fidelity gate: best-fit camera search, reference IoU + overlay
 ```
 
 ## Hard rules
@@ -272,7 +273,9 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
 - **Bake cavity, don't fake it.** Sculpted parts bake their own cavity occlusion into vertex colours (`mesh({ ao })`); hulls get it from `seams` (dark, pushed-in panel lines), `strakes` (lapped plank edges) and the contact-shadow pass. Apply grime where curvature is concave and edge wear where it is convex; a hand-drawn grime gradient on a smooth surface always reads as airbrushing.
 - **Weathering is baked into vertex colours in object space** (`weather()` in `kit.js`). Dust collects
   on up-facing surfaces and grime on down-facing ones and toward the keel. Because it is anchored to
-  the geometry, it never swims when the hull rolls. Tune it with `weatherOpts: { dust, grime }`.
+  the geometry, it never swims when the hull rolls. Tune it with `weatherOpts: { dust, grime, salt, rust, grit }`: `salt` bleaches upward faces
+  (sun-bleached planks, salt bloom), `rust` bleeds dark streaks down from fittings, and `grit` silts
+  surfaces near the gunwale.
 - **Insignia are canvas stencils** (`stencil: (g, w, h) => {...}`), painted into the sail texture:
   sigils, skulls, crests, tapestry bands.
 
@@ -284,9 +287,13 @@ Never judge a model under flat lighting. The app shell renders with:
   which reads washed out against a sand palette).
 - **Sky**: a procedural sky dome (zenith to horizon to sand, plus a sun disc and glow). The same
   shader is baked to a PMREM `scene.environment` for image-based lighting at an intensity of 0.75.
-- **Shadows**: a 4096² PCF-soft sun shadow map that follows the ship, plus a cool 0.45-intensity
-  fill light from the shadow side. Dark hulls (the Trident, the Wyrm Corsair) go to a flat silhouette
-  without it; a fill light costs nothing and keeps the shadow side readable.
+- **Lighting ratio**: a warm key at 5.2 with the hemisphere at 0.16 and a cool fill at 0.22 gives a
+  product-shot contrast; ambient lifted higher flattens everything back into haze. A warm rim (1.15)
+  and a cool kick from behind the camera pick out edges against the dune.
+- **Haze**: keep `0.00032` or less. At 0.00065 the dune, sky and canvas all drift toward the same
+  beige and nothing reads at close range.
+- **Shadows**: a 4096² PCF-soft sun shadow map that follows the ship, plus the cool fill. Dark hulls
+  (the Trident, the Wyrm Corsair) go to a flat silhouette without a fill light.
 - **Post**: GTAO contact occlusion (radius 1.8 m), a screen-space **contact-shadow pass** that ray
   marches the GTAO depth buffer toward the sun over ~1.2 m (it catches plank laps, rivets and plate
   edges the 4k shadow map is too coarse for; it fades out on faces the sun doesn't light, so emissive
@@ -374,6 +381,32 @@ render is GC, the compositor or a GPU upload, not your code; a large sim is the 
 render is draw calls, shadow-map size or post passes. Hold 60 fps or better with wind, airflow and
 post-processing on. Add `--stress` to `capture.mjs` to run 35 m/s with
 full gusts, then a 180° reversal plus a gust front, for 600 ticks; `clothNaN` must stay 0.
+
+### 8b. Silhouette fidelity (`silhouettes.mjs`)
+
+Shape mismatch is the thing critique, not colour. Measure it:
+
+```bash
+node .claude/skills/desert-airship-craft/scripts/silhouettes.mjs --ships shark,ashdhow --out renders/iou
+```
+
+For each ship it loads `?silhouette=1` (flat black ship, alpha background, no ground, sky, fog or post),
+renders the alpha silhouette, thresholds the reference against the colours found on its own border (so
+white paper, caption bands, painted skies and corner emblems drop out), keeps the largest connected
+component, crops both images to their bounding boxes, and searches ±45° of azimuth and five elevations
+for the camera that fits best. It prints IoU per ship, writes `<ship>-iou.png` (red = render only, blue
+= reference only, dark = overlap) and `silhouette-iou.json`, and exits non-zero below `--min`.
+
+How to read the numbers:
+- **0.90 is only reachable against an orthographic, clean-background reference.** Illustrated concept
+  art uses a strong perspective with exaggerated foreshortening and sail area, so a real 3D render of
+  the same ship plateaus around 0.50–0.60 whatever the camera. Use IoU as a **relative** gate: it must
+  not drop between rounds, and a proportion change that raises it is usually the right change.
+- A reference smaller than ~400 px, or with a busy background (a banner, a dark ship on a dark sky),
+  gives an unreliable mask; check the overlay before trusting the number.
+- The overlay tells you *which* way to move: red-only lobes mean the model is too large or too far
+  outboard there, blue-only lobes mean missing mass (a sail that should be wider, a hull that should be
+  deeper). Change one proportion at a time and re-run; each run costs a few seconds.
 
 Then check by eye, with the reference open beside each render:
 
@@ -468,6 +501,15 @@ Typical moves that closed the gap on the reference ships:
   fill from the shadow side.
 - **Decorations nobody sees.** Clutter placed at the hull's centre line or below the gunwale disappears
   under the rail. Sample the deck with `H.at(t, s)` near `s = 0.1 / 0.9` and lift by the prop's half height.
+- **Clutter behind the bulwark.** Deck props placed at the gunwale section (`s ≈ 0.05`) sink below the
+  rail and disappear. Sample the deck top (`H.at(t, 0.0).y`) and slide the prop inboard about a third
+  of the half-beam, or it will never be seen at reference framing.
+- **Plastic tube ribs.** Pale straight tubes across a deck read as PVC, not bone or timber. Thin them
+  (0.08), darken them, and add joints (small spheres) and a pointed end; and make sure the roughness is
+  high enough that they don't catch a specular streak.
+- **A gate that cannot pass.** Measure before you promise: a bbox-normalised IoU between a 3D render
+  and an illustrated reference plateaus well below 1. Treat such a metric as relative (must not drop)
+  and keep the human "does it read" check as the real acceptance.
 - **Blocky holes.** Cutting cloth cells by their centre sample turns round holes into squares. Keep
   any cell that is partly covered, let the texture's alpha test cut the outline, and weight the
   aerodynamics by coverage. `membrane.js` already does this.

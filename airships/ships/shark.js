@@ -64,7 +64,7 @@ export default {
     const bone = k.matte(0xf0e8d8, 0.5);
 
     const H = k.hull({
-      mat: plank, deckMat: deck, plank: 2.4, rail: k.wood(0x8a2a20, { seed: 104 }), railHeight: 1.0, strakes: 8, lap: 0.09, tumble: 0.1, sheer: [0.6, 0.3], seed: 5, seams: 3.2, seamDepth: 0.05,
+      mat: plank, deckMat: deck, plank: 2.4, rail: k.wood(0x8a2a20, { seed: 104 }), railHeight: 1.0, strakes: 8, lap: 0.12, tumble: 0.1, sheer: [0.6, 0.3], seed: 5, seams: 3.2, seamDepth: 0.05,
       stations: [
         { z: -11.5, hw: 2.0, top: 3.4, bot: 0.4 },
         { z: -9, hw: 3.2, top: 2.6, bot: -2.6, vee: 0.8 },
@@ -136,10 +136,10 @@ export default {
     k.both((s) => k.mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), gold, { pos: [s * 0.42, 0.45, 19.3] }));
 
     // deck clutter: cargo, hawser coils, a bow swivel gun, hatch grating
-    const deckAt = (t, s, dy = 0) => { const p = H.at(t, s); return [p.x, p.y + dy, p.z]; };
-    for (const [t, s, w] of [[0.30, 0.08, 1.1], [0.36, 0.13, 0.85], [0.62, 0.90, 1.1], [0.52, 0.86, 0.9], [0.70, 0.10, 0.9], [0.26, 0.9, 0.8], [0.66, 0.94, 0.7]])
+    const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
+    for (const [t, s, w] of [[0.30, 0.22, 1.1], [0.36, 0.26, 0.85], [0.33, 0.24, 0.7], [0.40, 0.28, 0.8], [0.62, 0.78, 1.1], [0.58, 0.74, 0.9], [0.66, 0.80, 0.85], [0.52, 0.74, 0.9], [0.70, 0.22, 0.9], [0.26, 0.24, 0.8], [0.45, 0.80, 0.65], [0.75, 0.24, 0.6]])
       k.crate(deckAt(t, s, w * 0.5), [w, w * 0.8, w * 1.1], plank, gold, [0, (t * 9) % 0.6 - 0.3, 0]);
-    for (const [t, s] of [[0.44, 0.08], [0.58, 0.92]]) k.coil(deckAt(t, s, 0.06), 0.5, k.cordage(), 4);
+    for (const [t, s, r] of [[0.44, 0.24, 0.5], [0.47, 0.28, 0.4], [0.58, 0.76, 0.5], [0.55, 0.72, 0.36]]) k.coil(deckAt(t, s, 0.06), r, k.cordage(), 4);
     k.cannon(deckAt(0.80, 0.06, 0.05), [-0.25, 0.1, 1], gun, gold, 1.1);
     k.cannon(deckAt(0.80, 0.94, 0.05), [0.25, 0.1, 1], gun, gold, 1.1);
     for (let i = 0; i < 4; i++) { const p = deckAt(0.50 - i * 0.03, 0.5, 0.12); if (i === 0) k.box([1.5, 0.14, 1.1], p, deck, [0, 0, 0], 0.1); }

@@ -266,3 +266,34 @@ the waterline, and a scene-wide cool fill light so the shadow side stops going t
 
 **Ash Dhow.** The swan-neck prow is baked at 0.028 m cells with a six-pass Taubin smoothing (69k
 vertices, 2.4 MB) and a fatter neck radius: the faceting on the curl is gone.
+
+---
+
+## Round 5: silhouette measurement, lighting, and breakup
+
+**The measurement.** `scripts/silhouettes.mjs` scores each ship's silhouette against its reference: best-fit
+camera search, bbox-normalised IoU, difference overlay. Reference preprocessing matters more than the
+comparison: threshold against the colours on the reference's own border (this drops the Dauntless'
+painted sky band and the shark's corner emblem), then keep the largest connected component. With clean
+masks the scores land at 0.40–0.54. Two references are effectively unmeasurable: the Trident's is a
+~300 px banner with a busy background, and the Wyrm's is a dark ship on a dark sky.
+
+**What moved IoU and what did not.** Ash Dhow sail width was swept 0.86× → 1.75×: IoU moved 0.47 → 0.52
+and no further. That is the useful finding: for illustrated references the residual is projection, not
+proportion, so IoU works as a regression guard and a directional hint (the overlay shows which lobe is
+missing) rather than a pass/fail target.
+
+**Lighting and haze.** Warm key 5.2, hemisphere 0.16, cool fill 0.22, warm rim 1.15 plus a back kick 0.5,
+and haze cut from 0.00065 to 0.00032. The close-ups now read like turntable shots instead of a hazy
+postcard.
+
+**Surface breakup.** `weather()` gained `salt` (bleach on up-facing surfaces, noise-varied), `rust`
+(dark streaks running down from fittings) and `grit` (silt near the gunwale), on top of dust and grime.
+
+**Laps and hardware.** Plank lap 0.07 → 0.12 m on every straked hull so the seams cast a real shadow;
+lantern lathes and porthole rims roughly doubled in segments; the Wyrm's bone ribs are thinner, darker
+and jointed; the Trident's under-fins are lighter, longer and carry rib bands and a leading-edge tube.
+
+**Deck density.** Shark and Wyrm Corsair doubled: nine to twelve cargo pieces, four coils, barrels, and
+two guns each. Props are now sampled from the deck top and slid inboard (at the gunwale they sat behind
+the bulwark and were invisible).
