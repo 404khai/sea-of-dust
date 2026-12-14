@@ -26,5 +26,5 @@ button.on { background: rgba(208,160,96,.28); border-color: var(--brass); }
 #roster button small { display: block; color: var(--dim); font-size: 10px; margin-top: 2px; }
 #compass { width: 64px; height: 64px; display: block; margin: 4px auto 0; }
 #hint { right: 14px; bottom: 14px; width: 272px; padding: 8px 10px; color: var(--dim); font-size: 11px; max-width: 300px; }
-.hud-off .panel { display: none; }
+.hud-off .panel { display: none !important; }
 @media (max-width: 1500px) { #roster { left: 14px; transform: none; } }

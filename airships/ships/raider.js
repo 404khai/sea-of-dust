@@ -59,8 +59,9 @@ export default {
       ],
       weatherOpts: { dust: 0.3, grime: 0.4 },
     });
-    k.box([4.8, 2.0, 4.0], [0, 7.0, 4.5], rust);
-    k.box([3.4, 1.6, 5], [0, 1.6, -9.5], rust);
+    k.cabin({ profile: [[2.4, 6.0], [7.0, 6.0], [7.0, 7.6], [6.2, 8.3], [3.0, 8.3], [2.4, 7.8]], width: 4.6, mat: rust, trim: iron, bevel: 0.15 });
+    k.cabin({ profile: [[-12.2, 0.5], [-6.8, 0.5], [-6.8, 2.2], [-7.4, 2.7], [-11.6, 2.7], [-12.2, 2.2]], width: 3.4, mat: rust, trim: iron, bevel: 0.14 });
+    k.both((s) => { k.pane([s * 2.32, 7.2, 4.7], [s, 0, 0], 0.8, 0.6, 0xffc455, iron); k.pane([s * 1.72, 1.6, -9.5], [s, 0, 0], 0.9, 0.6, 0xffc455, iron); });
     k.both((s) => {
       for (const [y, z] of [[3.4, 15], [3.4, 11.4], [3.4, 7.8], [1.6, 9.6]]) k.porthole([s * (y > 3 ? 2.62 : 2.75), y, z], [s, 0, 0.15], 0.62, 0xffc455, { rim: brass, light: s > 0 && z === 11.4 });
       k.porthole([s * 2.74, -2.0, -11.5], [s, -0.3, 0], 1.25, 0xffc455, { rim: brass, light: s > 0 });

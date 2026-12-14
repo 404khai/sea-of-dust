@@ -6,6 +6,7 @@
 //   node capture.mjs --base http://127.0.0.1:5317/airships/ --out ./renders --ships dauntless,shark
 //   node capture.mjs --base ... --out ... --jobs jobs.json      # [{ name, query, eval }]
 //   options: --chrome <path> --size 1440x900 --leak (also run window.__leakCheck)
+//            --stress (35 m/s full gust, 180° reversal + gust front, 600 ticks; must stay NaN-free)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,6 +28,8 @@ else {
   jobs = ships.flatMap((s) => [
     { name: `${s}-wind-off`, query: `ship=${s}&manual=1&wind=0&warm=240&flow=0` },
     { name: `${s}-wind-on`, query: `ship=${s}&manual=1&wind=1&speed=16&gust=0.35&warm=420&flow=1` },
+    ...(args.stress ? [{ name: `${s}-stress`, query: `ship=${s}&manual=1&wind=1&speed=35&gust=1&warm=300&flow=0`,
+      eval: 'window.__setWind({ fromDeg: (window.__hub.wind.fromDeg + 180) % 360 }); window.__burst(1.5); window.__tick(600)' }] : []),
   ]);
 }
 

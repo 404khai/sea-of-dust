@@ -51,7 +51,9 @@ export default {
       for (let z = -11; z < 10; z += 2.4) k.cone(0.14, 1.2, [s * 3.15, 1.5, z], [s, 0.3, -0.6], iron, 5);
     });
     for (let z = -3.5; z <= 4; z += 2.5) k.tube([[1.8, 1.2, z], [1.2, 3.3, z - 0.3], [0, 4.0, z - 0.5], [-1.2, 3.3, z - 0.3], [-1.8, 1.2, z]], 0.12, bone, { segs: 20 });
-    k.box([5, 1.8, 4], [0, 3.3, -11.8], tar);
+    k.cabin({ profile: [[-14.6, 2.6], [-9.8, 2.0], [-9.8, 4.0], [-10.6, 4.5], [-13.6, 5.0], [-15.0, 4.4]], width: 4.8, mat: tar, trim: iron, bevel: 0.16 });
+    k.both((s) => { for (const z of [-10.8, -12.3]) k.pane([s * 2.42, 3.4, z], [s, 0, 0], 0.6, 0.8, 0xff7a3a, iron); });
+    k.pane([0, 3.6, -14.75], [0, 0.3, -1], 1.4, 0.7, 0xff7a3a, iron);
 
     // dragon skull prow: long lofted snout, dropped jaw, horns, brow spines, ember eyes, bone fangs
     const head = k.loft({
@@ -103,28 +105,28 @@ export default {
     k.spar(main[0], main[1], 0.34, 0.14, spar);
     k.spar([0, 1.6, 6], [0, 10, -10], 0.1, 0.08, spar);
     const fs = quadSail(k, {
-      name: 'fore sail', tack: [0, 4.4, 3.4], clew: [0, 5.0, -9], peak: [0, 19.4, -12], head: [0, 20.2, -2.6],
+      name: 'fore sail', brace: -0.45, tack: [0, 4.4, 3.4], clew: [0, 5.0, -9], peak: [0, 19.4, -12], head: [0, 20.2, -2.6],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 11, nv: 11, pins: { luff: 1, head: 1 }, slack: 1.03,
       mask: tatter({ seed: 91, leech: 0.22, foot: 0.12, freq: 7, holes: [[0.55, 0.55, 0.09], [0.3, 0.3, 0.06], [0.75, 0.8, 0.05]] }),
       cloth: black(92), sparMat: spar, sparR: 0.12, headSpar: true,
     });
     const ms = quadSail(k, {
-      name: 'main sail', tack: [0, 4.4, -5.6], clew: [0, 5.2, -23], peak: [0, 28.4, -28], head: [0, 29.0, -16.4],
+      name: 'main sail', brace: -0.5, tack: [0, 4.4, -5.6], clew: [0, 5.2, -23], peak: [0, 28.4, -28], head: [0, 29.0, -16.4],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 12, nv: 13, pins: { luff: 1, head: 1 }, slack: 1.03,
       mask: tatter({ seed: 93, leech: 0.2, foot: 0.1, freq: 8, holes: [[0.62, 0.6, 0.1], [0.4, 0.82, 0.06], [0.82, 0.35, 0.07]] }),
       cloth: black(94), sparMat: spar, sparR: 0.13, headSpar: true,
     });
-    k.spar([0, 29, -16.4], [0, 28.4, -28.5], 0.14, 0.1, spar);
+    
     // ventral fin-masts
     k.spar([0, -2.0, 1], [0, -15, -9], 0.2, 0.08, spar);
     k.spar([0, -1.8, -6], [0, -11.5, -17], 0.18, 0.08, spar);
     quadSail(k, {
-      name: 'ventral fore', tack: [0, -2.2, 0.4], head: [0, -14.6, -9.2], peak: [0, -14, -10], clew: [0, -1.8, -6.0],
+      name: 'ventral fore', brace: -0.35, tack: [0, -2.2, 0.4], head: [0, -14.6, -9.2], peak: [0, -14, -10], clew: [0, -1.8, -6.0],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 11, pins: { luff: 1, foot: 1 },
       mask: tatter({ seed: 95, leech: 0.22, freq: 6, holes: [[0.5, 0.4, 0.08]] }), cloth: black(96), sparMat: spar, sparR: 0.1,
     });
     quadSail(k, {
-      name: 'ventral aft', tack: [0, -1.9, -6.6], head: [0, -11.4, -17.2], peak: [0, -10.6, -18], clew: [0, -1.0, -13.5],
+      name: 'ventral aft', brace: -0.35, tack: [0, -1.9, -6.6], head: [0, -11.4, -17.2], peak: [0, -10.6, -18], clew: [0, -1.0, -13.5],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 10, pins: { luff: 1, foot: 1 },
       mask: tatter({ seed: 97, leech: 0.2, freq: 6 }), cloth: black(98), sparMat: spar, sparR: 0.1,
     });
