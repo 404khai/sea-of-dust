@@ -15,11 +15,8 @@ export class Ship {
     this.root.position.set(0, def.altitude ?? 0, 0);
     scene.add(this.root);
     this.kit = new ShipKit(this.root, { def, baked: BAKES.get(def.id) });
-    const t0 = performance.now();
     def.build(this.kit, THREE);
-    const t1 = performance.now();
     this.kit.settle();
-    this.buildMs = { build: Math.round(t1 - t0), settle: Math.round(performance.now() - t1) };
     this.com = def.com ?? [0, 0, 0];
     this.body = new HullBody(this.root, { com: this.com });
     const sails = this.kit.membranes.filter((m) => m.kind !== 'pennant');
