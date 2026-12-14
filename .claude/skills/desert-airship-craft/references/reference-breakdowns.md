@@ -535,7 +535,8 @@ each stanchion's mid point. One transom spike rooted at y 0 then floated 8 cm of
 4. Wyrm hull rivets in bone white read as polka dots; now dark iron.
 5. Shark jaw-hinge cap in polished gold read as a toy ball; now dull iron-brass.
 6. Backlit pale sails blew out to glowing white (Trident, Manta) and the shark's near-white crest
-   glowed like a neon sign; `translucency` 0.45 → 0.28 on pale canvas and the crest ink is muted bone.
+   glowed like a neon sign; `translucency` 0.45 → 0.28 and the canvas albedo cut (Trident 0xe9e3d4 → 0xd6ccb8, Manta 0xeee9dc →
+   0xdcd3c0; translucency alone did not stop the bloom), and the crest ink is muted bone.
 7. Manta: the blue cushion body with yellow ribs still reads plush.
 8. Trident and Saw-Jaw portholes: bright pearl glints.
 9. Dauntless: teal glowing engine pods.
