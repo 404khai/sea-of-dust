@@ -6,18 +6,57 @@ import { quadSail, tatter } from '../engine/sails.js';
 // glazed amber portholes, bridged by an exposed iron lattice truss; one colossal patchwork crimson
 // triangular sail with a white skull and ochre patches running from the masthead to the aft
 // tail; a narrow fore sail; lantern booms over the bow; spiky fins everywhere; a long red streamer.
+// The skull is painted, not stamped. It is built from short brush strokes on its own layer, with
+// dark sockets laid in on top. Chips are knocked out of the paint, the hairline cracks run with the
+// weave, and it is sun-bleached and thinned toward the head of the sail before it is laid onto the
+// cloth. No spot decals.
 const skull = (g, w, h) => {
-  g.fillStyle = 'rgba(226,214,198,0.82)';
-  g.translate(w * 0.42, h * 0.55); g.rotate(-0.35);
-  g.beginPath(); g.ellipse(0, 0, w * 0.2, h * 0.12, 0, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.moveTo(w * 0.12, h * 0.02); g.lineTo(w * 0.34, h * 0.1); g.lineTo(w * 0.28, -h * 0.04); g.lineTo(w * 0.36, -h * 0.12); g.lineTo(w * 0.14, -h * 0.08); g.fill();
-  g.fillStyle = '#7a1c16';
-  g.beginPath(); g.ellipse(-w * 0.07, -h * 0.01, w * 0.045, h * 0.035, 0, 0, Math.PI * 2); g.fill();
-  g.beginPath(); g.ellipse(w * 0.05, h * 0.0, w * 0.04, h * 0.03, 0, 0, Math.PI * 2); g.fill();
-  for (let i = 0; i < 5; i++) g.fillRect(w * (0.14 + i * 0.035), h * 0.03, w * 0.015, h * 0.05);
-  // weathered paint: flaked and stained so the skull reads as an old daub, not a fresh decal
   let r = 7; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${rnd() < 0.6 ? '116,26,20' : '70,40,24'},${0.25 + rnd() * 0.5})`; g.beginPath(); g.arc((rnd() - 0.45) * w * 0.5, (rnd() - 0.5) * h * 0.3, 1 + rnd() * w * 0.012, 0, 7); g.fill(); }
+  const off = new OffscreenCanvas(w, h), c = off.getContext('2d');
+  c.translate(w * 0.42, h * 0.55); c.rotate(-0.35);
+  const horn = [[w * 0.12, h * 0.02], [w * 0.34, h * 0.1], [w * 0.28, -h * 0.04], [w * 0.37, -h * 0.13], [w * 0.14, -h * 0.08]];
+  const inPoly = (x, y, P) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) o = !o; return o; };
+  const inside = (x, y) => (x / (w * 0.2)) ** 2 + (y / (h * 0.12)) ** 2 < 1 || inPoly(x, y, horn);
+  // base coat in the silhouette (slightly ragged), so the skull reads at gallery scale
+  c.fillStyle = 'rgba(214,200,180,0.82)'; c.beginPath();
+  for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2, j = 0.97 + rnd() * 0.05; const x = Math.cos(a) * w * 0.2 * j, y = Math.sin(a) * h * 0.12 * j; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+  c.fill(); c.beginPath(); horn.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.fill();
+  // brushwork over it: overlapping strokes at a painter's slant with uneven load
+  c.lineCap = 'round';
+  for (let n = 0; n < 2600; n++) {
+    const x = (rnd() - 0.45) * w * 0.85, y = (rnd() - 0.5) * h * 0.32;
+    if (!inside(x, y)) continue;
+    const a = -0.25 + (rnd() - 0.5) * 0.4, L = w * (0.006 + rnd() * 0.018), lw = 1 + rnd() * 2.5;
+    const t = 200 + rnd() * 36;
+    c.strokeStyle = rnd() < 0.7 ? `rgba(${t + 18},${t + 8},${t - 8},${0.2 + rnd() * 0.4})` : `rgba(${t - 40},${t - 58},${t - 70},${0.15 + rnd() * 0.25})`; c.lineWidth = lw;
+    c.beginPath(); c.moveTo(x - Math.cos(a) * L, y - Math.sin(a) * L); c.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke();
+  }
+  // sockets, nasal notch and a broken tooth row, laid in dark with ragged brush edges
+  const blob = (cx, cy, rx, ry, k) => {
+    c.fillStyle = 'rgba(74,18,14,0.9)'; c.beginPath();
+    for (let i = 0; i <= 18; i++) { const a = (i / 18) * Math.PI * 2, j = 0.78 + rnd() * 0.36; const x = cx + Math.cos(a) * rx * j, y = cy + Math.sin(a) * ry * j; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.fill();
+    for (let i = 0; i < k; i++) { const a = rnd() * 6.28; c.strokeStyle = 'rgba(74,18,14,0.5)'; c.lineWidth = 1 + rnd() * 2; c.beginPath(); c.moveTo(cx + Math.cos(a) * rx * 0.8, cy + Math.sin(a) * ry * 0.8); c.lineTo(cx + Math.cos(a) * rx * (1.1 + rnd() * 0.3), cy + Math.sin(a) * ry * (1.1 + rnd() * 0.3)); c.stroke(); }
+  };
+  blob(-w * 0.075, -h * 0.012, w * 0.055, h * 0.045, 22); blob(w * 0.052, 0, w * 0.05, h * 0.04, 22);
+  c.fillStyle = 'rgba(74,18,14,0.85)'; c.beginPath(); c.moveTo(-w * 0.012, h * 0.03); c.lineTo(w * 0.006, h * 0.068); c.lineTo(-w * 0.03, h * 0.066); c.fill();
+  for (let i = 0; i < 6; i++) { const x = -w * 0.08 + i * w * 0.032; c.fillStyle = 'rgba(74,18,14,0.8)'; c.fillRect(x, h * 0.082 + rnd() * h * 0.006, w * (0.008 + rnd() * 0.006), h * (0.02 + rnd() * 0.012)); }
+  // flaking: chips knocked out of the paint (denser toward the lower edge, where the sail chafes)
+  c.globalCompositeOperation = 'destination-out';
+  for (let n = 0; n < 220; n++) {
+    const x = (rnd() - 0.45) * w * 0.85, y = (rnd() - 0.5) * h * 0.32; if (!inside(x, y) || rnd() > 0.45 + y / (h * 0.3)) continue;
+    const s = 1 + rnd() ** 3 * w * 0.012; c.fillStyle = `rgba(0,0,0,${0.6 + rnd() * 0.4})`; c.beginPath();
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28 + rnd() * 0.6, q = s * (0.5 + rnd()); i ? c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : c.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    c.fill();
+  }
+  c.lineWidth = 0.8; c.strokeStyle = 'rgba(0,0,0,0.7)';
+  for (let n = 0; n < 40; n++) { let x = (rnd() - 0.45) * w * 0.7, y = (rnd() - 0.5) * h * 0.24; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (rnd() - 0.3) * w * 0.02; y += (rnd() - 0.5) * h * 0.012; c.lineTo(x, y); } c.stroke(); }
+  // sun-fade: the paint thins and bleaches toward the head of the sail
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  const fg = c.createLinearGradient(0, h * 0.75, 0, h * 0.3); fg.addColorStop(0, 'rgba(0,0,0,0.05)'); fg.addColorStop(1, 'rgba(0,0,0,0.42)');
+  c.fillStyle = fg; c.fillRect(0, 0, w, h);
+  c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(250,236,210,0.16)'; c.fillRect(0, 0, w, h * 0.55);
+  g.drawImage(off, 0, 0);
 };
 
 export default {
@@ -29,7 +68,7 @@ export default {
   length: 62,
   com: [0, 0, -3],
   view: { az: 78, el: 10, dist: 100, target: [0, 5, -4] },
-  hero: { k: 1.85, shift: [0, -1, 4] }, // 62 m long: the bow lanterns must stay in the gallery frame
+  hero: { az: 45, el: 14, k: 1.25, shift: [0, -3, 5] }, // 62 m long: a bow-quarter diagonal fills the card and keeps the bow lanterns in frame
   build(k, THREE) {
     const rust = k.metal(0x7a3a28, { plates: true, cells: [5, 3], rust: 0.6, roughness: 0.62, metalness: 0.45, weather: false });
     const deck = k.wood(0x6a4a34, { seed: 141, planks: 12 });
