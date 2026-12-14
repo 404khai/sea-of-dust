@@ -138,8 +138,23 @@ export default {
     k.sculpt('skull', ironS);
     k.sculpt('jaw', ironS);
     const skullF = this.sculpts.skull().sdf, jawF = this.sculpts.jaw().sdf;
-    k.loft({ mat: k.matte(0x1c100c, 0.95), stations: [
-      { z: 9.5, hw: 2.4, top: 1.5, bot: -1.0 }, { z: 13.5, hw: 1.9, top: 1.3, bot: -0.6 }, { z: 17, hw: 1.1, top: 1.3, bot: -0.2 }, { z: 18.6, hw: 0.3, top: 1.2, bot: 0.2 }] });
+    // mouth lining: wet dark flesh lit by a falloff baked into vertex colours, bright at the lips
+    // and sinking to near-black at the gullet, so the cavity has depth instead of a flat black card
+    const flesh = k.matte(0x5a201a, 0.45, { vertexColors: true, side: THREE.DoubleSide });
+    const falloff = (m, z0 = 9.0, z1 = 17.5, lo = 0.03) => {
+      const g = m.geometry, pos = g.attributes.position, c = new Float32Array(pos.count * 3), w = new THREE.Vector3(); m.updateMatrix();
+      for (let i = 0; i < pos.count; i++) { const t = Math.min(1, Math.max(0, (w.fromBufferAttribute(pos, i).applyMatrix4(m.matrix).z - z0) / (z1 - z0))), v = lo + (1 - lo) * t * t * (3 - 2 * t); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v; }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return m;
+    };
+    const lining = falloff(k.loft({ mat: flesh, stations: [
+      { z: 9.5, hw: 2.4, top: 1.5, bot: -1.0 }, { z: 13.5, hw: 1.9, top: 1.3, bot: -0.6 }, { z: 17, hw: 1.1, top: 1.3, bot: -0.2 }, { z: 18.6, hw: 0.3, top: 1.2, bot: 0.2 }] }).shell);
+    lining.geometry.attributes.color.array.forEach((v, i, a) => { a[i] = v * v; }); // squared: the gloom closes in fast behind the fangs
+    // ribbed palate: transverse rugae laid on the roof of the mouth, fading back with the lining
+    for (let z = 10.2; z < 16.9; z += 0.5) {
+      const pts = [];
+      for (let x = -1.5; x <= 1.5001; x += 0.25) { const h = k.surfaceHit([x, 0.5, z + 0.12 * Math.abs(x)], [0, 1, 0], { max: 2, back: 0, double: true }); if (h && h.object === lining) pts.push(h.point.clone().add(new THREE.Vector3(0, -0.03, 0))); }
+      if (pts.length > 3) falloff(k.tube(pts, 0.07 - (16.9 - z) * 0.003, flesh, { segs: 24, radial: 6 }));
+    }
     // fangs rooted in the sockets the sculpt cut: tapered curved teeth with enamel staining at the
     // root and a slight inward roll, each sunk 0.12 m into its pit
     const tooth = (p0, dir, len, rad) => {
@@ -156,7 +171,10 @@ export default {
     k.loft({ mat: mouth, closeTop: true, stations: [
       { z: 10.6, hw: 1.6, top: 0.4, bot: -1.3, wall: 0.8 }, { z: 13.5, hw: 1.7, top: 0.5, bot: -1.2, wall: 0.85 }, { z: 16.5, hw: 1.1, top: 0.6, bot: -0.7 }] });
     k.mesh(new THREE.SphereGeometry(1.35, 20, 14), k.matte(0x6b2622, 0.42), { pos: [0, -0.35, 13.6], scale: [1.05, 0.42, 1.75] });
-    k.lathe([[0, 0], [0.95, 0], [0.8, 0.5], [0.45, 1]], [0, 0.1, 11.4], [0, 0.1, 9.6], k.matte(0x1a0b09, 0.9), 18);
+    // throat: a hollow gullet tapering back into the hull, ringed with cartilage, lining darkening
+    // to almost nothing at the far end instead of a flat black disc
+    falloff(k.lathe([[1.0, 0], [0.92, 0.3], [0.66, 0.65], [0.34, 0.92], [0.18, 1], [0, 1]], [0, 0.1, 11.6], [0, 0.1, 8.6], flesh, 24));
+    for (const [z, r] of [[11.1, 0.92], [10.55, 0.8], [10.0, 0.62], [9.5, 0.45]]) falloff(k.mesh(new THREE.TorusGeometry(r, 0.045, 6, 28), flesh, { pos: [0, 0.1, z] }));
     // bolts on the plate corners: probe out from the skull axis on the plating grid
     const bp = [], bn = [];
     for (const [F, cy, z0, z1, len, arc, org] of [[skullF, 2.4, 9.0, 19, 1.55, 0.62, 8.2], [jawF, -0.4, 9.4, 17.5, 1.5, 0.7, 8.6]])
@@ -169,7 +187,7 @@ export default {
     k.both((s) => {
       const P = new THREE.Vector3(s * 2.32, 3.15, 12.75), n = new THREE.Vector3(s, 0.12, 0.3).normalize();
       k.eyeball(P, n, 0.62, 0x3fe6d0, { rim: gold, glow: 1.2 });
-      k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
+      k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1], [0, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
       k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], gold, 18);
     });
     // twin cannon seated low on the tongue and run out just short of the front fangs, so the upper fang row reads
@@ -186,7 +204,7 @@ export default {
     for (const [t, s, r] of [[0.44, 0.24, 0.5], [0.47, 0.28, 0.4], [0.58, 0.76, 0.5], [0.55, 0.72, 0.36]]) k.coil(deckAt(t, s, 0.06), r, k.cordage(), 4);
     k.cannon(deckAt(0.80, 0.06, 0.05), [-0.25, 0.1, 1], gun, gold, 1.1);
     k.cannon(deckAt(0.80, 0.94, 0.05), [0.25, 0.1, 1], gun, gold, 1.1);
-    for (let i = 0; i < 4; i++) { const p = deckAt(0.50 - i * 0.03, 0.5, 0.12); if (i === 0) k.box([1.5, 0.14, 1.1], p, deck, [0, 0, 0], 0.1); }
+    for (let i = 0; i < 4; i++) { const p = deckAt(0.50 - i * 0.03, 0.5, 0.12); if (i === 0) k.seat(k.record(() => k.box([1.5, 0.14, 1.1], p, deck, [0, 0, 0], 0.1))); }
 
     // masts, crow's nest, junk sails
     const red = (seed, stencil = null) => ({ color: 0xd0473b, seed, seams: 1, stains: 0.35, edge: 0x7a2018, stencil });
@@ -212,7 +230,7 @@ export default {
     // shroud ladders
     k.both((s) => {
       k.ratlines([0, 19.5, 0.8], [s * 3.5, 2.2, -0.4], [s * 3.5, 2.2, 2.8], 12);
-      k.ratlines([0, 15, 6.1], [s * 3.4, 2.2, 5.3], [s * 3.4, 2.2, 7.5], 9);
+      k.ratlines([0, 15, 6.1], [s * 3.3, 2.2, 5.3], [s * 3.1, 2.2, 7.2], 9);
     });
     k.rope([0, 25, 0.7], [0, 3.8, 18]);
     k.rope([0, 18, 6], { m: sails[0], i: sails[0].nu, j: sails[0].nv });

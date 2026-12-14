@@ -102,7 +102,7 @@ export default {
     k.sculpt('trident', k.sculptMat(0.45, 0.7));
     k.lathe([[0, 0], [0.5, 0], [0.62, 0.4], [0.5, 1], [0, 1]], [0, 1.0, 12.4], [0, 1.05, 13.3], ochre, 16);
     // swept crest blades along both gunwales and long dark fore-fins under the bow: solid tapered fins
-    for (let z = -9; z <= 11; z += 1.6) k.both((s) => k.fin({ root: [s * 1.95, 1.25, z + 0.4], tip: [s * 3.0, 3.4 + 0.6 * Math.sin(z * 1.7), z - 1.9], dir: [0, -0.3, -1], chord: [1.2, 0.12], thick: 0.1, camber: 0.04, bend: [s * 0.15, 0, 0.25], tipRound: 0.15, nu: 12, nv: 10, mat: iron }));
+    for (let z = -9; z <= 11; z += 1.6) k.both((s) => k.fin({ root: k.onSurface([s * 1.95, 1.25, z + 0.4], [-s, -1, 0], 1.5).add(new THREE.Vector3(-s * 0.05, -0.05, 0)).toArray(), tip: [s * 3.0, 3.4 + 0.6 * Math.sin(z * 1.7), z - 1.9], dir: [0, -0.3, -1], chord: [1.2, 0.12], thick: 0.1, camber: 0.04, bend: [s * 0.15, 0, 0.25], tipRound: 0.15, nu: 12, nv: 10, mat: iron }));
     k.both((s) => k.strakeOn(H, s > 0 ? 0.44 : 0.56, 0.05, ironLight, { t0: 0.1, t1: 0.9 }));
     k.fin({ root: [0, 1.0, -12.3], tip: [0, -2.1, -13.9], dir: [0, 0.1, -1], chord: [2.2, 1.1], thick: 0.12, camber: 0, tipRound: 0.2, nu: 14, nv: 10, mat: iron });
 
@@ -125,7 +125,7 @@ export default {
     k.mast(main[0], main[1], 0.32, 0.16, spar, { hoops: 5, hoopMat: iron, cap: ochre });
     k.mast([0, 1.2, 8], [0, 13, 6.2], 0.2, 0.1, spar, { hoops: 3, hoopMat: iron, cap: ochre });
     k.spar([0.5, 16.3, 3.4], [0.5, 25.6, -14.4], 0.16, 0.08, spar); // steeply peaked lug yard, hung to starboard of the mast
-    k.lanterns([0, 12.6, 6.3], [0, 1.6, 20.5], 7, 0xffd062, 0.6);
+    k.lanterns([0, 12.6, 6.3], k.onSurface([0, 4, 20.3], [0, -1, 0], 4), 7, 0xffd062, 0.6);
     k.both((s) => k.ratlines([0, 15.5, -2.7], [s * 2.3, 1.4, -3.2], [s * 2.3, 1.4, -0.6], 11));
 
     const white = { color: 0xe9e3d4, seed: 31, seams: 7, seamAxis: 'u', stains: 0.4, stencil: sigil, edge: 0x6a5c48 };
@@ -149,7 +149,7 @@ export default {
 
     // forward under-sails: white cloth with red marks, hung from spars swept down and out from the bow
     k.both((s) => {
-      k.spar([s * 1.4, -0.4, 10.2], [s * 5.2, -7.8, 14.4], 0.16, 0.07, spar);
+      k.spar(k.onSurface([s * 2.6, -0.6, 10.0], [-s, 0, 0], 2).add(new THREE.Vector3(-s * 0.08, 0, 0)), [s * 5.05, -7.6, 14.1], 0.16, 0.07, spar); // the sail's head is lashed to the spar end
       quadSail(k, {
         name: s > 0 ? 'starboard under-sail' : 'port under-sail', tack: [s * 1.5, -0.7, 9.8], head: [s * 5.0, -7.5, 14.0], peak: [s * 4.4, -8.0, 7.8], clew: [s * 1.7, -1.4, 3.6],
         camber: 0.05, bellyDir: [s, -0.3, 0], nu: 9, nv: 10, pins: { luff: 1, foot: 0.6 }, boltRope: ['luff'],

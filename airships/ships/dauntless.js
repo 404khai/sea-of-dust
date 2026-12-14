@@ -56,7 +56,7 @@ export default {
     stack(0.75, 2.8); stack(-0.75, 2.3);
     // brass hull straps and a stern lantern
     for (const t of [0.22, 0.36, 0.5, 0.64]) k.bandOn(H, t, 0.06, brass, 0.02, 0.98, 28);
-    k.lantern([0, 1.4, -9.8], dark, 0xffc66a, 1.1);
+    k.lantern([0, 1.5, -9.0], dark, 0xffc66a, 1.1);
 
     // greenhouse canopy: blue glass bulb with brass ribs
     const glass = k.glass(0x2f5f96);
@@ -129,14 +129,14 @@ export default {
     const pen = { color: 0x22304f, stripe: 0xeee6d2 };
     k.pennant([0, 29.8, -16.5], [0.1, 0.05, -1], 5.5, pen);
     k.pennant([0, -26.1, -5.6], [0.1, -0.05, -1], 4.5, pen);
-    k.pennant([27.3, -2.6, -10.4], [0.2, 0, -1], 4, pen);
-    k.pennant([-27.3, -2.6, -10.4], [-0.2, 0, -1], 4, pen);
+    k.pennant([27.5, -2.6, -9.5], [0.2, 0, -1], 4, pen);
+    k.pennant([-27.5, -2.6, -9.5], [-0.2, 0, -1], 4, pen);
     k.pennant([-9.5, -5.8, 11.5], [0, 0, -1], 3, pen);
 
     // standing rigging: fin tips to bow and stern
     const df = k.membranes[0], vf = k.membranes[1];
-    k.rope([0, 1.2, 9], { m: df, i: df.nu, j: 0 });
-    k.rope([0, 1.2, -9], { m: df, i: df.nu, j: df.nv });
+    k.rope(k.onSurface([0, 3, 9], [0, -1, 0], 4), { m: df, i: df.nu, j: 0 });
+    k.rope(k.onSurface([0, 3, -9], [0, -1, 0], 4), { m: df, i: df.nu, j: df.nv });
     k.rope([0, -0.5, 9], { m: vf, i: vf.nu, j: 0 });
     k.rope([-9.5, -5.8, 11.5], { m: df, i: df.nu, j: 0 });
   },

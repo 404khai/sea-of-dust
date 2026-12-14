@@ -120,6 +120,8 @@ export function fanFin(kit, { pivot, lead, trail, radius = (v) => 10, inner = 0.
     const lines = [];
     for (let j = 0; j <= nv; j += stride) lines.push({ i: undefined, j, r0: (opts.sparR ?? 0.16) * (j === 0 ? 1.4 : 0.8), r1: (opts.sparR ?? 0.16) * 0.35 });
     m.spars = kit.sparsOn(m, lines, opts.sparMat);
+    // static root stubs: every batten runs in to the hub, so the fan never floats off its pivot
+    for (const L of lines) { const a = shape(0, L.j / nv); kit.spar(P, a, L.r0 * 1.1, L.r0, opts.sparMat, 6); }
   }
   return m;
 }

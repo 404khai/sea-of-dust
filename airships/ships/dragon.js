@@ -95,8 +95,10 @@ export default {
       k.strakeOn(H, s > 0 ? 0.22 : 0.78, 0.05, redTrim, { t0: 0.09, t1: 0.9 });
       for (let t2 = 0.16; t2 < 0.88; t2 += 0.055) k.cone(0.1, 0.55 + 0.35 * Math.sin(t2 * 31), H.at(t2, s > 0 ? 0.2 : 0.8), s > 0 ? [0.8, 0.55, -0.2] : [-0.8, 0.55, -0.2], redTrim, 5);
       k.strakeOn(B, s > 0 ? 0.04 : 0.96, 0.08, redTrim, { t0: 0.04, t1: 0.95 });
-      k.tube([[s * 2.2, 2.5, -13], [s * 3.3, 1.5, -3], [s * 3.0, 1.4, 6], [s * 1.4, 1.5, 12]], 0.14, iron);
-      for (let z = -11; z < 10; z += 1.2) k.cone(0.12, 0.9 + 0.5 * Math.abs(Math.sin(z * 1.7)), [s * (z < -9 ? 2.9 : 3.2), 1.6 + (z < -8 ? 0.4 : 0), z], [s * 0.6, 0.7, -0.7], horn, 5);
+      const rail = [[s * 2.2, 2.5, -13], [s * 3.3, 1.5, -3], [s * 3.0, 1.4, 6], [s * 1.4, 1.5, 12]], railPts = new THREE.CatmullRomCurve3(rail.map((p) => new THREE.Vector3(...p))).getSpacedPoints(300);
+      k.tube(rail, 0.14, iron);
+      // horn spikes rooted on the rail tube itself
+      for (let z = -11; z < 10; z += 1.2) { const p = railPts.reduce((b, q) => (Math.abs(q.z - z) < Math.abs(b.z - z) ? q : b)); k.cone(0.12, 0.9 + 0.5 * Math.abs(Math.sin(z * 1.7)), [p.x, p.y + 0.06, p.z], [s * 0.6, 0.7, -0.7], horn, 5); }
     });
     k.rivetsOn(B, 0.12, 0.55, 0.06, iron); k.rivetsOn(B, 0.88, 0.55, 0.06, iron);
     // bone ribs over the waist, deck gear
@@ -111,7 +113,7 @@ export default {
       k.cone(0.1, 0.7, [0, 3.9, z - 0.5], [0, 1, -0.35], ribMat, 6);
     }
     for (const [x, z] of [[1.6, -6.2], [1.0, -7.0], [-1.7, -6.5], [1.9, 7.2], [-1.8, 7.6]]) k.barrel([x, 1.3, z], 0.42, 1.0, red, iron);
-    k.lathe([[0, 0], [0.55, 0], [0.45, 0.2], [0.42, 0.8], [0.6, 0.9], [0.3, 1]], [0, 1.3, -1.6], [0, 2.6, -1.6], iron, 16);
+    k.seat(k.record(() => k.lathe([[0, 0], [0.55, 0], [0.45, 0.2], [0.42, 0.8], [0.6, 0.9], [0.3, 1]], [0, 1.3, -1.6], [0, 2.6, -1.6], iron, 16)));
     k.both((s) => { for (const z of [-4.8, 0.8]) { k.lathe([[0, 0], [0.28, 0], [0.24, 0.15], [0.2, 0.85], [0.26, 0.9], [0.18, 1]], [s * 2.6, 1.85, z], [s * 4.1, 2.0, z], iron, 12); } });
     k.cabin({ profile: [[-14.6, 2.6], [-9.8, 2.0], [-9.8, 4.0], [-10.6, 4.5], [-13.6, 5.0], [-15.0, 4.4]], width: 4.8, mat: tar, trim: iron, bevel: 0.16 });
     k.both((s) => { for (const z of [-10.8, -12.3]) k.pane([s * 2.42, 3.4, z], [s, 0, 0], 0.6, 0.8, 0xff7a3a, iron); });

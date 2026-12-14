@@ -16,6 +16,7 @@ export class Ship {
     scene.add(this.root);
     this.kit = new ShipKit(this.root, { def, baked: BAKES.get(def.id) });
     def.build(this.kit, THREE);
+    this.kit.settle();
     this.com = def.com ?? [0, 0, 0];
     this.body = new HullBody(this.root, { com: this.com });
     const sails = this.kit.membranes.filter((m) => m.kind !== 'pennant');

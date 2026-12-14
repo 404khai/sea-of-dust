@@ -34,10 +34,11 @@ export default {
       f = S.union(f, S.mirrorX(S.cone([1.0, 3.45, 10.4], [0.85, 3.15, 13.0], 0.55, 0.3)), 0.5);
       // brow ridge over each eye, so the socket sits under a shelf instead of in a flat cheek
       f = S.union(f, S.mirrorX(S.strand([[1.2, 3.2, 11.3], [1.72, 3.08, 12.05], [1.7, 2.92, 12.65]], [0.24, 0.2, 0.08])), 0.22);
-      // feather scales graded by anatomy: small and tight at the face and around the eye, broad on
+      // feather scales graded by anatomy (round 13: low lift, shallow grooves and a long plateau ramp
+      // so they read as soft overlapping feathers under a waxed finish, not cut pyramids): small and tight at the face and around the eye, broad on
       // the crown and nape, fading out into bare skin at the eye ring and the cere
-      const coarse = S.plating({ len: 0.66, arc: 0.4, lift: 0.05, groove: 0.022, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.5, rim: 0.006, flat: 0.28 });
-      const fine = S.plating({ len: 0.34, arc: 0.21, lift: 0.03, groove: 0.016, center: [0, 1.8], origin: 8.1, seed: 43, round: true, jitter: 0.5, rim: 0.004, flat: 0.28 });
+      const coarse = S.plating({ len: 0.66, arc: 0.4, lift: 0.028, groove: 0.011, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.4, rim: 0, flat: 0.55 });
+      const fine = S.plating({ len: 0.34, arc: 0.21, lift: 0.016, groove: 0.008, center: [0, 1.8], origin: 8.1, seed: 43, round: true, jitter: 0.4, rim: 0, flat: 0.55 });
       const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
       f = S.displace(f, (x, y, z) => {
         const t = sstep(10.2, 11.7, z), er = Math.hypot(Math.abs(x) - eye[0], y - eye[1], z - eye[2]);
@@ -53,7 +54,7 @@ export default {
       f = S.subtract(f, S.mirrorX(S.strand(gape, [0.11, 0.09, 0.07, 0.03], dark)), 0.05);
       f = S.subtract(f, S.mirrorX(S.sphere(eye, 0.5, dark)), 0.12);
       f = S.displace(f, S.hammered(0.02, 3, 8));
-      return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.042, smooth: 1 };
+      return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.042, smooth: 2 };
     },
     // the bill is its own sculpt so it can take a keratin material: laterally pinched upper bill with
     // a culmen ridge and a hooked tip, an open lower mandible, slit nostrils, fine growth ridges
@@ -134,26 +135,27 @@ export default {
     k.both((s) => {
       const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
       k.eyeball(P, n, 0.36, 0xffc24a, { rim: gold, glow: 0.8 });
-      k.tube([P.clone().add(new THREE.Vector3(s * 0.4, 0.7, -0.5)), P.clone().add(new THREE.Vector3(s * 0.9, 1.3, -1.9)), P.clone().add(new THREE.Vector3(s * 1.1, 1.9, -3.2))], 0.09, red);
+      k.tube([[s * 0.4, 0.7, -0.5], [s * 0.9, 1.3, -1.9], [s * 1.1, 1.9, -3.2]].map((o) => k.onSurface(P.clone().add(new THREE.Vector3(o[0] + s * 1.2, o[1], o[2])), [-s, 0, 0], 2.5).add(new THREE.Vector3(s * 0.04, 0, 0))), 0.09, red); // brow ridge laid on the head
     });
     // crest: vane-and-quill feathers fanned over the crown, alternating green and gold, with a red
     // undercoat of shorter feathers so the crest has depth
     const featherMat = (c) => k.matte(c, 0.72, { vertexColors: true, side: THREE.DoubleSide });
-    const fGreen = featherMat(0x9ab53a), fGold = featherMat(0xd2b13a), fRed = featherMat(0xa3281e);
+    // muted, dusty plumage (the reference reads olive, straw and oxblood, not saturated ribbons)
+    const fGreen = featherMat(0x7d8a4e), fGold = featherMat(0xb39a5c), fRed = featherMat(0x7e3328);
     for (let a = 0; a < 9; a++) {
       const t = (a / 8 - 0.5) * 1.9, L = 2.7 + 1.1 * Math.cos(t * 0.9);
       const root = [Math.sin(t) * 1.05, 3.45 + Math.cos(t) * 0.3, 10.4 + Math.cos(t) * 0.5];
       const tip = [root[0] + Math.sin(t) * L * 0.6, root[1] + L * 0.72, root[2] - L * 0.6];
       const mid = [root[0] + (tip[0] - root[0]) * 0.45 + Math.sin(t) * 0.25, root[1] + (tip[1] - root[1]) * 0.6, root[2] + (tip[2] - root[2]) * 0.4];
-      k.feather([root, mid, tip], { width: 0.56 + 0.1 * Math.cos(t), mat: a % 2 ? fGold : fGreen, quillMat: bone, seed: 50 + a, splits: 2 });
+      k.feather([root, mid, tip], { width: 0.3 + 0.06 * Math.cos(t), mat: a % 2 ? fGold : fGreen, quillMat: bone, seed: 50 + a, splits: 2, taper: 1.4 });
       if (a % 2 === 0) {
         const tip2 = [root[0] + Math.sin(t) * L * 0.4, root[1] + L * 0.45, root[2] - L * 0.55];
-        k.feather([[root[0], root[1] - 0.1, root[2] + 0.1], [(root[0] + tip2[0]) / 2, (root[1] + tip2[1]) / 2 + 0.1, (root[2] + tip2[2]) / 2], tip2], { width: 0.4, mat: fRed, seed: 80 + a, splits: 1 });
+        k.feather([[root[0], root[1] - 0.1, root[2] + 0.1], [(root[0] + tip2[0]) / 2, (root[1] + tip2[1]) / 2 + 0.1, (root[2] + tip2[2]) / 2], tip2], { width: 0.22, mat: fRed, seed: 80 + a, splits: 1, taper: 1.4 });
       }
     }
     // tapered curved whiskers instead of bent cylinders
-    k.tendril([[0.9, -1.6, 9.2], [1.9, -3.0, 12.5], [1.7, -3.4, 17.5], [0.7, -2.4, 21.8]], 0.26, 0.03, bone, { segs: 30, radial: 8, taper: 1.3 });
-    k.tendril([[-0.9, -1.7, 9.0], [-1.6, -3.2, 12.0], [-1.3, -3.6, 15.8], [-0.6, -3.0, 18.4]], 0.22, 0.025, bone, { segs: 26, radial: 8, taper: 1.3 });
+    k.tendril([k.onSurface([0.9, -1.6, 9.2], [0, 1, 0], 2).add(new THREE.Vector3(0, 0.06, 0)), [1.9, -3.0, 12.5], [1.7, -3.4, 17.5], [0.7, -2.4, 21.8]], 0.26, 0.03, bone, { segs: 30, radial: 8, taper: 1.3 });
+    k.tendril([k.onSurface([-0.9, -1.7, 9.0], [0, 1, 0], 2).add(new THREE.Vector3(0, 0.06, 0)), [-1.6, -3.2, 12.0], [-1.3, -3.6, 15.8], [-0.6, -3.0, 18.4]], 0.22, 0.025, bone, { segs: 26, radial: 8, taper: 1.3 });
 
     // body/wing fairing: a shoulder fillet so the dome blends into the wing root instead of perching on it
     k.loft({ mat: tap, closeTop: true, ring: 24, segs: 24, stations: [
@@ -195,13 +197,13 @@ export default {
     const feather = { color: 0xa3281e, stripe: 0xd2b13a };
     k.pennant([-19.5, -2.2, -24], [-0.3, 0.2, -1], 3.4, feather);
     k.pennant([12, 7.5, -15], [0.2, 0.4, -1], 2.6, feather);
-    k.pennant([0, 18.5, 1.5], [0, 0.4, -1], 3.2, { color: 0xd88a2a, stripe: 0x6b2a1a });
+    k.pennant([0, 18.4, 2.3], [0, 0.4, -1], 3.2, { color: 0xd88a2a, stripe: 0x6b2a1a });
     for (let t = 0.2; t < 0.95; t += 0.15) {
       const j = Math.round(t * big.nv);
       k.rope({ m: big, i: 0, j }, [-3.8, 3.0, -1.5], { color: 0x4a3a2a });
     }
-    k.rope([0, 18.4, 1.5], [-3.6, 2.8, -4]);
-    k.rope([0, 18.4, 1.5], { m: big, i: 0, j: big.nv });
-    k.rope({ m: crescent, i: 0, j: crescent.nv }, [0, 3.0, 15.6]);
+    k.rope([0, 18.4, 2.3], k.onSurface([-5, 2.8, -4], [1, 0, 0], 3));
+    k.rope([0, 18.4, 2.3], { m: big, i: 0, j: big.nv });
+    k.rope({ m: crescent, i: 0, j: crescent.nv }, k.onSurface([0, 5, 15.2], [0, -1, 0], 4)); // forestay made fast on the beak ridge
   },
 };
