@@ -89,7 +89,7 @@ function vary(hex, value = 0.22, desat = 0.12) {
 }
 
 // ?attach=1: the ship-file line that built a part, so detachedParts() reports can name it
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), ZERO3 = new THREE.Vector3(1e-6, 1e-6, 1e-6);
 const traceSrc = () => (globalThis.__TRACE_PARTS ? new Error().stack.split('\n').find((l) => l.includes('/ships/'))?.trim().replace(/^.*\/ships\//, '').replace(/\)$/, '') : undefined);
 
 export class ShipKit {
@@ -193,7 +193,7 @@ export class ShipKit {
     if (double) cand.forEach((o) => { if (!Array.isArray(o.material)) o.material.side = THREE.DoubleSide; });
     const hit = rc.intersectObjects(cand, false)[0];
     cand.forEach((o, i) => { if (!Array.isArray(o.material)) o.material.side = sides[i]; });
-    return hit ? { d: hit.distance - back, point: this.root.worldToLocal(hit.point.clone()) } : null;
+    return hit ? { d: hit.distance - back, point: this.root.worldToLocal(hit.point.clone()), object: hit.object } : null;
   }
   // Seat placed parts on whatever lies along `dir` (deck below a crate, hull behind a porthole):
   // closes any gap up to `max` (or backs a part out that was buried up to 25 cm) and sinks `embed` in, so nothing floats or hides. Parts already touching or
@@ -708,7 +708,7 @@ export class ShipKit {
   // Vane-and-quill feather: a tapered rachis (tendril) with two vanes that taper to a point, sweep
   // their barbs toward the tip, droop slightly from the shaft, carry fine barb striping in vertex
   // colour and a couple of splits in the vane edge. Use for crests and tassels instead of flat fins.
-  feather(points, { width = 0.5, mat, quillMat = null, seed = 1, droop = 0.18, splits = 2, segs = 24, across = 6 } = {}) {
+  feather(points, { width = 0.5, mat, quillMat = null, seed = 1, droop = 0.18, splits = 2, segs = 24, across = 6, taper = 0 } = {}) {
     const curve = new THREE.CatmullRomCurve3(points.map(V)), R = rng(seed * 131 + 7);
     const cuts = Array.from({ length: splits }, () => ({ t: 0.3 + R() * 0.55, side: R() < 0.5 ? -1 : 1, w: 0.025 + R() * 0.03 }));
     const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -717,7 +717,9 @@ export class ShipKit {
       const t = i / segs; curve.getPoint(t, P); curve.getTangent(t, T);
       N.crossVectors(T, up); if (N.lengthSq() < 1e-6) N.set(1, 0, 0); N.normalize();
       B.crossVectors(N, T).normalize();
-      const w0 = width * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.75) * (t < 0.06 ? t / 0.06 : 1);
+      // taper > 0: lanceolate vane, widest a fifth of the way up and drawn out to a fine tip
+      const w0 = taper > 0 ? width * (t < 0.2 ? Math.pow(Math.sin((Math.PI / 2) * (0.1 + 0.9 * t / 0.2)), 0.7) : Math.pow((1 - t) / 0.8, taper))
+        : width * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.75) * (t < 0.06 ? t / 0.06 : 1);
       for (let j = -across; j <= across; j++) {
         const f = j / across, side = Math.sign(f) || 1;
         let w = w0;
@@ -1088,11 +1090,11 @@ export class ShipKit {
       q.setFromUnitVectors(UP, d);
       const sz = Math.min(1, 0.6 + (r.radius ?? 0.045) * 8);
       s.set(0.15 * sz, 0.27 * sz, 0.1 * sz);
-      // a block rides 0.3 m in from a sail corner; at a fixed belay point it sits hard against the
-      // fitting (a block 0.3 m off a fixed point reads as a stray disc floating beside the hull)
-      const off = Math.min(0.3, L * 0.2), seat = 0.27 * sz * 0.8, fa = Array.isArray(r.a) || r.a.isVector3, fb = Array.isArray(r.b) || r.b.isVector3;
-      m4.compose(a.clone().addScaledVector(d, fa ? seat : off), q, s); this._blocks.setMatrixAt(k++, m4);
-      m4.compose(b.clone().addScaledVector(d, -(fb ? seat : off)), q, s); this._blocks.setMatrixAt(k++, m4);
+      // a block rides 0.3 m in from a sail corner only; the end made fast to a fixed fitting is belayed
+      // directly (a block hanging 0.3 m off a fixed point read as a stray disc floating beside the beak)
+      const off = Math.min(0.3, L * 0.2), fa = Array.isArray(r.a) || r.a.isVector3, fb = Array.isArray(r.b) || r.b.isVector3;
+      m4.compose(a.clone().addScaledVector(d, off), q, fa ? ZERO3 : s); this._blocks.setMatrixAt(k++, m4);
+      m4.compose(b.clone().addScaledVector(d, -off), q, fb ? ZERO3 : s); this._blocks.setMatrixAt(k++, m4);
     }
     this._blocks.instanceMatrix.needsUpdate = true;
   }

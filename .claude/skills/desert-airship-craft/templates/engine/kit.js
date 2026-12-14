@@ -88,8 +88,13 @@ function vary(hex, value = 0.22, desat = 0.12) {
   return c.getHex();
 }
 
+// ?attach=1: the ship-file line that built a part, so detachedParts() reports can name it
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), ZERO3 = new THREE.Vector3(1e-6, 1e-6, 1e-6);
+const traceSrc = () => (globalThis.__TRACE_PARTS ? new Error().stack.split('\n').find((l) => l.includes('/ships/'))?.trim().replace(/^.*\/ships\//, '').replace(/\)$/, '') : undefined);
+
 export class ShipKit {
   constructor(root, { def = null, baked = null } = {}) {
+    this._later = [];
     this.root = root;
     this.def = def;
     this.baked = baked || {};
@@ -137,7 +142,86 @@ export class ShipKit {
     return this.track(m);
   }
 
-  add(obj, parent = this.root) { parent.add(obj); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return obj; }
+  add(obj, parent = this.root) {
+    // ?attach=1 records the ship-file line that built each mesh so detachedParts() can name it
+    const src = traceSrc();
+    parent.add(obj); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (src && !o.userData.src) o.userData.src = src; } });
+    this._rec?.push(obj);
+    return obj;
+  }
+  // Meshes added while fn runs (one placed fitting: a crate with its bands, a porthole with its rim).
+  record(fn) { const outer = this._rec; this._rec = []; try { fn(); return this._rec; } finally { outer?.push(...this._rec); this._rec = outer; } }
+  // Rope ends made fast to a point: if the point is in the air (up to 0.8 m off), carry it on to the
+  // nearest surface along the rope, or straight down, so the rope and its block are belayed to something.
+  _belay(r) {
+    if (r.free) return;
+    const fixed = (e) => Array.isArray(e) || e?.isVector3;
+    for (const key of ['a', 'b']) {
+      const e = r[key]; if (!fixed(e)) continue;
+      const P = V(e), other = this._anchor(r[key === 'a' ? 'b' : 'a'], new THREE.Vector3());
+      const along = P.clone().sub(other).normalize();
+      const dirs = [along, new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)];
+      const hits = dirs.map((d) => [d, this.surfaceHit(P, d, { max: 0.8, back: 0, double: true })]).filter(([, h]) => h);
+      if (!hits.length || hits.some(([, h]) => h.d <= 0.1)) continue;
+      const [d, h] = hits.find(([dd]) => dd === along) || hits.find(([dd]) => dd.y < 0) || hits.sort((x, y) => x[1].d - y[1].d)[0];
+      r[key] = P.addScaledVector(d, h.d + 0.03).toArray();
+      r.rest = this._anchor(r.a, new THREE.Vector3()).distanceTo(this._anchor(r.b, new THREE.Vector3())) * r.slack;
+    }
+  }
+  // Foot of a spar/mast: extended along b->a onto the surface it stands on when that lies within `max`.
+  footOn(a, b, r, mat, max = 1) {
+    const A = V(a), D = A.clone().sub(V(b)).normalize();
+    this.later(() => { const h = this.surfaceHit(A, D, { max, back: 0 }); if (h && h.d > 0.004) this._sparRaw(A.clone().addScaledVector(D, h.d + 0.05), A, r, r, mat, 8); });
+    return A;
+  }
+  // Placement that depends on parts built later in the ship file (a lantern before its hull) runs
+  // after def.build, in order, from settle().
+  later(fn) { if (this._later) this._later.push(fn); else fn(); }
+  settle() {
+    const q = this._later || []; this._later = null; for (const fn of q) fn();
+  }
+  // Point on the static surface along `dir` from p (p itself when nothing lies within `max`).
+  onSurface(p, dir, max = 1) { const h = this.surfaceHit(p, dir, { max }); return h ? h.point.clone() : V(p); }
+  // Nearest static surface along `dir` from a world point (ignores `skip`, membranes, instanced and
+  // free parts): { d, point } or null within `max`.
+  surfaceHit(origin, dir, { max = 1, back = 0.3, skip = [], double = false } = {}) {
+    this.root.updateMatrixWorld(true);
+    const D = V(dir).transformDirection(this.root.matrixWorld), O = this.root.localToWorld(V(origin)).addScaledVector(D, -back), sk = new Set(skip);
+    const ray = new THREE.Ray(O, D), box = new THREE.Box3(), cand = [];
+    this.root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.userData.free && !o.userData.membrane && !sk.has(o) && o.visible) { box.setFromObject(o); if (ray.distanceToPoint(box.getCenter(_v)) < box.getSize(_v2).length() / 2 + 0.1) cand.push(o); } });
+    const rc = new THREE.Raycaster(O, D, 0, max + back), sides = cand.map((o) => o.material.side);
+    if (double) cand.forEach((o) => { if (!Array.isArray(o.material)) o.material.side = THREE.DoubleSide; });
+    const hit = rc.intersectObjects(cand, false)[0];
+    cand.forEach((o, i) => { if (!Array.isArray(o.material)) o.material.side = sides[i]; });
+    return hit ? { d: hit.distance - back, point: this.root.worldToLocal(hit.point.clone()), object: hit.object } : null;
+  }
+  // Seat placed parts on whatever lies along `dir` (deck below a crate, hull behind a porthole):
+  // closes any gap up to `max` (or backs a part out that was buried up to 25 cm) and sinks `embed` in, so nothing floats or hides. Parts already touching or
+  // with nothing within reach stay put. The detached-part gate (engine/attach.js) checks the result.
+  seat(parts, dir = [0, -1, 0], opts = {}) {
+    parts.forEach((p) => p.traverse((o) => o.isMesh && (this._seated ??= new Set()).add(o)));
+    this.later(() => this._seat(parts, dir, opts));
+  }
+  _seat(parts, dir, { max = 0.8, embed = 0.015 } = {}) {
+    const D = V(dir).normalize(), meshes = []; parts.forEach((p) => p.traverse((o) => o.isMesh && meshes.push(o)));
+    if (!meshes.length) return 0;
+    this.root.updateMatrixWorld(true);
+    const pts = [], p = new THREE.Vector3();
+    for (const m of meshes) { const pos = m.geometry.attributes.position, st = Math.max(1, Math.floor(pos.count / 400)); for (let i = 0; i < pos.count; i += st) pts.push(this.root.worldToLocal(p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)).clone()); }
+    const far = Math.max(...pts.map((q) => q.dot(D)));
+    const low = pts.filter((q) => q.dot(D) > far - 0.15), st = Math.max(1, Math.floor(low.length / 24));
+    const skipAll = [...meshes, ...(this._seated || [])]; // seat on structure, never on other loose fittings
+    const cast = (back) => { const ds = []; for (let i = 0; i < low.length; i += st) { const h = this.surfaceHit(low[i], D, { max, back, skip: skipAll, double: true }); if (h) ds.push(h.d); } return ds; };
+    // clear of the surface: drop by the nearest hit; buried (every ray starts inside): back out by the shallowest
+    let gap = 0;
+    const near = cast(0.02);
+    if (near.length && Math.min(...near) > 0.004) gap = Math.min(...near);
+    else { const deep = cast(0.3); if (deep.length === Math.ceil(low.length / st) && Math.max(...deep) < -0.004 && Math.max(...deep) > -0.25) gap = Math.max(...deep); }
+    if (!gap) return 0;
+    const Dw = D.clone().transformDirection(this.root.matrixWorld);
+    for (const o of parts) { const w = o.getWorldPosition(new THREE.Vector3()).addScaledVector(Dw, gap + embed); o.position.copy(o.parent.worldToLocal(w)); }
+    return gap;
+  }
 
   mesh(geometry, material, { pos, rot, scale, parent } = {}) {
     if (material.vertexColors && !geometry.attributes.color) weather(geometry, { dust: 0.25, grime: 0.2 });
@@ -346,7 +430,14 @@ export class ShipKit {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     const m = this.mesh(weather(g, { dust: 0.3, grime: 0.3 }), mat);
-    if (rivetMat && studP.length) this.studs(studP, studN, 0.07, rivetMat);
+    if (rivetMat && studP.length) {
+      // set each rivet on the faceted plate itself (the analytic offset can sit a few cm proud of the chords)
+      m.updateMatrixWorld(true); const side = m.material.side; m.material.side = THREE.DoubleSide;
+      const rc = new THREE.Raycaster();
+      studP.forEach((p, i) => { const n = V(studN[i]); rc.set(m.localToWorld(p.clone().addScaledVector(n, 0.3)), n.clone().negate()); rc.far = 0.6; const h = rc.intersectObject(m, false)[0]; if (h) studP[i] = m.worldToLocal(h.point.clone()).addScaledVector(n, -0.01); });
+      m.material.side = side;
+      this.studs(studP, studN, 0.07, rivetMat);
+    }
     return m;
   }
 
@@ -358,17 +449,23 @@ export class ShipKit {
     const im = new THREE.InstancedMesh(this._rivetGeo, mat, n);
     const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), q = new THREE.Quaternion();
     const R = rng(n * 17 + 3);
+    // rivets sit on the built shell (lapped strakes stand proud of the analytic surface), not on H.at
+    const rc = new THREE.Raycaster(), shell = H.shell, side = shell?.material.side;
+    if (shell) { shell.updateMatrixWorld(true); shell.material.side = THREE.DoubleSide; }
     for (let i = 0; i < n; i++) {
       const t = t0 + ((t1 - t0) * i) / (n - 1);
       const nn = H.normalAt(t, s);
       q.setFromUnitVectors(UP, nn);
       const k = 0.7 + R() * 0.6;
       sc.set(r * k, r * k * (0.5 + R() * 0.6), r * k);
-      m4.compose(H.at(t, s), q, sc);
+      let at = H.at(t, s);
+      if (shell) { rc.set(shell.localToWorld(at.clone().addScaledVector(nn, 0.4)), nn.clone().negate()); rc.far = 0.8; const h = rc.intersectObject(shell, false)[0]; if (h) at = shell.worldToLocal(h.point.clone()); }
+      m4.compose(at, q, sc);
       im.setMatrixAt(i, m4);
     }
+    if (shell) shell.material.side = side;
     im.castShadow = false;
-    this.root.add(im);
+    im.userData.src = traceSrc(); this.root.add(im);
     return im;
   }
 
@@ -390,7 +487,7 @@ export class ShipKit {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, height, 1);
       for (let i = 0; i < n; i++) { const t = t0 + ((t1 - t0) * i) / (n - 1); m4.compose(H.at(t, s), q, sc); im.setMatrixAt(i, m4); }
       im.castShadow = true;
-      this.root.add(im);
+      im.userData.src = traceSrc(); this.root.add(im);
     });
   }
 
@@ -398,14 +495,15 @@ export class ShipKit {
   ratlines(top, a, b, rungs = 10, color = 0x3a2a1a) {
     const T = V(top), A = V(a), B = V(b);
     this.rope(T, A, { color }); this.rope(T, B, { color });
-    for (let i = 1; i < rungs; i++) { const f = i / rungs; this.rope(T.clone().lerp(A, f), T.clone().lerp(B, f), { color, slack: 1.0, segs: 2 }); }
+    for (let i = 1; i < rungs; i++) { const f = i / rungs; this.rope(T.clone().lerp(A, f), T.clone().lerp(B, f), { color, slack: 1.0, segs: 2 }).free = true; } // rungs hang on the shrouds
   }
 
   // closed organic form (heads, jaws, beaks, pods, domes): a lofted hull with closeTop
   loft(opts) { return this.hull({ closeTop: true, obstacle: false, ...opts }); }
 
   // ---- rigid parts
-  spar(a, b, r0 = 0.15, r1 = r0, mat, segs = 8) {
+  spar(a, b, r0 = 0.15, r1 = r0, mat, segs = 8) { return this._sparRaw(this.footOn(a, b, r0, mat, 0.6), b, r0, r1, mat, segs); }
+  _sparRaw(a, b, r0, r1, mat, segs) {
     const A = V(a), B = V(b);
     const d = B.clone().sub(A), L = d.length();
     const g = new THREE.CylinderGeometry(r1, r0, L, segs, 1);
@@ -438,10 +536,14 @@ export class ShipKit {
     if (weatherOpts) weather(g, weatherOpts);
     return this.mesh(g, mat);
   }
-  porthole(pos, normal, r, color, { rim = null, light = false, glass = false } = {}) {
+  porthole(pos, normal, r, color, opts = {}) {
+    let disc; this.seat(this.record(() => (disc = this._porthole(pos, normal, r, color, opts))), V(normal).negate(), { max: 0.6 });
+    return disc;
+  }
+  _porthole(pos, normal, r, color, { rim = null, light = false, glass = false, glow = 2.2 } = {}) {
     const n = V(normal).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-    const disc = this.mesh(new THREE.CircleGeometry(r, 36), this._glowMat(color));
+    const disc = this.mesh(new THREE.CircleGeometry(r, 36), this._glowMat(color, glow));
     disc.position.copy(V(pos)).addScaledVector(n, 0.03); disc.quaternion.copy(q); disc.castShadow = false;
     if (rim) { const t = this.mesh(new THREE.TorusGeometry(r * 1.05, r * 0.18, 10, 36), rim); t.position.copy(disc.position); t.quaternion.copy(q); }
     if (glass) {
@@ -454,7 +556,7 @@ export class ShipKit {
       const g = this.mesh(new THREE.CircleGeometry(r * 0.86, 32), pane);
       g.position.copy(V(pos)).addScaledVector(n, 0.05); g.quaternion.copy(q); g.castShadow = false;
       const hl = this.mesh(new THREE.PlaneGeometry(r * 0.5, r * 0.22), this._glowMat(0xdfeaf2));
-      hl.position.copy(V(pos)).addScaledVector(n, 0.058).addScaledVector(new THREE.Vector3(0, 1, 0), r * 0.34); hl.quaternion.copy(q); hl.castShadow = false;
+      hl.position.copy(V(pos)).addScaledVector(n, 0.058).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(q), r * 0.34); hl.quaternion.copy(q); hl.castShadow = false;
     }
     if (light && this.lights.length < 4) {
       const L = new THREE.PointLight(color, 6, r * 14, 2);
@@ -463,10 +565,11 @@ export class ShipKit {
     }
     return disc;
   }
-  _glowMat(color) {
+  _glowMat(color, intensity = 2.2) {
     this._glows ??= new Map();
-    if (!this._glows.has(color)) this._glows.set(color, this.glow(color));
-    return this._glows.get(color);
+    const key = `${color}:${intensity}`;
+    if (!this._glows.has(key)) this._glows.set(key, this.glow(color, intensity));
+    return this._glows.get(key);
   }
   // instanced bolt heads at surface points (from hull samplers or sculpt probes), domed along normals
   studs(points, normals, r, mat, { jitter = 0.3 } = {}) {
@@ -483,7 +586,7 @@ export class ShipKit {
       m4.compose(V(p), q, sc); im.setMatrixAt(i, m4);
     });
     im.castShadow = false; im.receiveShadow = true;
-    this.root.add(im);
+    im.userData.src = traceSrc(); this.root.add(im);
     return im;
   }
   // Fangs: curved tapered teeth (a quadratic arc, a root bulge, a sharp tip), each with a gum
@@ -605,7 +708,7 @@ export class ShipKit {
   // Vane-and-quill feather: a tapered rachis (tendril) with two vanes that taper to a point, sweep
   // their barbs toward the tip, droop slightly from the shaft, carry fine barb striping in vertex
   // colour and a couple of splits in the vane edge. Use for crests and tassels instead of flat fins.
-  feather(points, { width = 0.5, mat, quillMat = null, seed = 1, droop = 0.18, splits = 2, segs = 24, across = 6 } = {}) {
+  feather(points, { width = 0.5, mat, quillMat = null, seed = 1, droop = 0.18, splits = 2, segs = 24, across = 6, taper = 0 } = {}) {
     const curve = new THREE.CatmullRomCurve3(points.map(V)), R = rng(seed * 131 + 7);
     const cuts = Array.from({ length: splits }, () => ({ t: 0.3 + R() * 0.55, side: R() < 0.5 ? -1 : 1, w: 0.025 + R() * 0.03 }));
     const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -614,7 +717,9 @@ export class ShipKit {
       const t = i / segs; curve.getPoint(t, P); curve.getTangent(t, T);
       N.crossVectors(T, up); if (N.lengthSq() < 1e-6) N.set(1, 0, 0); N.normalize();
       B.crossVectors(N, T).normalize();
-      const w0 = width * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.75) * (t < 0.06 ? t / 0.06 : 1);
+      // taper > 0: lanceolate vane, widest a fifth of the way up and drawn out to a fine tip
+      const w0 = taper > 0 ? width * (t < 0.2 ? Math.pow(Math.sin((Math.PI / 2) * (0.1 + 0.9 * t / 0.2)), 0.7) : Math.pow((1 - t) / 0.8, taper))
+        : width * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.75) * (t < 0.06 ? t / 0.06 : 1);
       for (let j = -across; j <= across; j++) {
         const f = j / across, side = Math.sign(f) || 1;
         let w = w0;
@@ -652,13 +757,16 @@ export class ShipKit {
     return m;
   }
   barrel(pos, r = 0.45, h = 1.1, mat, hoop) {
+    this.seat(this.record(() => this._barrel(pos, r, h, mat, hoop)));
+  }
+  _barrel(pos, r, h, mat, hoop) {
     this.lathe([[0, 0], [r * 0.86, 0.0], [r, 0.25], [r * 1.04, 0.5], [r, 0.75], [r * 0.86, 1], [0, 1]], pos, [pos[0], pos[1] + h, pos[2]], mat, 16);
     if (hoop) for (const f of [0.12, 0.88]) this.mesh(new THREE.TorusGeometry(r * 0.93, 0.03, 4, 16), hoop, { pos: [pos[0], pos[1] + h * f, pos[2]], rot: [Math.PI / 2, 0, 0] });
   }
   // Mast: tapered spar with iron hoops, a cap and an optional fighting top.
   mast(a, b, r0, r1, mat, { hoops = 4, hoopMat = null, cap = null, top = null } = {}) {
-    const A = V(a), B = V(b);
-    this.spar(A, B, r0, r1, mat, 12);
+    const A = this.footOn(a, b, r0, mat), B = V(b);
+    this._sparRaw(A, B, r0, r1, mat, 12);
     const d = B.clone().sub(A);
     const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize());
     if (hoopMat) for (let i = 1; i <= hoops; i++) {
@@ -690,7 +798,8 @@ export class ShipKit {
   }
   // ---- deck clutter: what makes a deck read as a working ship rather than a shell
   // Banded cargo crate: bevelled body, iron corner straps, a lid with a raised lip.
-  crate(pos, size, mat, bandMat = null, rot = [0, 0, 0]) {
+  crate(pos, size, mat, bandMat = null, rot = [0, 0, 0]) { this.seat(this.record(() => this._crate(pos, size, mat, bandMat, rot))); }
+  _crate(pos, size, mat, bandMat, rot) {
     const [w, h, d] = size;
     const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.06);
     weather(g, { dust: 0.6, grime: 0.35, salt: 0.1 });
@@ -705,20 +814,22 @@ export class ShipKit {
     }
   }
   // Coiled hawser: a stack of tori with a vertical tail.
-  coil(pos, r = 0.55, mat = null, turns = 4) {
+  coil(pos, r = 0.55, mat = null, turns = 4) { this.seat(this.record(() => this._coil(pos, r, mat, turns))); }
+  _coil(pos, r, mat, turns) {
     const m = mat ?? this.cordage();
     for (let i = 0; i < turns; i++) {
-      const rr = r * (1 - i * 0.07), y = pos[1] + i * 0.12;
+      const rr = r * (1 - i * 0.07), y = pos[1] + r * 0.12 + i * r * 0.24;
       this.mesh(new THREE.TorusGeometry(rr, r * 0.14, 6, 20), m, { pos: [pos[0] + (i % 2) * r * 0.05, y, pos[2]], rot: [Math.PI / 2, 0, i * 0.7] });
     }
     this.tube([[pos[0] + r * 0.9, pos[1] + 0.1, pos[2]], [pos[0] + r * 1.15, pos[1] + 0.05, pos[2] + r * 0.5], [pos[0] + r * 0.6, pos[1] + 0.02, pos[2] + r * 1.1]], r * 0.07, m, { segs: 12, radial: 5 });
   }
   // Deck gun / harpoon mount: a banded carriage, a swivel yoke, a tapered barrel with muzzle rings.
-  cannon(pos, dir, mat, brassMat = null, scale = 1) {
+  cannon(pos, dir, mat, brassMat = null, scale = 1) { this.seat(this.record(() => this._cannon(pos, dir, mat, brassMat, scale))); }
+  _cannon(pos, dir, mat, brassMat, scale) {
     const D = V(dir).normalize(), P = V(pos);
     this.box([0.9 * scale, 0.42 * scale, 1.25 * scale], P.toArray(), mat, [0, 0, 0], 0.18);
     for (const o of [-0.32, 0.32]) this.mesh(new THREE.TorusGeometry(0.4 * scale, 0.06 * scale, 5, 14), brassMat ?? mat, { pos: [P.x, P.y + 0.2 * scale, P.z + o * scale], rot: [0, 0, Math.PI / 2] });
-    this.mesh(new THREE.CylinderGeometry(0.13 * scale, 0.13 * scale, 0.34 * scale, 12), brassMat ?? mat, { pos: [P.x, P.y + 0.42 * scale, P.z] });
+    this.mesh(new THREE.CylinderGeometry(0.13 * scale, 0.13 * scale, 0.34 * scale, 12), brassMat ?? mat, { pos: [P.x, P.y + 0.36 * scale, P.z] });
     const a = P.clone().add(new THREE.Vector3(0, 0.42 * scale, 0)), b = a.clone().addScaledVector(D, 1.5 * scale);
     this.lathe([[0.24, 0], [0.24, 0.1], [0.2, 0.16], [0.19, 0.62], [0.22, 0.68], [0.22, 0.76], [0.17, 0.8], [0.14, 1]], a, b, mat, 14);
     if (brassMat) this.mesh(new THREE.TorusGeometry(0.2 * scale, 0.03 * scale, 5, 14), brassMat, { pos: b.toArray() }).quaternion.setFromUnitVectors(UP, D);
@@ -759,7 +870,8 @@ export class ShipKit {
     return m;
   }
   // Framed window pane on a flat face: glowing glass, mullion cross, frame.
-  pane(pos, normal, w, h, glowColor, frameMat, { mullions = true } = {}) {
+  pane(pos, normal, w, h, glowColor, frameMat, opts = {}) { this.seat(this.record(() => this._pane(pos, normal, w, h, glowColor, frameMat, opts)), V(normal).negate(), { max: 0.6 }); }
+  _pane(pos, normal, w, h, glowColor, frameMat, { mullions = true } = {}) {
     const n = V(normal).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     const p = V(pos);
@@ -779,11 +891,20 @@ export class ShipKit {
     return this.tube(pts, r, mat, { segs: n * 2, radial: 5 });
   }
   // Hanging lantern: lathe cage + glowing core + hook.
-  lantern(pos, mat, color = 0xffc85a, s = 1) {
+  lantern(pos, mat, color = 0xffc85a, s = 1, hook = true, glow = 2.2) {
     const P = V(pos), up = (y) => P.clone().add(new THREE.Vector3(0, y * s, 0));
-    this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color), 20);
+    const own = this.record(() => {
+    this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color, glow), 20);
     this.lathe([[0, 0], [0.22, 0], [0.24, 0.3], [0.1, 0.8], [0.03, 1]].map(([r, y]) => [r * s, y]), up(0.6), up(0.85), mat, 24);
     this.lathe([[0, 0], [0.22, 0], [0.2, 0.6], [0, 1]].map(([r, y]) => [r * s, y]), up(0.12), up(0), mat, 10);
+    });
+    // hook: a hanger up to whatever is overhead, else a bracket arm in toward the centreline, else it stands
+    if (hook) this.later(() => {
+      const top = up(0.84), inward = new THREE.Vector3(-P.x, 0, -P.z).normalize();
+      const h = this.surfaceHit(top, [0, 1, 0], { max: 1.5, back: 0, skip: own }) || (inward.lengthSq() > 0 && this.surfaceHit(top, inward, { max: 2, back: 0, skip: own }));
+      if (h && h.d > 0.01) this._sparRaw(top, h.point.clone().addScaledVector(h.point.clone().sub(top).normalize(), 0.04), 0.035 * s, 0.03 * s, mat, 6);
+      else if (!h) this._seat(own, [0, -1, 0], { max: 0.8 }); // nothing to hang from: stand it on what is below
+    });
   }
 
   // ---- sculpted parts (engine/sculpt.js). def.sculpts[name] is a self-contained factory
@@ -825,6 +946,7 @@ export class ShipKit {
     const mat = opts.material ?? this.cloth(opts.cloth ?? { mask: opts.mask });
     const m = new Membrane({ ...opts, material: mat });
     this.root.add(m.mesh);
+    m.mesh.userData.src = traceSrc(); m.mesh.userData.membrane = true;
     this.membranes.push(m);
     return m;
   }
@@ -841,7 +963,7 @@ export class ShipKit {
     set.mesh = new THREE.InstancedMesh(this._sparGeo, mat, set.segs);
     set.mesh.castShadow = true;
     set.mesh.frustumCulled = false;
-    this.root.add(set.mesh);
+    set.mesh.userData.src = traceSrc(); this.root.add(set.mesh);
     this.dynSpars.push(set);
     return set;
   }
@@ -849,7 +971,7 @@ export class ShipKit {
   // block: 'auto' puts a rigging block at both ends of a running line (exactly one end on a
   // membrane: sheets, halyards, clew lines); true forces both ends, false none
   rope(a, b, { color = 0x2a1d12, slack = 1.015, segs = 8, radius = 0.045, strands = 3, block = 'auto' } = {}) {
-    const r = { a, b, segs, slack, rest: 0, strands, radius };
+    const r = { a, b, segs, slack, rest: 0, strands, radius, src: traceSrc() };
     const onM = (e) => !Array.isArray(e) && !e.isVector3;
     if (block === true || (block === 'auto' && onM(a) !== onM(b))) { this._blockCount = (this._blockCount ?? 0) + 2; r.blocks = true; }
     const pa = this._anchor(a, new THREE.Vector3()), pb = this._anchor(b, new THREE.Vector3());
@@ -860,14 +982,20 @@ export class ShipKit {
     r.line.frustumCulled = false;
     this.root.add(r.line);
     this.ropes.push(r);
+    this.later(() => this._belay(r));
     return r;
   }
   _ropeMat(color) { this._ropeMats ??= new Map(); if (!this._ropeMats.has(color)) this._ropeMats.set(color, this.track(new THREE.LineBasicMaterial({ color }))); return this._ropeMats.get(color); }
   _anchor(a, out) { return Array.isArray(a) ? out.set(a[0], a[1], a[2]) : a.isVector3 ? out.copy(a) : a.m.point(a.i, a.j, out); }
 
   // pennant streamer pinned at `at`, flying along `dir`
-  pennant(at, dir, len, { width = len * 0.18, color = 0x2a3c6a, stripe = 0xf0ead8, nu = 10 } = {}) {
+  pennant(at, dir, len, { width = len * 0.18, color = 0x2a3c6a, stripe = 0xf0ead8, nu = 10, staff = 0x2a2018 } = {}) {
     const A = V(at), D = V(dir).normalize();
+    // a flag staff down to whatever the pennant flies from, so it never hangs in the air
+    if (staff) this.later(() => {
+      const h = this.surfaceHit(A, [0, -1, 0], { max: 6, back: 0 });
+      if (h && h.d > 0.03) { this._staffMat ??= this.matte(staff, 0.6); this._sparRaw(h.point.clone().add(new THREE.Vector3(0, -0.05, 0)), A.clone().add(new THREE.Vector3(0, width * 0.6, 0)), 0.05, 0.035, this._staffMat, 6); }
+    });
     const mask = (u, v) => (Math.abs(v - 0.5) < 0.5 * (1 - u * 0.85) || (u > 0.7 && Math.abs(v - 0.5) > 0.25 && Math.abs(v - 0.5) < 0.5 * (1 - u * 0.7)) ? 1 : 0);
     return this.membrane({
       name: 'pennant', kind: 'pennant', nu, nv: 2, density: 0.25, slack: 1.0, gravity: 7, flutter: 1.2, bend: 0.05,
@@ -885,7 +1013,9 @@ export class ShipKit {
       const t = k / n;
       const p = A.clone().lerp(B, t); p.y -= sag * 4 * t * (1 - t) + 0.95;
       this._lanternMat ??= this.matte(0x2a2420, 0.5, { metalness: 0.6 });
-      this.lantern(p, this._lanternMat, color, 0.9);
+      // hangs from the rope (a line, which the detached-part gate ignores) on its own drop cord
+      const top = p.clone().add(new THREE.Vector3(0, 0.85 * 0.9, 0)), hook = A.clone().lerp(B, t); hook.y -= sag * 4 * t * (1 - t);
+      for (const m of this.record(() => { this.lantern(p, this._lanternMat, color, 0.9, false); this.spar(top, hook, 0.012, 0.012, this._lanternMat, 4); })) m.userData.free = true;
     }
   }
 
@@ -949,6 +1079,7 @@ export class ShipKit {
       this._blockMat ??= this.matte(0x3e2a18, 0.7);
       this._blocks = new THREE.InstancedMesh(this._blockGeo, this._blockMat, this._blockCount);
       this._blocks.castShadow = true; this._blocks.frustumCulled = false;
+      this._blocks.userData.free = true;
       this.root.add(this._blocks);
     }
     let k = 0;
@@ -959,9 +1090,11 @@ export class ShipKit {
       q.setFromUnitVectors(UP, d);
       const sz = Math.min(1, 0.6 + (r.radius ?? 0.045) * 8);
       s.set(0.15 * sz, 0.27 * sz, 0.1 * sz);
-      const off = Math.min(0.3, L * 0.2);
-      m4.compose(a.clone().addScaledVector(d, off), q, s); this._blocks.setMatrixAt(k++, m4);
-      m4.compose(b.clone().addScaledVector(d, -off), q, s); this._blocks.setMatrixAt(k++, m4);
+      // a block rides 0.3 m in from a sail corner only; the end made fast to a fixed fitting is belayed
+      // directly (a block hanging 0.3 m off a fixed point read as a stray disc floating beside the beak)
+      const off = Math.min(0.3, L * 0.2), fa = Array.isArray(r.a) || r.a.isVector3, fb = Array.isArray(r.b) || r.b.isVector3;
+      m4.compose(a.clone().addScaledVector(d, off), q, fa ? ZERO3 : s); this._blocks.setMatrixAt(k++, m4);
+      m4.compose(b.clone().addScaledVector(d, -off), q, fb ? ZERO3 : s); this._blocks.setMatrixAt(k++, m4);
     }
     this._blocks.instanceMatrix.needsUpdate = true;
   }

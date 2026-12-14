@@ -34,10 +34,11 @@ export default {
       f = S.union(f, S.mirrorX(S.cone([1.0, 3.45, 10.4], [0.85, 3.15, 13.0], 0.55, 0.3)), 0.5);
       // brow ridge over each eye, so the socket sits under a shelf instead of in a flat cheek
       f = S.union(f, S.mirrorX(S.strand([[1.2, 3.2, 11.3], [1.72, 3.08, 12.05], [1.7, 2.92, 12.65]], [0.24, 0.2, 0.08])), 0.22);
-      // feather scales graded by anatomy: small and tight at the face and around the eye, broad on
+      // feather scales graded by anatomy (round 13: low lift, shallow grooves and a long plateau ramp
+      // so they read as soft overlapping feathers under a waxed finish, not cut pyramids): small and tight at the face and around the eye, broad on
       // the crown and nape, fading out into bare skin at the eye ring and the cere
-      const coarse = S.plating({ len: 0.66, arc: 0.4, lift: 0.05, groove: 0.022, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.5, rim: 0.006, flat: 0.28 });
-      const fine = S.plating({ len: 0.34, arc: 0.21, lift: 0.03, groove: 0.016, center: [0, 1.8], origin: 8.1, seed: 43, round: true, jitter: 0.5, rim: 0.004, flat: 0.28 });
+      const coarse = S.plating({ len: 0.66, arc: 0.4, lift: 0.028, groove: 0.011, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.4, rim: 0, flat: 0.55 });
+      const fine = S.plating({ len: 0.34, arc: 0.21, lift: 0.016, groove: 0.008, center: [0, 1.8], origin: 8.1, seed: 43, round: true, jitter: 0.4, rim: 0, flat: 0.55 });
       const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
       f = S.displace(f, (x, y, z) => {
         const t = sstep(10.2, 11.7, z), er = Math.hypot(Math.abs(x) - eye[0], y - eye[1], z - eye[2]);
@@ -53,7 +54,7 @@ export default {
       f = S.subtract(f, S.mirrorX(S.strand(gape, [0.11, 0.09, 0.07, 0.03], dark)), 0.05);
       f = S.subtract(f, S.mirrorX(S.sphere(eye, 0.5, dark)), 0.12);
       f = S.displace(f, S.hammered(0.02, 3, 8));
-      return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.042, smooth: 1 };
+      return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.042, smooth: 2 };
     },
     // the bill is its own sculpt so it can take a keratin material: laterally pinched upper bill with
     // a culmen ridge and a hooked tip, an open lower mandible, slit nostrils, fine growth ridges
@@ -139,16 +140,17 @@ export default {
     // crest: vane-and-quill feathers fanned over the crown, alternating green and gold, with a red
     // undercoat of shorter feathers so the crest has depth
     const featherMat = (c) => k.matte(c, 0.72, { vertexColors: true, side: THREE.DoubleSide });
-    const fGreen = featherMat(0x9ab53a), fGold = featherMat(0xd2b13a), fRed = featherMat(0xa3281e);
+    // muted, dusty plumage (the reference reads olive, straw and oxblood, not saturated ribbons)
+    const fGreen = featherMat(0x7d8a4e), fGold = featherMat(0xb39a5c), fRed = featherMat(0x7e3328);
     for (let a = 0; a < 9; a++) {
       const t = (a / 8 - 0.5) * 1.9, L = 2.7 + 1.1 * Math.cos(t * 0.9);
       const root = [Math.sin(t) * 1.05, 3.45 + Math.cos(t) * 0.3, 10.4 + Math.cos(t) * 0.5];
       const tip = [root[0] + Math.sin(t) * L * 0.6, root[1] + L * 0.72, root[2] - L * 0.6];
       const mid = [root[0] + (tip[0] - root[0]) * 0.45 + Math.sin(t) * 0.25, root[1] + (tip[1] - root[1]) * 0.6, root[2] + (tip[2] - root[2]) * 0.4];
-      k.feather([root, mid, tip], { width: 0.56 + 0.1 * Math.cos(t), mat: a % 2 ? fGold : fGreen, quillMat: bone, seed: 50 + a, splits: 2 });
+      k.feather([root, mid, tip], { width: 0.3 + 0.06 * Math.cos(t), mat: a % 2 ? fGold : fGreen, quillMat: bone, seed: 50 + a, splits: 2, taper: 1.4 });
       if (a % 2 === 0) {
         const tip2 = [root[0] + Math.sin(t) * L * 0.4, root[1] + L * 0.45, root[2] - L * 0.55];
-        k.feather([[root[0], root[1] - 0.1, root[2] + 0.1], [(root[0] + tip2[0]) / 2, (root[1] + tip2[1]) / 2 + 0.1, (root[2] + tip2[2]) / 2], tip2], { width: 0.4, mat: fRed, seed: 80 + a, splits: 1 });
+        k.feather([[root[0], root[1] - 0.1, root[2] + 0.1], [(root[0] + tip2[0]) / 2, (root[1] + tip2[1]) / 2 + 0.1, (root[2] + tip2[2]) / 2], tip2], { width: 0.22, mat: fRed, seed: 80 + a, splits: 1, taper: 1.4 });
       }
     }
     // tapered curved whiskers instead of bent cylinders

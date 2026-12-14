@@ -134,6 +134,36 @@ export function metalPlates({ base = 0x5a5550, seed = 5, w = 1024, h = 1024, cel
 // the mask, corner reinforcement patches, reef points, sun-fade toward the head, mottling, drip
 // streaks under battens/seams, stains, patches, stencil, frayed darkened tears, and an alpha mask
 // that must be the SAME function passed to the Membrane so holes are both invisible and aero-free.
+// A sewn-on cloth patch rather than a flat decal: a slightly skewed, rotated quad of its own
+// weathered cloth (tinted toward the sail by `blend`), with weave, mottle and grime toward its
+// hem, a raised-layer shadow, a double row of stitches inset from the edge and tacked corners.
+function sailPatch(g, p, w, h, r, sail, stitchCol) {
+  const pc = new THREE.Color(p.color).lerp(sail, p.blend ?? 0.3);
+  const pw = p.w * w, ph = p.h * h, m = Math.min(pw, ph);
+  g.save(); g.translate(p.u * w + pw / 2, (1 - p.v - p.h) * h + ph / 2); g.rotate(p.rot ?? (r() - 0.5) * 0.16);
+  const j = () => (r() - 0.5) * m * 0.1;
+  const pts = [[-pw / 2 + j(), -ph / 2 + j()], [pw / 2 + j(), -ph / 2 + j()], [pw / 2 + j(), ph / 2 + j()], [-pw / 2 + j(), ph / 2 + j()]];
+  const path = (ins = 0) => { g.beginPath(); pts.forEach(([a, b], i) => { const x = a * (1 - (2 * ins) / pw), y = b * (1 - (2 * ins) / ph); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); };
+  g.save(); g.translate(1.5, 2.5); path(); g.fillStyle = 'rgba(12,6,2,0.4)'; g.fill(); g.restore();
+  path(); g.fillStyle = css(pc); g.fill();
+  g.save(); path(); g.clip();
+  for (let y = -ph / 2; y < ph / 2; y += 2) { g.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.06})`; g.fillRect(-pw / 2, y, pw, 1); }
+  for (let x = -pw / 2; x < pw / 2; x += 3) { g.fillStyle = `rgba(255,250,235,${r() * 0.05})`; g.fillRect(x, -ph / 2, 1, ph); }
+  for (let i = 0; i < 8; i++) {
+    const x = (r() - 0.5) * pw, y = (r() - 0.5) * ph, rad = m * (0.2 + r() * 0.5), dark = r() < 0.65;
+    const gr = g.createRadialGradient(x, y, 1, x, y, rad);
+    gr.addColorStop(0, dark ? 'rgba(40,22,8,0.28)' : 'rgba(255,240,210,0.14)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  g.lineWidth = m * 0.22; g.strokeStyle = 'rgba(30,14,4,0.22)'; path(); g.stroke();
+  g.restore();
+  g.lineWidth = 1.1; g.strokeStyle = stitchCol; g.setLineDash([3, 2]);
+  for (const ins of [Math.max(2.5, m * 0.06), Math.max(5, m * 0.12)]) { path(ins); g.stroke(); }
+  g.setLineDash([]); g.lineWidth = 1.4;
+  for (const [a, b] of pts) { const x = a * 0.86, y = b * 0.86; g.beginPath(); g.moveTo(x - 3, y - 3); g.lineTo(x + 3, y + 3); g.moveTo(x + 3, y - 3); g.lineTo(x - 3, y + 3); g.stroke(); }
+  g.restore();
+}
+
 export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams = 6, seamAxis = 'v', stains = 0.35, patches = [], stencil = null, mask = null, edge = 0x3a2a1c, stripes = null, hem = 0.028, corners = true, reef = 0, fade = 0.12, mottle = 0.08, streaks = 0.5, wear = 2, stitch = null } = {}) {
   const [c, g] = canvas(w, h);
   const r = rng(seed);
@@ -180,11 +210,7 @@ export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams 
     g.fillStyle = `rgba(${ink},0.25)`; g.fillRect(0, y - 1, w, 2);
     for (let x = 10; x < w; x += 22) { g.fillStyle = 'rgba(40,28,18,0.7)'; g.fillRect(x, y - 5, 2, 10); }
   }
-  for (const p of patches) {
-    g.fillStyle = css(p.color);
-    g.fillRect(p.u * w, (1 - p.v - p.h) * h, p.w * w, p.h * h);
-    g.strokeStyle = 'rgba(30,20,10,0.6)'; g.setLineDash([4, 3]); g.strokeRect(p.u * w, (1 - p.v - p.h) * h, p.w * w, p.h * h); g.setLineDash([]);
-  }
+  for (const p of patches) sailPatch(g, p, w, h, r, col, stitchCol);
   for (let i = 0; i < wear; i++) {
     const pw = 0.05 + r() * 0.08, ph = 0.04 + r() * 0.07, u = 0.1 + r() * 0.75, v = 0.1 + r() * 0.75;
     g.fillStyle = css(col.clone().multiplyScalar(0.8 + r() * 0.35).offsetHSL((r() - 0.5) * 0.03, 0, 0));
