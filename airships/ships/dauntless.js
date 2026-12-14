@@ -2,7 +2,7 @@ import { fanFin, wing, tatter } from '../engine/sails.js';
 
 // Batten-fin clipper after Daryl Mandryk's "Dauntless" concepts.
 // Read: bulbous timber hull, blue glass greenhouse bow, towering dorsal + ventral bat-wing fins
-// (fan of 7 battens from one hub), long swept side wings, teal porthole pods, blue/white pennants.
+// (fan of 7 battens from one hub), long swept side wings, brass-and-glass porthole pods, blue/white pennants.
 export default {
   id: 'dauntless',
   name: 'Dauntless',
@@ -73,10 +73,11 @@ export default {
     k.mesh(new THREE.TorusGeometry(2.2, 0.14, 8, 40), brass, { pos: [0, 0.35, 5.5], scale: [1.0, 0.85, 1] });
     k.lathe([[0, 0], [0.3, 0], [0.22, 0.5], [0.08, 1]], [0, 0.35, 9.9], [0, 0.35, 10.9], brass, 12);
 
-    // teal porthole pods on both flanks
+    // brass engine pods on both flanks, glazed with dim lamplit ports (teal glowing ports read as toy lights)
+    const podBrass = k.brass(0x8a6a34);
     k.both((s) => {
       const pod = k.loft({
-        mat: dark, offset: [s * 3.1, -0.2, 0], ring: 28, segs: 36,
+        mat: podBrass, offset: [s * 3.1, -0.2, 0], ring: 28, segs: 36,
         stations: [
           { z: -6.8, hw: 0.35, top: 0.5, bot: -0.5 },
           { z: -5.5, hw: 0.95, top: 1.3, bot: -1.5, vee: 0.6, wall: 0.6 },
@@ -86,7 +87,7 @@ export default {
       });
       k.strakeOn(pod, s > 0 ? 0.0 : 0.5, 0.06, brass, { t0: 0.08, t1: 0.92, lift: 0.2 });
       for (const sr of s > 0 ? [0.06, 0.94] : [0.44, 0.56]) for (const t of [0.3, 0.5, 0.7]) {
-        k.porthole(pod.at(t, sr), pod.normalAt(t, sr), 0.28, 0x2ee6d6, { rim: brass, light: t === 0.5 && sr < 0.5 && s > 0 });
+        k.porthole(pod.at(t, sr), pod.normalAt(t, sr), 0.28, 0xffa850, { rim: brass, glass: true, glow: 0.45, light: t === 0.5 && sr < 0.5 && s > 0 });
       }
       k.rivetsOn(pod, s > 0 ? 0.2 : 0.3, 0.4, 0.05, brass);
       k.rivetsOn(pod, s > 0 ? 0.8 : 0.7, 0.4, 0.05, brass);

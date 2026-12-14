@@ -24,28 +24,31 @@ export default {
   com: [0, 0, 0],
   view: { az: -58, el: 30, dist: 92, target: [-6, 1, -8] },
   sculpts: {
-    // carved bird head: wooden skull cut into overlapping feather scales, a red mask band across the
+    // carved bird head: wooden skull cut into overlapping feather-scales, a bare-skin patch round the
     // eyes, a laterally pinched ivory hook beak with an open lower mandible, deep eye sockets
     head: () => {
-      const wood = 0x6e4a2c, ivory = 0xd9c9a0, red = 0x9e2a1e, dark = 0x1e140c, cere = 0xc4923a, horn = 0x8c7650;
+      const wood = 0x6e4a2c, ivory = 0xd9c9a0, skin = 0x7c3a2a, dark = 0x1e140c, cere = 0xc4923a, horn = 0x8c7650;
       const pinch = (f, k) => (x, y, z) => f(x * k, y, z) / k;
       const eye = [1.62, 2.55, 12.05];
       let f = S.union(S.ellipsoid([0, 1.4, 10.4], [2.45, 2.3, 2.7]), S.ellipsoid([0, 2.2, 12.1], [1.7, 1.35, 1.9]), 0.9);
       f = S.union(f, S.mirrorX(S.cone([1.0, 3.45, 10.4], [0.85, 3.15, 13.0], 0.55, 0.3)), 0.5);
       // brow ridge over each eye, so the socket sits under a shelf instead of in a flat cheek
       f = S.union(f, S.mirrorX(S.strand([[1.2, 3.2, 11.3], [1.72, 3.08, 12.05], [1.7, 2.92, 12.65]], [0.24, 0.2, 0.08])), 0.22);
-      // feather scales graded by anatomy (round 13: low lift, shallow grooves and a long plateau ramp
-      // so they read as soft overlapping feathers under a waxed finish, not cut pyramids): small and tight at the face and around the eye, broad on
-      // the crown and nape, fading out into bare skin at the eye ring and the cere
-      const coarse = S.plating({ len: 0.66, arc: 0.4, lift: 0.028, groove: 0.011, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.4, rim: 0, flat: 0.55 });
-      const fine = S.plating({ len: 0.34, arc: 0.21, lift: 0.016, groove: 0.008, center: [0, 1.8], origin: 8.1, seed: 43, round: true, jitter: 0.4, rim: 0, flat: 0.55 });
+      // round 15: organic overlapping feather-scales (irregular size, tilt and lift, tips raking aft and
+      // following the head's curvature) instead of a plated lattice: broad on the crown and nape, small
+      // and tight toward the face, fading to bare skin around the eye and at the cere
+      const coarse = S.featherScales({ size: 0.5, lift: 0.095, center: [0, 1.6], radius: 2.2, origin: 7.9, seed: 41, dir: -1, barbs: 0 });
+      const fine = S.featherScales({ size: 0.27, lift: 0.055, center: [0, 1.8], radius: 1.6, origin: 8.05, seed: 43, dir: -1, barbs: 0 });
       const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-      f = S.displace(f, (x, y, z) => {
+      const plumage = (x, y, z) => {
         const t = sstep(10.2, 11.7, z), er = Math.hypot(Math.abs(x) - eye[0], y - eye[1], z - eye[2]);
-        const keep = (1 - sstep(12.45, 12.85, z)) * sstep(0.62, 0.95, er);
+        const keep = (1 - sstep(12.45, 12.85, z)) * sstep(0.75, 1.15, er);
         return keep * (coarse(x, y, z) * (1 - t) + fine(x, y, z) * t);
-      });
-      f = S.paint(S.recolor(f, wood), (x, y, z) => (0.55 - Math.abs(z - 11.9 + (y - 2.6) * 0.35)) * 6 * (y > 1.4 ? 1 : 0), red);
+      };
+      f = S.displace(f, plumage);
+      f = S.recolor(f, wood);
+      // each scale darkens toward its buried root and lightens at its lifted tip, so the overlap reads
+      f = S.paint(f, (x, y, z) => 0.6 * (1 + plumage(x, y, z) / 0.07), 0x3e2616);
       // cere: the fleshy waxed band at the base of the upper bill, with slit nostrils cut through it
       f = S.union(f, pinch(S.ellipsoid([0, 2.45, 12.85], [1.3, 1.18, 0.42], cere), 1.3), 0.16);
       f = S.subtract(f, S.mirrorX(S.ellipsoid([0.4, 2.78, 13.25], [0.07, 0.11, 0.24], dark)), 0.04);
@@ -53,7 +56,23 @@ export default {
       const gape = [[13.2, 1.3], [12.7, 1.5], [12.25, 1.75], [11.85, 2.0]].map(([z, y]) => { const h = S.probe(f, [3.5, y, z], [-1, 0, 0], 4); return h ? h.p : [1.4, y, z]; });
       f = S.subtract(f, S.mirrorX(S.strand(gape, [0.11, 0.09, 0.07, 0.03], dark)), 0.05);
       f = S.subtract(f, S.mirrorX(S.sphere(eye, 0.5, dark)), 0.12);
-      f = S.displace(f, S.hammered(0.02, 3, 8));
+      // soft lids sculpted into the head: a thin shell round the eyeball, kept above (upper, hooded)
+      // and below (lower) an almond opening, smooth-unioned so they blend into the cheek and brow
+      const eC = [1.64, 2.556, 12.065], en = [0.93, 0.14, 0.33], eu = [-0.13, 0.99, -0.05];
+      const lidShell = S.shell(S.sphere(eC, 0.535), 0.055);
+      const along = (o, d) => (x, y, z) => (Math.abs(x) - o[0]) * d[0] + (y - o[1]) * d[1] + (z - o[2]) * d[2];
+      const upY = along(eC, eu), fwd = along(eC, en);
+      const upper = S.intersect(S.intersect(lidShell, (x, y, z) => 0.1 - upY(x, y, z) + 0.12 * Math.max(0, -fwd(x, y, z)), 0.05), (x, y, z) => -0.15 - fwd(x, y, z), 0.05);
+      const lower = S.intersect(S.intersect(lidShell, (x, y, z) => upY(x, y, z) + 0.2, 0.05), (x, y, z) => -0.15 - fwd(x, y, z), 0.05);
+      f = S.union(f, S.mirrorX(S.recolor(S.union(upper, lower), skin)), 0.14);
+      // bare facial skin: a deliberate soft-edged patch round the eye that runs forward to the gape,
+      // mottled and darker at the lid margins, instead of a red band bleeding through the scales
+      f = S.paint(f, (x, y, z) => {
+        const ax = Math.abs(x), e = Math.hypot((ax - 1.5) / 0.9, (y - 2.45) / 0.72, (z - 12.25) / 1.0);
+        return (1 - e) * 3.2 * (0.82 + 0.18 * S.noise3(x * 4, y * 4, z * 4, 9)) * (ax > 0.5 ? 1 : 0);
+      }, skin);
+      f = S.paint(f, (x, y, z) => { const d = Math.hypot(Math.abs(x) - eC[0], y - eC[1], z - eC[2]); return (1 - Math.abs(d - 0.56) / 0.05) * (fwd(x, y, z) > 0.2 ? 0.8 : 0); }, 0x3a1810);
+      f = S.displace(f, S.hammered(0.008, 6, 8));
       return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.042, smooth: 2 };
     },
     // the bill is its own sculpt so it can take a keratin material: laterally pinched upper bill with
@@ -103,7 +122,7 @@ export default {
       weatherOpts: { dust: 0.3, grime: 0.4 },
     });
     const DOME = k.hull({
-      mat: tap, closeTop: true, plank: 6, obstacle: false, seams: 2.6, seamDepth: 0.06,
+      mat: tap, closeTop: true, plank: 6, obstacle: false, seams: 0, ring: 120, segs: 200,
       stations: [
         { z: -10.6, hw: 0.35, top: 0.8, bot: 0.25 },
         { z: -6, hw: 3.0, top: 3.0, bot: 0.2, wall: 0.7 },
@@ -112,30 +131,46 @@ export default {
         { z: 10.4, hw: 1.5, top: 1.8, bot: 0.3 },
       ],
     });
-    // tapestry modelled, not painted: rope ribs across the dome, ochre bands, and hanging tags
-    const ochre = k.matte(0xc79a3c, 0.7);
-    const boneBand = k.matte(0xd8c39a, 0.75);
-    for (let i = 0; i < 9; i++) {
-      const t = 0.12 + i * 0.095;
-      k.bandOn(DOME, t, i % 2 ? 0.05 : 0.09, i % 2 ? boneBand : ochre, 0.02, 0.98, 26);
+    // round 15: a tensioned, lacquered canvas envelope over ribs (it read as a plush cushion). The
+    // canvas sags a little between ribs and carries tension wrinkles that fan out from each rib; the
+    // ribs are brass hoops alternating with lacquered bone battens
+    const ribT = Array.from({ length: 9 }, (_, i) => 0.12 + i * 0.095), ribZ = ribT.map((t) => DOME.at(t, 0.25).z);
+    const sag = (z, phi) => {
+      const j = ribZ.findIndex((rz, n) => n < ribZ.length - 1 && z >= rz && z < ribZ[n + 1]);
+      if (j < 0) return 0;
+      const u = (z - ribZ[j]) / (ribZ[j + 1] - ribZ[j]), b = Math.sin(Math.PI * u);
+      return 0.12 * b + 0.026 * Math.sin(phi * 16 + (u - 0.5) * 6 * (j & 1 ? 1 : -1)) * Math.pow(b, 0.5) * (0.6 + 0.4 * Math.sin(phi * 3.1 + j));
+    };
+    const phiOf = (p) => Math.atan2(p.y - 1.8, p.x);
+    {
+      const g = DOME.shell.geometry, P = g.attributes.position, N = g.attributes.normal, v = new THREE.Vector3(), n = new THREE.Vector3();
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i); v.addScaledVector(n, -sag(v.z, phiOf(v))); P.setXYZ(i, v.x, v.y, v.z); }
+      P.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
     }
-    // a woven fringe hanging off the mid-rope, and tassels on the quarter seam
-    for (let i = 0; i < 16; i++) {
-      const q = DOME.at(0.22 + i * 0.045, 0.86), q2 = DOME.at(0.22 + i * 0.045, 0.14);
-      const tag = (p, s2) => { if (p) k.pennant([p.x, p.y, p.z], [s2 * 0.35, -1, -0.25], 0.85 + (i % 3) * 0.12, { color: i % 2 ? 0xc79a3c : 0xd8c39a, stripe: 0x2f4c9e, nu: 5 }); };
-      tag(q, 1); tag(q2, -1);
-    }
-    for (const [t2, s3] of [[0.62, 0.9], [0.62, 0.1]]) { const p = DOME.at(t2, s3); if (p) k.pennant([p.x, p.y + 0.1, p.z], [0, -0.5, -1], 2.2, { color: 0xa3281e, stripe: 0xd2b13a, nu: 8 }); }
+    const onDome = (t, sr) => { const p = DOME.at(t, sr); return p && p.addScaledVector(DOME.normalAt(t, sr), -sag(p.z, phiOf(p))); };
+    tap.roughness = 0.55; tap.clearcoat = 0.55; tap.clearcoatRoughness = 0.32; tap.sheen = 0.1; tap.normalScale.set(0.3, 0.3); tap.shadowSide = THREE.BackSide; if (tap.userData.translucency) tap.userData.translucency.value = 0.05;
+    const ochre = k.brass(0x9a7436);
+    const boneBand = k.matte(0xcdb88e, 0.42, { metalness: 0.05 });
+    for (let i = 0; i < 9; i++) k.bandOn(DOME, ribT[i], i % 2 ? 0.06 : 0.1, i % 2 ? boneBand : ochre, 0.02, 0.98, 26);
+    // a woven fringe hanging free off the red waist rope (hung on the envelope it lay flat on the
+    // canvas and z-fought into dark streaks)
+    k.both((s) => {
+      const rope = new THREE.CatmullRomCurve3([[s * 0.5, 0.5, -9.8], [s * 3.1, 0.45, -6], [s * 4.1, 0.4, 0], [s * 3.5, 0.4, 6], [s * 1.4, 0.4, 9.8]].map((p) => new THREE.Vector3(...p)));
+      for (let i = 0; i < 16; i++) {
+        const p = rope.getPointAt(0.2 + i * 0.04);
+        k.pennant([p.x + s * 0.04, p.y - 0.1, p.z], [s * 0.35, -1, -0.25], 0.85 + (i % 3) * 0.12, { color: i % 2 ? 0xc79a3c : 0xd8c39a, stripe: 0x2f4c9e, nu: 5 });
+      }
+    });
+    for (const [t2, s3] of [[0.62, 0.9], [0.62, 0.1]]) { const p = onDome(t2, s3); if (p) k.pennant([p.x, p.y + 0.1, p.z], [0, -0.5, -1], 2.2, { color: 0xa3281e, stripe: 0xd2b13a, nu: 8 }); }
     k.both((s) => k.tube([[s * 0.5, 0.5, -9.8], [s * 3.1, 0.45, -6], [s * 4.1, 0.4, 0], [s * 3.5, 0.4, 6], [s * 1.4, 0.4, 9.8]], 0.12, red));
-    k.both((s) => k.tube([[s * 0.4, 0.95, -9.4], [s * 2.0, 3.3, -3], [s * 2.2, 3.6, 3], [s * 1.0, 2.0, 9.2]], 0.07, gold));
+    k.both((s) => k.tube([[s * 0.4, 0.95, -9.4], [s * 2.0, 3.3, -3], [s * 2.2, 3.6, 3], [s * 1.0, 2.0, 9.2]], 0.07, ochre));
 
     // carved bird head (baked SDF sculpt), gold-ringed eyes, and a crest of solid tapered feathers
     k.sculpt('head', k.sculptMat(0.62, 0.05));
     k.sculpt('beak', k.hornMat());
     k.both((s) => {
-      const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
-      k.organicEye(P, n, 0.45, { iris: 0xb07a22, lidMat: k.matte(0x8a6040, 0.62), glow: 0.5, seed: 7, sink: 0.25 }); // wet raptor eye under a brow, not a lamp
-      k.tube([[s * 0.4, 0.7, -0.5], [s * 0.9, 1.3, -1.9], [s * 1.1, 1.9, -3.2]].map((o) => k.onSurface(P.clone().add(new THREE.Vector3(o[0] + s * 1.2, o[1], o[2])), [-s, 0, 0], 2.5).add(new THREE.Vector3(s * 0.04, 0, 0))), 0.09, red); // brow ridge laid on the head
+      const n = new THREE.Vector3(s, 0.15, 0.35).normalize();
+      k.organicEye([s * 1.64, 2.556, 12.065], n, 0.45, { iris: 0xb07a22, lidMat: false, glow: 0.3, seed: 7, sink: 0.35 }); // wet raptor eye under lids sculpted into the head
     });
     // crest: vane-and-quill feathers fanned over the crown, alternating green and gold, with a red
     // undercoat of shorter feathers so the crest has depth

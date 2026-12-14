@@ -347,6 +347,38 @@ export const plating = ({ len = 1.6, arc = 0.6, lift = 0.07, groove = 0.05, gw =
   }
   return g - lift * (1 - uz) - 0.03 * h3(zi, ai, 0, seed);
 };
+const smooth01 = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+// Organic overlapping feather-scales (displacement; negative = raised). Cells sit on a jittered,
+// row-staggered grid in (z, arc length around an axis through `center`), but each scale is its own
+// rounded teardrop of random size, lift, tilt and aspect, larger than its cell so neighbours overlap.
+// Height ramps from a buried root to a lifted free edge pointing along `dir` (-1: tips point aft),
+// with a crisp drop at the tip and a soft fade at the root; the max over neighbours lays them like
+// shingles, so they follow the surface and read as plumage instead of a quilted lattice.
+export const featherScales = ({ size = 0.4, lift = 0.03, center = [0, 0], radius = 2, origin = 0, seed = 5, jitter = 0.45, dir = -1, overlap = 1.4, barbs = 0.08 } = {}) => (x, y, z) => {
+  const u = (z - origin) / size, v = (Math.atan2(y - center[1], Math.abs(x - center[0])) * radius) / size;
+  const ui = Math.floor(u);
+  let best = 0;
+  for (let du = -2; du <= 2; du++) {
+    const ci = ui + du, off = (ci & 1) * 0.5, vi = Math.floor(v - off);
+    for (let dv = -1; dv <= 1; dv++) {
+      const cj = vi + dv;
+      const r1 = h3(ci, cj, 11, seed), r2 = h3(ci, cj, 12, seed), r3 = h3(ci, cj, 13, seed), r4 = h3(ci, cj, 14, seed), r5 = h3(ci, cj, 15, seed);
+      const cu = ci + 0.5 + (r1 - 0.5) * jitter, cv = cj + off + 0.5 + (r2 - 0.5) * jitter;
+      const sc = (0.75 + r3 * 0.6) * overlap, rot = (r4 - 0.5) * 0.6, asp = 0.75 + r5 * 0.35;
+      let a = u - cu, b = v - cv;
+      const ca = Math.cos(rot), sa = Math.sin(rot);
+      [a, b] = [a * ca - b * sa, a * sa + b * ca];
+      const t = (a * dir) / (0.62 * sc), w = b / (0.62 * sc * asp * (0.8 + 0.25 * Math.max(0, t)));
+      const e = t * t + w * w;
+      if (e >= 1) continue;
+      const ramp = 0.3 + 0.7 * smooth01((t + 1) / 1.8);
+      const edge = t > 0 ? smooth01((1 - e) / 0.24) : smooth01((1 - e) / 0.7);
+      const h = lift * (0.7 + 0.6 * h3(ci, cj, 16, seed)) * ramp * edge * (1 + barbs * Math.sin(w * 18 + r1 * 6));
+      if (h > best) best = h;
+    }
+  }
+  return -best;
+};
 // worn metal colour: dark patina pooled in blotches, and bright scratches cut through it. Returns a
 // shape-preserving paint pass (wrap the final sdf).
 export const wornMetal = (f, { patina = 0x3a3a30, scratch = 0xb8b0a4, seed = 1, amount = 1 } = {}) => {
