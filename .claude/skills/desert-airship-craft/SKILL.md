@@ -220,12 +220,27 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   on the tongue, and stops just short of the front fangs, so it shows between them, not in front of
   them. Make the upper row larger than the lower (shark: len 1.4–1.95, r 0.27–0.33, against
   0.85–1.3 and 0.19–0.24 below); the upper row is the one a viewer reads first.
+- **Teeth are enamel, not plastic.** Use `k.enamelMat()` (vertex colours, wet clearcoat, a warm
+  sheen, a little back-scatter) with `tendril(..., { gradient: [root, mid, tip], colorStain })`.
+  Shark: `[0xa88a58, 0xdccaa2, 0x8e9a9c]`, which runs from warm ivory at the root to a grey
+  "translucent" tip. A near-white gradient blows out to flat white in the sun, so keep the mid
+  tone at or below `0xdccaa2`. Any gum collar should be a low, wide swelling (t 0.045, blend 0.2,
+  dark gum colour), or a row of them reads as a red rope.
+- **Feathers are vane and quill.** `k.feather(points, { width, mat, quillMat, splits })` builds a
+  tapered rachis with two drooping vanes whose barbs sweep toward the tip. It adds barb striping
+  in vertex colour and a few splits in the vane edge. The vane material needs
+  `{ vertexColors: true, side: THREE.DoubleSide }`. Flat `fin` ribbons read as leaves.
+- **Scales are shingled plates, not pyramids.** `plating({ round: true, flat: 0.28 })` plateaus each
+  scale and rounds its free edge. Keep `lift` at or below 0.05 and `rim` at or below 0.006: a
+  larger rim lip reads as a dashed stitch line.
 - **Keratin is its own sculpt and material.** A bill, horn or claw that shares the head's matte
   sculpt material reads as unglazed clay. Split it into its own sculpt (`beak`) and give it
   `k.hornMat()`: vertex colours, a thin clearcoat (0.45, roughness 0.32) and a fine grit normal.
   - In the SDF, paint a dark-horn gradient toward the tip.
-  - Add faint growth lines parallel to the base: a sin displacement of 0.005 m with a 0.16 m
-    period, irregular in phase, fading to nothing toward the worn tip.
+  - Add faint growth lines parallel to the base: a sin displacement of about 0.0025 m with a
+    0.17 m period and a modulated amplitude. Make them wavy by warping the phase with low-frequency
+    sin terms in x and y, and fade them to nothing toward the worn tip. Regular, even lines read
+    as stitched seams.
   - Keep the line period at least 5 cells wide. A 0.075 m period on a 0.03 m grid aliases into a
     knitted, cable-like pattern.
 - Tooth sockets are cut into the sculpt, not faked with a gum tube. Have the factory probe its own
@@ -595,6 +610,17 @@ Typical moves that closed the gap on the reference ships:
 - Replacing hard fins with cloth where the reference shows cloth (round 11, Trident's Wake): the grey
   forged under-fins became white quad-sails with red marks, hung from spars swept down and out from
   the bow. If the art shows sigils, it is cloth.
+- A split-hull raider (round 12):
+  - Make the truss iron, not timber: black chords, dark-red diagonals, gusset plates at every node
+    and instanced bolts.
+  - Grime the crimson sail (albedo 0x741a14, stains 0.85, mottle 0.3, translucency 0.16), give
+    it a ragged foot (`tatter({ foot: 0.13, freq: 16 })`), and flake the skull daub with random
+    crimson speckles.
+  - Bright saturated red under sun and backlight reads as orange plastic.
+- Plain dark hulls next to a spiky reference (round 12, Ash Dhow): add a fan of tapered `tendril`
+  spikes off the transom and forked horn tips on the overhang spars. Hang low outrigger floats
+  (`k.loft` with up-swept ends) on curved booms well **below** the hull line. At hull height they
+  hide behind the hull in a side view.
 - Taking a dark cloth to near-black albedo (0x2b2e28) with translucency ≤0.1. Above that, the sun
   through the cloth lifts it to olive at the reference framing. Keep the mottle and patches so it
   still reads as woven cloth.
