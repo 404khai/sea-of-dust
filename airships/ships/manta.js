@@ -1,4 +1,5 @@
 import { wing, fanFin, customSail, tatter } from '../engine/sails.js';
+import * as S from '../engine/sculpt.js';
 
 // Avian manta barge after ZiYuan Wang's "Airship Design I".
 // Read: fat round fuselage wrapped in indigo/ochre tapestry, carved hook-beaked bird head with a
@@ -22,6 +23,25 @@ export default {
   length: 22,
   com: [0, 0, 0],
   view: { az: -58, el: 30, dist: 92, target: [-6, 1, -8] },
+  sculpts: {
+    // carved bird head: wooden skull cut into overlapping feather scales, a red mask band across the
+    // eyes, a laterally pinched ivory hook beak with an open lower mandible, deep eye sockets
+    head: () => {
+      const wood = 0x6e4a2c, ivory = 0xd9c9a0, red = 0x9e2a1e, dark = 0x1e140c;
+      const pinch = (f, k) => (x, y, z) => f(x * k, y, z) / k;
+      let f = S.union(S.ellipsoid([0, 1.4, 10.4], [2.45, 2.3, 2.7]), S.ellipsoid([0, 2.2, 12.1], [1.7, 1.35, 1.9]), 0.9);
+      f = S.union(f, S.mirrorX(S.cone([1.0, 3.45, 10.4], [0.85, 3.15, 13.0], 0.55, 0.3)), 0.5);
+      f = S.displace(f, S.plating({ len: 0.55, arc: 0.36, lift: 0.09, groove: 0.03, center: [0, 1.6], origin: 8.0, seed: 41, round: true }));
+      f = S.paint(S.recolor(f, wood), (x, y, z) => (0.55 - Math.abs(z - 11.9 + (y - 2.6) * 0.35)) * 6 * (y > 1.4 ? 1 : 0), red);
+      const upper = pinch(S.strand([[0, 2.6, 12.8], [0, 2.6, 14.4], [0, 2.15, 15.7], [0, 1.25, 16.45], [0, 0.35, 16.5], [0, -0.25, 16.05]], [1.0, 0.78, 0.52, 0.32, 0.16, 0.03], ivory, 0.15), 1.6);
+      const lower = pinch(S.strand([[0, 0.6, 12.7], [0, 0.45, 14.2], [0, 0.6, 15.2], [0, 0.8, 15.6]], [0.8, 0.55, 0.25, 0.04], ivory, 0.12), 1.5);
+      f = S.union(f, S.union(upper, lower, 0.1), 0.35);
+      f = S.subtract(f, S.ellipsoid([0, 1.35, 14.6], [0.42, 0.3, 1.4], dark), 0.1);
+      f = S.subtract(f, S.mirrorX(S.sphere([1.62, 2.55, 12.05], 0.5, dark)), 0.12);
+      f = S.displace(f, S.hammered(0.02, 3, 8));
+      return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.06 };
+    },
+  },
   build(k, THREE) {
     const dark = k.wood(0x2c2a3a, { seed: 41, planks: 8, tar: 0.2 });
     const tap = k.cloth({ color: 0x2f4c9e, seed: 42, seams: 1, stains: 0.3, stencil: tapestry, edge: 0x22305a });
@@ -36,7 +56,7 @@ export default {
 
     // lower hull and the tapestry-wrapped dome
     k.hull({
-      mat: dark, plank: 3, keel: spar, rivets: { s: [0.12], spacing: 0.7, r: 0.07, mat: gold },
+      mat: dark, plank: 3, keel: spar, rivets: { s: [0.12], spacing: 0.7, r: 0.07, mat: gold }, strakes: 7, lap: 0.07, crown: 0.04, seed: 6,
       stations: [
         { z: -10, hw: 0.5, top: 0.6, bot: 0.0 },
         { z: -7, hw: 3.0, top: 0.5, bot: -2.4, vee: 0.6 },
@@ -60,37 +80,18 @@ export default {
     k.both((s) => k.tube([[s * 0.5, 0.5, -9.8], [s * 3.1, 0.45, -6], [s * 4.1, 0.4, 0], [s * 3.5, 0.4, 6], [s * 1.4, 0.4, 9.8]], 0.12, red));
     k.both((s) => k.tube([[s * 0.4, 0.95, -9.4], [s * 2.0, 3.3, -3], [s * 2.2, 3.6, 3], [s * 1.0, 2.0, 9.2]], 0.07, gold));
 
-    // carved bird head: skull, hooked beak, mask band, crest feathers, ivory tusk
-    const head = k.loft({
-      mat: headWood, ring: 32, segs: 40,
-      stations: [
-        { z: 8.8, hw: 2.4, top: 3.6, bot: -1.2, vee: 0.7 },
-        { z: 10.8, hw: 2.5, top: 4.0, bot: -0.8, vee: 0.65 },
-        { z: 12.6, hw: 2.0, top: 3.7, bot: -0.2, vee: 0.7 },
-        { z: 13.6, hw: 1.2, top: 3.2, bot: 0.4 },
-      ],
-    });
-    k.loft({
-      mat: beak, ring: 28, segs: 40,
-      stations: [
-        { z: 12.8, hw: 1.3, top: 3.4, bot: 0.4, vee: 0.9 },
-        { z: 14.6, hw: 0.95, top: 3.3, bot: 1.0, vee: 1.1 },
-        { z: 16.2, hw: 0.6, top: 2.7, bot: 0.9, vee: 1.3 },
-        { z: 17.3, hw: 0.35, top: 1.6, bot: 0.3 },
-        { z: 17.6, hw: 0.15, top: 0.4, bot: -0.6 },
-        { z: 17.2, hw: 0.08, top: -0.6, bot: -1.0 },
-      ],
-    });
-    k.loft({ mat: beak, ring: 20, stations: [{ z: 12.8, hw: 1.0, top: 0.4, bot: -0.6 }, { z: 14.8, hw: 0.7, top: 0.6, bot: -0.1 }, { z: 15.8, hw: 0.25, top: 0.6, bot: 0.3 }] });
-    k.strakeOn(head, 0.75, 0.32, red, { t0: 0.35, t1: 0.75, n: 12 });
+    // carved bird head (baked SDF sculpt), gold-ringed eyes, and a crest of solid tapered feathers
+    k.sculpt('head', k.sculptMat(0.62, 0.05));
     k.both((s) => {
-      const e = head.at(0.62, s > 0 ? 0.92 : 0.58), n = head.normalAt(0.62, s > 0 ? 0.92 : 0.58);
-      k.porthole(e, n, 0.42, 0xffd36a, { rim: gold });
-      k.tube([e.clone().addScaledVector(n, 0.1).add(new THREE.Vector3(0, 0.5, -0.4)), e.clone().add(new THREE.Vector3(s * 0.6, 1.0, -1.6))], 0.1, red);
+      const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
+      k.porthole(P.clone().addScaledVector(n, 0.32), n, 0.36, 0xffd36a, { rim: gold });
+      k.sphere(0.34, P, k.glow(0xffc24a, 2.2), 1, 14);
+      k.tube([P.clone().add(new THREE.Vector3(s * 0.4, 0.7, -0.5)), P.clone().add(new THREE.Vector3(s * 0.9, 1.3, -1.9)), P.clone().add(new THREE.Vector3(s * 1.1, 1.9, -3.2))], 0.09, red);
     });
-    for (let a = 0; a < 9; a++) {
-      const t = (a / 8 - 0.5) * 1.8;
-      k.panel([[0, -0.25], [3.8 + 1.4 * Math.cos(t), 0], [0, 0.25]], 0.08, a % 2 ? gold : green, { origin: [Math.sin(t) * 1.6, 3.6, 10.4], xAxis: [Math.sin(t) * 0.8, 1, -0.7], yAxis: [Math.cos(t), 0, -Math.sin(t) * 0.3] });
+    for (let a = 0; a < 11; a++) {
+      const t = (a / 10 - 0.5) * 2.0, L = 3.6 + 1.6 * Math.cos(t * 0.9);
+      const root = [Math.sin(t) * 1.2, 3.4 + Math.cos(t) * 0.4, 10.2 + Math.cos(t) * 0.6];
+      k.fin({ root, tip: [root[0] + Math.sin(t) * L * 0.55, root[1] + L * 0.75, root[2] - L * 0.55], dir: [Math.cos(t), 0, -Math.sin(t) * 0.3], chord: [0.55, 0.05], thick: 0.14, camber: 0.08, bend: [Math.sin(t) * 0.2, 0, -0.5], tipRound: 0.35, nu: 10, nv: 10, mat: a % 2 ? gold : green });
     }
     k.tube([[0.8, -1.8, 9], [1.4, -3.2, 13], [1.0, -3.0, 18], [0.4, -1.8, 21.5]], 0.28, bone, { segs: 24 });
     k.tube([[-0.8, -1.8, 9], [-1.2, -3.4, 12], [-0.9, -3.4, 15.5]], 0.22, bone, { segs: 16 });

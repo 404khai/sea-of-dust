@@ -2,7 +2,8 @@
 // Real-window frame-rate gate: opens a visible (non-headless) Chrome window, loads each ship with
 // wind + airflow on, and measures frames over a window with requestAnimationFrame.
 //   node fps.mjs --base http://127.0.0.1:5317/airships/ --ships dauntless,shark [--seconds 5] [--min 60]
-// Reports fps, worst frame, and the app's own sim/render ms (window.__perf). Exit 1 if any ship < --min.
+// Reports fps, worst frame, physics ms/step, and the last 240 frames' long gaps split into our sim
+// and render ms (window.__perf). Exit 1 if any ship < --min.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,10 +36,12 @@ for (const s of ships) {
   const r = await ev(`new Promise((res) => { let n = 0, t0 = performance.now(), last = t0, worst = 0;
     const f = (t) => { n++; worst = Math.max(worst, t - last); last = t; if (t - t0 < ${seconds * 1000}) requestAnimationFrame(f); else res({ fps: (n - 1) * 1000 / (t - t0), worstMs: worst, dpr: devicePixelRatio }); };
     requestAnimationFrame(f); })`);
+  // attribute the worst frames: gap vs our sim and render time in that frame
+  r.long = await ev(`(() => { const F = window.__perf?.frames; if (!F) return []; const out = []; for (let k = 0; k < F.length; k += 4) if (F[k + 1] > 25) out.push([F[k + 1], F[k + 2], F[k + 3]].map((v) => +v.toFixed(1))); return out.sort((a, b) => b[0] - a[0]).slice(0, 3); })()`);
   r.simMs = await ev(`(() => { const t = performance.now(); for (let i = 0; i < 60; i++) window.__hub.ship.step(1 / 60, window.__hub.wind); return (performance.now() - t) / 60; })()`);
   rows.push({ ship: s, ...r });
   if (r.fps < min) ok = false;
-  console.log(`${r.fps >= min ? 'ok  ' : 'FAIL'} ${s.padEnd(10)} ${r.fps.toFixed(1)} fps  worst ${r.worstMs.toFixed(1)} ms  physics ${r.simMs?.toFixed(2)} ms/step  dpr ${r.dpr}`);
+  console.log(`${r.fps >= min ? 'ok  ' : 'FAIL'} ${s.padEnd(10)} ${r.fps.toFixed(1)} fps  worst ${r.worstMs.toFixed(1)} ms  physics ${r.simMs?.toFixed(2)} ms/step  dpr ${r.dpr}${r.long?.length ? `  long frames [gap, sim, render] ${JSON.stringify(r.long)}` : ''}`);
 }
 ws.close(); proc.kill();
 process.exit(ok ? 0 : 1);

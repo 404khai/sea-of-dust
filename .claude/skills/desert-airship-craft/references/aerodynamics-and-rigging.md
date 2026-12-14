@@ -141,3 +141,31 @@ around the body). Near each sail, the component along the sail normal is removed
 along the sail) and they slow by as much as 45% in the lee. Particles respawn on the upwind faces of
 a 110 × 46 × 110 m box. Trails are 9 points sampled every 3 ticks, fade along their length, and are
 coloured from sand to cyan-white with speed.
+
+## Appendices added in round 3
+
+**Cloth texture and tearing.** `sailCloth` is a 512² canvas per sail. Tearing draws a charred, frayed
+band inside the mask edge using a two-pass chamfer distance transform (`R = 6` texels): it is O(wh),
+not the O(R²wh) of a per-texel neighbourhood scan, which matters at load time. Bolt ropes are
+`sparsOn` lines on the membrane's own edge particles (i and j indices), so they follow the cloth
+exactly and cost one instanced mesh per sail.
+
+**Contact shadows.** Screen-space, marching the GTAO depth buffer: for each pixel, step 14 times along
+the sun direction in view space between `bias + 0.02·|z|` and 0.7 m, project each sample, and record
+the first sample whose stored depth is in front of it by 0.01–0.35 m. Darkening is scaled by
+`smoothstep(0.08, 0.35, N·L)` so faces that don't see the sun and emissive pixels are untouched.
+Cost is 14 texture fetches at the composer's resolution; at dpr 2 with GTAO already running it is
+under 0.4 ms of the frame budget on an M-series mobile GPU.
+
+**Depth of field.** Single-pass 28-tap golden-angle gather; the circle of confusion is
+`clamp((|z − focus| − 0.35·range)/range) · maxBlur` with `range = 0.45·focus`, and each tap is
+weighted by its own CoC so in-focus foreground doesn't bleed. Off by default because it softens the
+contact shadow and rivet detail that the whole round is about.
+
+**Sculpt geometry.** Surface nets, not marching cubes: one vertex per sign-changing cell, placed at
+the mean of its edge crossings, then Newton-projected onto the SDF along the gradient. Quads are
+emitted per axis-aligned edge crossing and split into two triangles; this gives 2 triangles per
+crossing instead of marching cubes' up to 5, with smoother normals from the analytic gradient.
+Narrow band: the grid is evaluated coarsely at 4-cell stride, and only coarse cells with |d| < 7.6
+cells are refined, which is about 3× fewer evaluations at the same silhouette. Cavity occlusion is a
+two-sample SDF cone sample along the normal (cheap, exact, and independent of the viewing angle).

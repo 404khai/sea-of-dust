@@ -1,4 +1,5 @@
 import { quadSail, fanFin, tatter } from '../engine/sails.js';
+import * as S from '../engine/sculpt.js';
 
 // Shark-jaw junk brig after Jotade (2022).
 // Read: stubby tan plank hull with teal and gold trim, a riveted iron shark head prow with a teal
@@ -22,6 +23,34 @@ export default {
   length: 26,
   com: [0, -0.5, 0],
   view: { az: -72, el: 6, dist: 80, target: [0, 6, 0] },
+  // Sculpts are pure SDF factories, baked to ships/baked/ by scripts/bake.mjs.
+  sculpts: {
+    skull: () => {
+      const iron = 0x8c776a, dark = 0x24160f, red = 0xb8362a;
+      let f = S.union(S.ellipsoid([0, 2.7, 11.2], [3.3, 1.95, 3.4]), S.ellipsoid([0, 2.45, 15.2], [2.35, 1.3, 4.7]), 1.3);
+      f = S.union(f, S.cone([0, 2.35, 17], [0, 2.0, 20.1], 1.15, 0.32), 0.8);
+      f = S.union(f, S.mirrorX(S.cone([1.5, 4.05, 9.4], [2.25, 3.75, 14.2], 0.6, 0.26)), 0.55);
+      f = S.intersect(f, (x, y, z) => 1.0 - y + Math.max(0, 9.4 - z) * 0.6, 0.25);
+      f = S.displace(f, S.plating({ len: 1.55, arc: 0.62, lift: 0.07, groove: 0.05, center: [0, 2.4], origin: 8.2, seed: 7 }));
+      f = S.displace(f, S.hammered(0.025, 2.4, 3));
+      f = S.recolor(f, iron);
+      f = S.subtract(f, S.mirrorX(S.sphere([2.35, 3.15, 12.75], 0.78, dark)), 0.18);
+      for (const z of [9.6, 10.15, 10.7]) f = S.subtract(f, S.mirrorX(S.box([3.05, 2.1, z], [0.5, 0.75, 0.06], 0.03, [0, 0, 0], dark)), 0.04);
+      const horn = S.strand([[0, 3.1, 17.4], [0, 3.8, 19.4], [0, 4.6, 21.0], [0, 5.5, 22.3]], [0.6, 0.38, 0.2, 0.03], red);
+      f = S.union(f, S.paint(horn, (x, y, z) => (19.9 - z) * 0.9, iron), 0.3);
+      return { sdf: f, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.085 };
+    },
+    jaw: () => {
+      const iron = 0x7e6a5e, dark = 0x24160f;
+      let f = S.union(S.ellipsoid([0, -0.7, 12.0], [3.0, 1.45, 3.6]), S.cone([0, -0.55, 13.5], [0, -0.55, 18.6], 1.75, 0.5), 1.0);
+      f = S.intersect(f, (x, y, z) => y - 0.25, 0.2);
+      f = S.displace(f, S.plating({ len: 1.5, arc: 0.7, lift: 0.06, groove: 0.05, center: [0, -0.4], origin: 8.6, seed: 9 }));
+      f = S.displace(S.recolor(f, iron), S.hammered(0.025, 2.4, 5));
+      f = S.subtract(f, S.ellipsoid([0, 0.35, 14.5], [1.6, 0.55, 4.4], dark), 0.2);
+      f = S.rotate(f, [0, 0.4, 9.2], [0.14, 0, 0]);
+      return { sdf: f, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.085 };
+    },
+  },
   build(k, THREE) {
     const plank = k.wood(0xa9743e, { seed: 101, planks: 9 });
     const deck = k.wood(0xb9895a, { seed: 102, planks: 14 });
@@ -35,7 +64,7 @@ export default {
     const bone = k.matte(0xf0e8d8, 0.5);
 
     k.hull({
-      mat: plank, deckMat: deck, plank: 2.4, rail: k.wood(0x8a2a20, { seed: 104 }), railHeight: 1.0,
+      mat: plank, deckMat: deck, plank: 2.4, rail: k.wood(0x8a2a20, { seed: 104 }), railHeight: 1.0, strakes: 8, lap: 0.09, tumble: 0.1, sheer: [0.6, 0.3], seed: 5,
       stations: [
         { z: -11.5, hw: 2.0, top: 3.4, bot: 0.4 },
         { z: -9, hw: 3.2, top: 2.6, bot: -2.6, vee: 0.8 },
@@ -66,50 +95,45 @@ export default {
     k.both((s) => { for (const z of [-8.6, -10.2]) k.pane([s * 3.12, 3.9, z], [s, 0, 0], 0.9, 0.9, 0xffc66a, gold); });
     for (const x of [-1.6, 0, 1.6]) k.pane([x, 3.9, -11.75], [0, 0.2, -1], 0.9, 0.9, 0xffc66a, gold);
 
-    // shark head prow: lofted skull and dropped lower jaw, riveted plate, hinge discs, teeth, eye
-    const skull = k.loft({
-      mat: iron, plank: 3, ring: 36, segs: 48,
-      stations: [
-        { z: 8.4, hw: 3.3, top: 4.0, bot: 0.2, vee: 0.6, wall: 0.7 },
-        { z: 11.5, hw: 3.1, top: 4.5, bot: 0.7, vee: 0.6, wall: 0.7 },
-        { z: 15, hw: 2.5, top: 3.9, bot: 0.9, vee: 0.65, wall: 0.75 },
-        { z: 18, hw: 1.5, top: 2.9, bot: 1.0, vee: 0.8 },
-        { z: 19.8, hw: 0.35, top: 2.1, bot: 1.4 },
-      ],
-      weatherOpts: { dust: 0.35, grime: 0.35 },
-    });
-    const jaw = k.loft({
-      mat: iron, plank: 3, ring: 32, segs: 40, rot: [0.13, 0, 0], position: [0, -0.1, 0],
-      stations: [
-        { z: 9, hw: 3.0, top: 0.3, bot: -2.6, vee: 0.65, wall: 0.8 },
-        { z: 12.5, hw: 2.7, top: 0.0, bot: -2.4, vee: 0.7, wall: 0.8 },
-        { z: 16, hw: 1.9, top: -0.2, bot: -1.8, vee: 0.8 },
-        { z: 18.6, hw: 0.5, top: -0.4, bot: -1.1 },
-      ],
-      weatherOpts: { dust: 0.2, grime: 0.45 },
-    });
+    // shark head prow: sculpted plated skull and dropped jaw (baked SDF), bone teeth probed onto the
+    // jaw rims, glowing teal eye in a carved socket, hinge bosses, twin-barrel cannon in the maw
+    const ironS = k.sculptMat(0.5, 0.55);
+    k.sculpt('skull', ironS);
+    k.sculpt('jaw', ironS);
+    const skullF = this.sculpts.skull().sdf, jawF = this.sculpts.jaw().sdf;
     k.loft({ mat: k.matte(0x1c100c, 0.95), stations: [
-      { z: 10, hw: 2.4, top: 1.4, bot: -1.4 }, { z: 14, hw: 2.0, top: 1.4, bot: -1.0 }, { z: 17.5, hw: 1.0, top: 1.3, bot: -0.6 }, { z: 18.6, hw: 0.3, top: 1.2, bot: -0.3 }] });
+      { z: 9.5, hw: 2.4, top: 1.5, bot: -1.0 }, { z: 13.5, hw: 1.9, top: 1.3, bot: -0.6 }, { z: 17, hw: 1.1, top: 1.3, bot: -0.2 }, { z: 18.6, hw: 0.3, top: 1.2, bot: 0.2 }] });
     const upT = [], loT = [];
-    for (let t = 0.34; t < 0.97; t += 0.055) for (const sr of [0.14, 0.36]) upT.push(skull.at(t, sr).add(new THREE.Vector3(0, -0.1, 0)));
-    for (let t = 0.3; t < 0.97; t += 0.06) for (const sr of [0.64, 0.86]) loT.push(jaw.at(t, sr));
-    upT.push(skull.at(0.99, 0.25)); loT.push(jaw.at(0.98, 0.75));
-    k.teeth(upT, [0, -1, 0.12], 1.25, 0.26, bone);
-    k.teeth(loT, [0, 1, 0.18], 1.1, 0.26, bone);
-    for (const sr of [0.05, 0.95, 0.62, 0.88]) k.rivetsOn(skull, sr, 0.55, 0.09, gold, { t0: 0.05, t1: 0.7 });
+    // rim of a jaw at station z: drop (or rise) to its mouth face, then walk outward to the edge
+    const rim = (f, z, sd, from, dirY) => {
+      const face = S.probe(f, [0, from, z], [0, dirY, 0], 6);
+      if (!face) return null;
+      const h = S.probe(f, [0, face.p[1] - dirY * 0.18, z], [sd, 0, 0], 5);
+      return h && new THREE.Vector3(h.p[0] - sd * 0.2, face.p[1], z);
+    };
+    for (let z = 11.2; z < 19.6; z += 0.6) k.both((sd) => { const p = rim(skullF, z, sd, 2.6, -1); if (p) upT.push(p); });
+    for (let z = 11.4; z < 18.6; z += 0.64) k.both((sd) => { const p = rim(jawF, z, sd, -1.0, 1); if (p) loT.push(p); });
+    k.teeth(upT, [0, -1, 0.12], 1.15, 0.24, bone);
+    k.teeth(loT, [0, 1, 0.18], 1.0, 0.24, bone);
+    // bolts on the plate corners: probe out from the skull axis on the plating grid
+    const bp = [], bn = [];
+    for (const [F, cy, z0, z1, len, arc, org] of [[skullF, 2.4, 9.0, 19, 1.55, 0.62, 8.2], [jawF, -0.4, 9.4, 17.5, 1.5, 0.7, 8.6]])
+      for (let zi = Math.ceil((z0 - org) / len); org + zi * len < z1; zi++) for (let a = -2; a <= 4; a++) k.both((sd) => {
+        const ang = (a - (zi & 1) * 0.5 + 0.5) * arc, z = org + zi * len + 0.22;
+        const h = S.probe(F, [0, cy, z], [sd * Math.cos(ang), Math.sin(ang), 0], 6);
+        if (h && Math.abs(h.n[2]) < 0.8) { bp.push(h.p); bn.push(h.n); }
+      });
+    k.studs(bp, bn, 0.11, gold);
     k.both((s) => {
-      const e = skull.at(0.36, s > 0 ? 0.92 : 0.58), n = skull.normalAt(0.36, s > 0 ? 0.92 : 0.58);
-      k.porthole(e.clone().addScaledVector(n, 0.12), n, 0.72, 0x6af2e0, { rim: gold });
-      k.sphere(0.5, e.clone().addScaledVector(n, -0.1), k.glow(0x6af2e0, 2.4), 1, 16);
-      const h = [s * 3.15, 0.5, 9.4];
-      k.mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.45, 28), iron, { pos: h, rot: [0, 0, Math.PI / 2] });
-      k.mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.6, 18), gold, { pos: [s * 3.3, 0.5, 9.4], rot: [0, 0, Math.PI / 2] });
-      for (let g = 0; g < 3; g++) k.strakeOn(skull, s > 0 ? 0.97 - g * 0.035 : 0.53 + g * 0.035, 0.07, gun, { t0: 0.08 + g * 0.06, t1: 0.2 + g * 0.06, n: 8 });
+      const P = new THREE.Vector3(s * 2.32, 3.15, 12.75), n = new THREE.Vector3(s, 0.12, 0.3).normalize();
+      k.porthole(P.clone().addScaledVector(n, 0.42), n, 0.62, 0x6af2e0, { rim: gold });
+      k.sphere(0.5, P, k.glow(0x6af2e0, 2.4), 1, 16);
+      k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
+      k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], gold, 18);
     });
-    k.panel([[-3.2, 0], [2.2, 0], [5.2, 4.2], [0.6, 1.2]], 0.35, redPaint, { origin: [0, 4.3, 12.5], xAxis: [0, 0, 1], yAxis: [0, 1, 0] });
-    k.both((s) => k.spar([s * 0.42, 0.4, 12.6], [s * 0.42, 0.4, 19.4], 0.32, 0.3, gun));
-    k.lathe([[0, 0], [0.9, 0], [0.95, 0.3], [0.8, 0.7], [0.5, 1]], [0, 0.4, 11.6], [0, 0.4, 13.4], gun, 18);
-    k.both((s) => k.mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), gold, { pos: [s * 0.42, 0.4, 19.4] }));
+    k.both((s) => k.lathe([[0, 0], [0.34, 0], [0.33, 0.85], [0.42, 0.88], [0.42, 1], [0.2, 1]], [s * 0.42, 0.45, 12.6], [s * 0.42, 0.45, 19.4], gun, 16));
+    k.lathe([[0, 0], [0.9, 0], [0.95, 0.3], [0.8, 0.7], [0.5, 1]], [0, 0.45, 11.6], [0, 0.45, 13.4], gun, 18);
+    k.both((s) => k.mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), gold, { pos: [s * 0.42, 0.45, 19.3] }));
 
     // masts, crow's nest, junk sails
     const red = (seed, stencil = null) => ({ color: 0xd0473b, seed, seams: 1, stains: 0.35, edge: 0x7a2018, stencil });
@@ -140,15 +164,13 @@ export default {
     k.rope([0, 25, -1.6], [0, 3.8, 18]);
     k.rope([0, 18, 4], { m: sails[0], i: sails[0].nu, j: sails[0].nv });
 
-    // teal planing oars (rigid) along both flanks
+    // teal scimitar oars: iron rowlock collars and curved, tapered, cambered blades sweeping aft
     k.both((s) => {
       for (let n = 0; n < 4; n++) {
         const z = 4.5 - n * 3.6;
-        const a = [s * 3.2, -2.8, z], b = [s * 4.4, -8.5, z - 3.0];
-        k.spar(a, b, 0.16, 0.14, teal);
-        k.panel([[0, -0.5], [2.6, -0.7], [3.2, 0], [2.6, 0.7], [0, 0.5]], 0.18, teal, {
-          origin: b, xAxis: [s * 0.18, -0.85, -0.5], yAxis: [0, 0.5, -0.85],
-        });
+        k.lathe([[0, 0], [0.42, 0], [0.46, 0.3], [0.3, 1]], [s * 3.0, -2.5, z], [s * 3.6, -3.1, z], gun, 14);
+        k.fin({ root: [s * 3.3, -2.8, z], tip: [s * 4.8, -9.4, z - 3.6], dir: [0, 0, -1], chord: (v) => 0.55 + 1.0 * Math.sin(Math.PI * Math.min(1, v * 1.25)) * (1 - 0.4 * v),
+          thick: 0.16, camber: 0.05, bend: [s * 0.2, 0.4, 1.3], sweep: 0.08, twist: s * 0.25, tipRound: 0.22, mat: teal });
       }
     });
 
