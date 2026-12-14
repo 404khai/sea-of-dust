@@ -50,6 +50,23 @@ desert-airship-craft/
 5. **Air acts on surfaces, not on the hull directly.** Every sail, wing, fin and pennant is a
    `Membrane`; the hull only moves because those surfaces push it.
 
+## Procedure at a glance
+
+Read this list first, then the step that matches what you are doing. Run the gates (next section
+after the procedure) after every change, not only at the end.
+
+1. **Read the reference** and write the silhouette read into the ship file's header (step 1).
+2. **Scaffold** the app once and serve it on its own `PORT` (step 2).
+3. **Hull** from stations, built out of lapped planks, with trim and deck clutter (step 3).
+4. **Sculpt** heads, jaws, beaks and prows as SDFs and bake them (step 4).
+5. **Sails, wings and rigging** as membranes hung from solid spars, plus ropes (step 5).
+6. **Materials and weathering** from the kit helpers, never flat colour (step 6).
+7. **Look-dev** is fixed in `main.js`; judge only under it (step 7).
+8. **Air system**: leave the engine order alone; tune per ship with `calibration` (step 8).
+9. **Hero framing and gallery**: the gallery card is the hero render (step 9).
+10. **Quality loop**: compare with the reference at hero and close-up framing, fix the worst three
+    gaps, repeat (step 10). Then check the pitfalls for the part you touched.
+
 ## Procedure: reference image to browser model
 
 Work through the steps in order. Each step ends in something you can check.
@@ -150,7 +167,7 @@ returned handle has `at(t, s)` and `normalAt(t, s)` for placing anything on the 
 portholes, eyes, teeth and gill plates. `k.strakeOn`, `k.rivetsOn` and `k.studs` (instanced bolt
 heads at arbitrary points) work on any hull or loft.
 
-**Organic and carved parts are sculpted, not lofted** (step 3b): heads, jaws, beaks, figureheads,
+**Organic and carved parts are sculpted, not lofted** (step 4): heads, jaws, beaks, figureheads,
 prows, crests and scrollwork. Lofts are for volumes of revolution with a simple section: pods, domes,
 dragon necks, boot caps.
 
@@ -188,7 +205,7 @@ tusks, horns), `spar`, `cone`, `teeth`, `porthole` and `ratlines`. Use `k.both((
 anything mirrored port and starboard. Ships read as finished when they also carry deck clutter:
 barrels, crates and coiled line.
 
-### 3b. Sculpted parts: signed-distance modelling, baked to geometry
+### 4. Sculpted parts: signed-distance modelling, baked to geometry
 
 For anything organic or carved (beast skulls and jaws, beaks, figureheads, prows, scrollwork, crests)
 build a signed-distance function in the ship file and let the engine mesh it. This is what turned the
@@ -222,12 +239,14 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
 construction in a 1440² hero shot, so budget a close-up round per ship:
 - Mesh it fine enough (0.042–0.06 m cells) and give it `smooth: 1`. One Taubin pass removes the welded
   "sausage segment" look that narrow-band meshing leaves on blended unions.
-- Teeth: never `cone`/`teeth` in a mouth you can see. `k.fangs(points, dirs, { len, r, bend, spread,
-  gumMat, seed })` builds curved, tapered, unevenly sized fangs with a root bulge and a gum collar.
-  Place them on rim points found by `probe()`, and give them a real gum line (a dark torus at the base).
-- Eyes: `k.eyeball(pos, normal, r, iris, { rim, glow })` — a glossy clearcoat sphere, an emissive iris
-  disc and a dark pupil, set proud of a socket you cut in the SDF and ringed with a metal rim. A glowing
-  dot (porthole, sphere) is the primitive tell up close; a wet eyeball is not.
+- Teeth: never `cone`/`teeth` in a mouth you can see. Root curved, tapered enamel `tendril`s (below)
+  in sockets cut by the sculpt, or at rim points found by `probe()`. `k.fangs` (low-poly, matte, torus
+  gums) is only for teeth too small to read; at hero scale its gums read as red hooks.
+- Eyes: `k.organicEye(pos, normal, r, { iris, slit, lidMat, glow, sink })`: a wet clearcoat globe, a
+  vertex-coloured iris dome with a pupil, and lids. On a living head, sculpt the lids into the SDF
+  and pass `lidMat: false`; on an armoured skull, seat the eye on the axis of a hollowed socket boss
+  so the bezel is the lid. Keep `glow` at or below 0.6. `k.eyeball` (an emissive iris disc) is for
+  mechanical lenses only.
 - **Nothing in a mouth may hide the teeth.** Hardware in a mouth (the shark's twin cannon) sits low,
   on the tongue, and stops just short of the front fangs, so it shows between them, not in front of
   them. Make the upper row larger than the lower (shark: len 1.4–1.95, r 0.27–0.33, against
@@ -242,9 +261,10 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   tapered rachis with two drooping vanes whose barbs sweep toward the tip. It adds barb striping
   in vertex colour and a few splits in the vane edge. The vane material needs
   `{ vertexColors: true, side: THREE.DoubleSide }`. Flat `fin` ribbons read as leaves.
-- **Scales are shingled plates, not pyramids.** `plating({ round: true, flat: 0.28 })` plateaus each
-  scale and rounds its free edge. Keep `lift` at or below 0.05 and `rim` at or below 0.006: a
-  larger rim lip reads as a dashed stitch line.
+- **Scales are shingled, not pyramids or a lattice.** For reptile or fish scales, `plating({ round:
+  true, flat: 0.28 })` plateaus each scale and rounds its free edge; keep `lift` ≤ 0.05 and `rim` ≤
+  0.006. For feathers on a head, use `S.featherScales` (irregular overlapping teardrops; see the
+  pitfalls): `plating` lays them on a visible grid.
 - **Keratin is its own sculpt and material.** A bill, horn or claw that shares the head's matte
   sculpt material reads as unglazed clay. Split it into its own sculpt (`beak`) and give it
   `k.hornMat()`: vertex colours, a thin clearcoat (0.45, roughness 0.32) and a fine grit normal.
@@ -261,8 +281,8 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   as `sockets` with the SDF. `build()` then reads `this.sculpts.jaw().sockets` and sinks each fang
   0.12 m into its pit. Sculpt and teeth share one list of points, so they can never drift apart.
 - Anatomy pass on a creature head:
-  - Grade the scales: blend a fine `plating` near the face into a coarse one on the crown with a
-    smoothstep on z.
+  - Grade the scales: blend a fine `featherScales` layer near the face into a coarse one on the
+    crown with a smoothstep on z.
   - Fade the plating to zero at the eye ring and at the base of the bill (cere).
   - Add a brow ridge (a `strand`) over each eye socket.
   - Give the bill a culmen ridge, slit nostrils through the cere, and a dark gape line.
@@ -277,7 +297,7 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   `smooth: n` in the spec (a Taubin pass over the welded mesh, then a re-snap and a normal rebuild)
   rather than by halving the cell, which quadruples the evals.
 
-### 4. Surfaces, spars and rigging (part and rigging rules)
+### 5. Surfaces, spars and rigging (part and rigging rules)
 
 - **Every membrane hangs from something solid.** Its pinned edge (anchor 1) has to sit on a mast, yard,
   boom, hub or hull spar. Draw that spar either as a static `k.spar` (masts) or with
@@ -364,9 +384,9 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   Ropes can only anchor to membranes that already exist.
 - **Do not intersect.** Sail feet sit above deck furniture, tacks start above the gunwale, and
   ventral sails clear the keel. Sweep the wind from 0 to 35 m/s and turn the direction all the way
-  round (step 7) to check for clipping.
+  round (step 8) to check for clipping.
 
-### 5. Materials and weathering
+### 6. Materials and weathering
 
 | Surface | Helper | Calibration |
 | --- | --- | --- |
@@ -398,7 +418,7 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 - **Insignia are canvas stencils** (`stencil: (g, w, h) => {...}`), painted into the sail texture:
   sigils, skulls, crests, tapestry bands.
 
-### 6. Look-dev and render (set in `main.js`; keep it)
+### 7. Look-dev and render (set in `main.js`; keep it)
 
 Never judge a model under flat lighting. The app shell renders with:
 
@@ -424,7 +444,7 @@ Never judge a model under flat lighting. The app shell renders with:
 
 All of it is vendored under `vendor/three/addons/`, mapped in the import map as `three/addons/`.
 
-### 7. Wind, aerodynamics and hull response (the air system)
+### 8. Wind, aerodynamics and hull response (the air system)
 
 The full maths is in `references/aerodynamics-and-rigging.md`. `engine/ship.js` runs this order every
 60 Hz tick (do not reorder it):
@@ -467,9 +487,71 @@ and drag (amber) arrows sit at each surface's centre of effort.
 - Airflow and lift/drag toggles, Reset ship, Ref view.
 - Ship roster, live telemetry, and the reference image (click to enlarge).
 
-### 8. Validate (do not skip)
+### 9. Hero framing and the gallery
 
-Run every gate after each ship change:
+```bash
+node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:$PORT/airships/ --hero --ships dauntless,shark --out renders/hero
+```
+
+A ship whose identifying feature sits at the edge of its bounding box (a prow beyond long stern spars,
+or a sail plan wider than the hull) can set `hero: { k, shift }` on its definition. `k` replaces the
+1.32× framing distance (1.5–1.75 shows the whole ship; big fins or wings need the upper end), and
+`shift` moves the target in metres. The hero runs with airflow streaks off (`flow=0`): at 1440² the
+streaks read as rain on the gallery card. The gallery card *is* the hero render, so a cropped prow is a gallery defect.
+`hero.az` / `hero.el` (degrees) replace the default broadside camera. A long, thin ship seen
+broadside fills about 40% of a square card; a three-quarter view (Raider: `az: 45, el: 14, k: 1.25`)
+foreshortens the length and fills ~80%. Match the reference crop, then check the identifying feature
+(bow lantern, prow) is still inside the frame.
+
+`--hero` adds a 1440² 3/4 close-up per ship. `__hero()` starts from the ship's own reference framing
+(its `view.az`/`view.el`) lifted six degrees and framed on the ship's bounding box at 1.32× its largest
+dimension, so a hero shot compares fairly against the reference rather than against a made-up angle. Keep a hero set in every round's renders: it is the only view that shows faceting,
+flat teeth, tiled UVs and identical bolts, and it is where quality regressions appear first.
+
+**Gallery page (deliverable).** `airships/gallery.html` is the hand-off page, and scaffold copies a ready template of it. Set a
+one-line `note` on each ship definition, and drop `gallery/<id>.png` files in. The page is one card per entry in `SHIPS`, with the reference image
+on the left, `gallery/<id>.png` (the hero render resized to 900 px) on the right, the archetype, a
+one-line note, and a link to `./?ship=<id>`. It imports `ships/index.js`, so it **needs the same
+import map as `index.html`**. Without it the module fails silently and the page renders as empty
+background. Set `window.__ready` only after every `<img>` has decoded, and don't use `loading=lazy`,
+or headless screenshots come out blank. Refresh `gallery/*.png` from the round's `--hero` renders
+(`sips -Z 900`), then screenshot the page in headless Chrome at 1440 wide and look at it.
+
+### 10. Quality loop: iterate until it holds up next to the reference
+
+The bar is a polished Blender or Meshy-style asset. Repeat this loop per ship until a fresh pair of
+eyes would accept the render beside the concept:
+
+1. Capture `<id>-wind-off.png` at the `view` camera and open it next to the reference.
+2. Write down the gaps, worst first:
+   - silhouette (sail sizes, rake, prow outline)
+   - primitive tells (raw spheres or cylinders standing in for organic parts, sharp untextured
+     boxes, parts floating off the hull)
+   - missing secondary detail (rails, rivets, wales, ratlines, deck clutter, trim colours)
+   - materials (flat colour with no normal or roughness variation)
+   - framing (cropped sails, a hull that's too small in frame)
+3. Fix the top three, re-capture, and compare again. Feed any rule that would have prevented a gap
+   back into this skill.
+
+A round's history of moves that closed the gap on the reference ships is in
+[references/reference-breakdowns.md](references/reference-breakdowns.md); read the section for the
+archetype you are building before starting its quality loop.
+
+## Gates (run after every change)
+
+| Gate | Command | Must show |
+| --- | --- | --- |
+| Bakes fresh | `bake.mjs airships --check` | every sculpt `ok` |
+| Static | `check.mjs airships` | clean: offline URLs, no DOM sinks, deterministic, template drift |
+| Runtime | `capture.mjs --stress --attach` (2–3 ships per call) | 0 errors, 0 off-host requests, `clothNaN` 0, `detached=0`, `qa-report ok` |
+| Leaks | `capture.mjs --ships <one> --leak` | geometries and textures equal after 6 cycles |
+| Frame rate | `fps.mjs --ships a,b,c` | ≥ 60 fps (or the display cap) and physics ≤ ~3 ms/step |
+| Silhouette | `silhouettes.mjs` | IoU not below the previous round (relative) |
+| By eye | hero and close-up renders next to the reference | the checklist at the end of this section |
+
+All scripts live in `.claude/skills/desert-airship-craft/scripts/` and take `--base` or `PORT`.
+
+### Runtime gate (`capture.mjs`)
 
 ```bash
 node .claude/skills/desert-airship-craft/scripts/bake.mjs airships --check   # every sculpt baked and fresh
@@ -492,7 +574,9 @@ of the following:
 - with `--leak`, any growth in geometries or textures after cycling through every ship 6 times
 - with `--attach`, any detached part (below)
 
-**Detached-part gate (`--attach`, `engine/attach.js`).** On each wind-off job the page loads with
+### Detached-part gate (`--attach`, `engine/attach.js`)
+
+On each wind-off job the page loads with
 `&attach=1`, which makes the kit record the ship-file line that built every mesh, and then runs
 `window.__detached({ tol: 0.02 })`. That call builds a contact graph over every static mesh. A part
 touches another when one of its vertices lies within 2 cm of the other's triangles, or when one of
@@ -511,17 +595,8 @@ on their shrouds, are exempt. Rigging blocks are free by construction. Mark anyt
 deliberately loose with `mesh.userData.free = true`. A lantern hung on a rope is one example; justify
 each one in the ship file. The gate must report `detached=0` on every ship.
 
-The round-13 audit found about 170 floating groups across the seven ships before this gate existed:
-
-- rail posts 5–58 cm off a curved gunwale
-- portholes and panes in front of the hull, or buried 12 cm inside a bevelled cabin
-- crates placed at gunwale height, hovering over a deck that sits lower
-- coil tori stacked with gaps between them
-- rivets riding 2–3 cm proud of lapped strakes
-- fan fins whose battens began 1.7 m from their hub
-- pennants pinned in the air beside a masthead
-- a stern lantern with nothing to hang from
-- rope ends belayed to thin air, whose rigging block read as a grey disc beside the manta's beak
+Before this gate existed, the round-13 audit found about 170 floating groups across the seven ships
+(see reference-breakdowns).
 
 **Placement helpers that make the gate pass by construction (use them instead of hand-tuned
 coordinates):**
@@ -542,28 +617,13 @@ coordinates):**
   parts, which costs about 10–270 ms per ship. Brute-force `Raycaster` calls over the sculpts cost
   9 s on the dragon, and the leak cycle went from 40 s to 3 min.
 
-Then measure frame rate in a real, visible Chrome window (headless numbers are meaningless):
+### Frame rate (`fps.mjs`)
+
+Measure frame rate in a real, visible Chrome window (headless numbers are meaningless):
 
 ```bash
 node .claude/skills/desert-airship-craft/scripts/fps.mjs --base http://127.0.0.1:$PORT/airships/ --ships dauntless,trident --min 60
-node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:$PORT/airships/ --hero --ships dauntless,shark --out renders/hero
 ```
-
-A ship whose identifying feature sits at the edge of its bounding box (a prow beyond long stern spars,
-or a sail plan wider than the hull) can set `hero: { k, shift }` on its definition. `k` replaces the
-1.32× framing distance (1.5–1.75 shows the whole ship; big fins or wings need the upper end), and
-`shift` moves the target in metres. The hero runs with airflow streaks off (`flow=0`): at 1440² the
-streaks read as rain on the gallery card. The
-gallery card *is* the hero render, so a cropped prow is a gallery defect.
-`hero.az` / `hero.el` (degrees) replace the default broadside camera. A long, thin ship seen
-broadside fills about 40% of a square card; a three-quarter view (Raider: `az: 45, el: 14, k: 1.25`)
-foreshortens the length and fills ~80%. Match the reference crop, then check the identifying feature
-(bow lantern, prow) is still inside the frame.
-
-`--hero` adds a 1440² 3/4 close-up per ship. `__hero()` starts from the ship's own reference framing
-(its `view.az`/`view.el`) lifted six degrees and framed on the ship's bounding box at 1.32× its largest
-dimension, so a hero shot compares fairly against the reference rather than against a made-up angle. Keep a hero set in every round's renders: it is the only view that shows faceting,
-flat teeth, tiled UVs and identical bolts, and it is where quality regressions appear first.
 
 It reports the average frame rate, the worst frame, the physics cost per step, and — for any frame
 over 25 ms — `[gap, sim, render]` so long frames can be attributed. A large gap with small sim and
@@ -581,18 +641,11 @@ two or three ships per `capture.mjs --stress --attach` call, `--leak` on its own
 three ships at a time. Push the branch before you start gating, so a drop costs nothing. If `fps.mjs`
 hangs with no output, the dev server has died: check that port 5317 answers before you retry.
 
-### 8a. Gallery page (deliverable)
+On battery, macOS caps the display at 60 Hz, so ships measure 59.8–60.1 and `fps.mjs --min 60`
+flags some of them; compare against `main` on the same run (a `git worktree` served under the same
+port) before treating that as a regression.
 
-`airships/gallery.html` is the hand-off page, and scaffold copies a ready template of it. Set a
-one-line `note` on each ship definition, and drop `gallery/<id>.png` files in. The page is one card per entry in `SHIPS`, with the reference image
-on the left, `gallery/<id>.png` (the hero render resized to 900 px) on the right, the archetype, a
-one-line note, and a link to `./?ship=<id>`. It imports `ships/index.js`, so it **needs the same
-import map as `index.html`**. Without it the module fails silently and the page renders as empty
-background. Set `window.__ready` only after every `<img>` has decoded, and don't use `loading=lazy`,
-or headless screenshots come out blank. Refresh `gallery/*.png` from the round's `--hero` renders
-(`sips -Z 900`), then screenshot the page in headless Chrome at 1440 wide and look at it.
-
-### 8b. Silhouette fidelity (`silhouettes.mjs`)
+### Silhouette fidelity (`silhouettes.mjs`)
 
 Shape mismatch is the thing critique, not colour. Measure it:
 
@@ -626,6 +679,8 @@ How to read the numbers:
   outboard there, blue-only lobes mean missing mass (a sail that should be wider, a hull that should be
   deeper). Change one proportion at a time and re-run; each run costs a few seconds.
 
+### By eye
+
 Then check by eye, with the reference open beside each render:
 
 - [ ] **Backlight.** Orbit to look toward the sun (`__view({ az: -128, el: 6 })`). The sails should
@@ -656,194 +711,82 @@ URL parameters:
 - `flow`, `forces`, `hud=0`
 - `manual=1`, `warm=N`
 
-### 9. Quality loop: iterate until it holds up next to the reference
-
-The bar is a polished Blender or Meshy-style asset. Repeat this loop per ship until a fresh pair of
-eyes would accept the render beside the concept:
-
-1. Capture `<id>-wind-off.png` at the `view` camera and open it next to the reference.
-2. Write down the gaps, worst first:
-   - silhouette (sail sizes, rake, prow outline)
-   - primitive tells (raw spheres or cylinders standing in for organic parts, sharp untextured
-     boxes, parts floating off the hull)
-   - missing secondary detail (rails, rivets, wales, ratlines, deck clutter, trim colours)
-   - materials (flat colour with no normal or roughness variation)
-   - framing (cropped sails, a hull that's too small in frame)
-3. Fix the top three, re-capture, and compare again. Feed any rule that would have prevented a gap
-   back into this skill.
-
-Typical moves that closed the gap on the reference ships:
-- Replacing lofted heads with SDF-sculpted, plated skulls, jaws and beaks (round 3: shark, dragon,
-  manta) — and probed teeth and bolts onto their rims instead of guessing coordinates.
-- Building hulls out of lapped planks (`strakes`) with sheer, tumblehome and per-plank tint, plus
-  riveted armour belts (`platesOn`) on the corsairs.
-- Turning flat extruded oars, fore-fins and crest blades into lofted airfoils (`k.fin`).
-- Replacing sphere heads with lofted skulls and hinged jaws (shark, dragon, manta).
-- Giving junk sails a `crescent` leech with battens that run past the cloth (Ash Dhow).
-- Dropping sail tacks to the deck and spreading the clews aft (dragon).
-- Adding rails, keels, wales and rivet rows through `hull()` options.
-- Adding instanced detail instead of more draw calls.
-- Moving a sail plan to match the reference's mass distribution rather than its sail count (round 9:
-  the shark's masts moved forward and its chords widened; the dhow's bow was lengthened so the prow
-  balances the tall aft masts). Read where the sail area sits along the hull in the IoU overlay.
-- Matching wing and fin span and sweep to the reference (round 10: the Dauntless's fan fins went from
-  r 21 to r 29 and were raked aft, and the side wings went from 21 to 27.5 m with more sweep). When
-  the fins grow, check the wind-on heel again: big dorsal and ventral fins cancel each other's heel
-  moment, so `calibration: { heelRad }` may need raising to stay at 7–15°.
-- Crab-claw crescent sails (round 11, Ash Dhow): the yard leaves the mast at about 3/4 height and
-  rakes steeply up-aft to a tall pointed peak (`head = L(0.74)`, `peak = head + [0, 0.62h, -0.55ch]`),
-  the clew sits on a long boom (`-1.5ch`), and `tatter({ crescent: 0.62, scallop: 0.2, battens: 6 })`
-  scoops the leech. The peak corner stays sharp because crescent is zero at the head edge. With
-  `headSpar: true` the yard rides the cloth.
-- Replacing hard fins with cloth where the reference shows cloth (round 11, Trident's Wake): the grey
-  forged under-fins became white quad-sails with red marks, hung from spars swept down and out from
-  the bow. If the art shows sigils, it is cloth.
-- A split-hull raider (round 12):
-  - Make the truss iron, not timber: black chords, dark-red diagonals, gusset plates at every node
-    and instanced bolts.
-  - Grime the crimson sail (albedo 0x741a14, stains 0.85, mottle 0.3, translucency 0.16), give
-    it a ragged foot (`tatter({ foot: 0.13, freq: 16 })`), and flake the skull daub with random
-    crimson speckles.
-  - Bright saturated red under sun and backlight reads as orange plastic.
-- Plain dark hulls next to a spiky reference (round 12, Ash Dhow): add a fan of tapered `tendril`
-  spikes off the transom and forked horn tips on the overhang spars. Hang low outrigger floats
-  (`k.loft` with up-swept ends) on curved booms well **below** the hull line. At hull height they
-  hide behind the hull in a side view.
-- Taking a dark cloth to near-black albedo (0x2b2e28) with translucency ≤0.1. Above that, the sun
-  through the cloth lifts it to olive at the reference framing. Keep the mottle and patches so it
-  still reads as woven cloth.
-
 ## Pitfalls (each one happened)
+
+Grouped by where they bite. Each entry is the symptom first, then the fix.
+
+### Look-dev and render
 
 - **Washed-out render.** With AgX and dense haze, the sand, sky and canvas all collapse to beige.
   Use ACES at exposure 0.9, a stronger zenith blue, and haze at or below 0.00032 (the `main.js`
   default; `?haze=` overrides it).
-- **Jaw swung away from the head.** Rotating a loft about the world origin moves it metres away.
-  Rotate about a `pivot` at the hinge, which is the `loft()` default.
-- **Primitive tells.** A sphere head, a box cabin or a cone fin reads as a placeholder from any
-  distance. Loft it, round it (`box` bevels by default), or extrude a shaped `panel`.
-
-- **A hull that reads as one extrusion.** Even a correct loft looks like a shaded tube without
-  plank construction. Give every hull `strakes`, `lap`, `crown`, a `sheer` and `tumble`, and vary the
-  plank tint; without those, no amount of texture hides it.
-- **Flat extruded fins.** A `panel` oar or fore-fin is visibly a slab. Use `k.fin` (tapered, cambered,
-  bent, twisted) and give the oar a rowlock collar.
-- **A fin that never meets air.** A fin built as a rigid solid is only right when it is armour. Anything
-  that catches wind (oars, pectoral fins, steering vanes) belongs in the membrane system: `wing` or
-  `fanFin` with a leading-edge spar, ribs fanning aft, a scalloped trailing edge and camber — so it
-  flexes and pushes the hull like every other surface.
-- **Flat AO.** Baking dust and grime per vertex is free, but crevice darkening also has to reach the
-  albedo: raise the mottle and the per-plank/plate tint variation, and give props their own stronger
-  dust (`weather(g, { dust: 0.6 })`) so crates sit in the sand they are standing on.
-- **Sculpt seams and lumps.** A hard `union` (k = 0) of two ellipsoids leaves a crease that reads as
-  a modelling error; use k = 0.3–1.2 for organic blends, and only 0.05–0.2 where a plate edge or a
-  bone joint should stay crisp. Metal wants `plating` + `hammered`; skin wants neither.
-- **Live meshing at startup.** Meshing an SDF in the browser costs 1–3 s per part. Bake it with
-  `.claude/skills/desert-airship-craft/scripts/bake.mjs` and commit `ships/baked/`; a missing bake
-  must only be a fallback.
-- **Sculpt material renders black.** The sculpt material needs `vertexColors: true` on white
-  (`k.sculptMat()`); a tinted or textured material drops the baked albedo and occlusion.
-- **Deep sockets swallow the eye.** A subtracted socket is mostly in shadow; put the glow *outside*
-  the deepest point and keep the outer rim proud of it.
-- **Translucent panes leak.** `MeshPhysicalMaterial` with `transmission > 0` allocates a transmission
-  render target per material, and the leak gate (`--leak`) fails with one extra texture. Use one
-  shared pane material with `transparent` + `clearcoat` and no transmission, or accept the target and
-  budget it.
-- **A mouth as a dark plate.** A jaw painted black inside reads as a hole. Build a cavity: a lofted
-  mouth volume, a tongue, a continuous gum ridge (a tube through the rim points), a throat that recedes
-  into shadow, and a worked fang row on top of it. Also avoid a near-black liner and a dark disc for
-  the throat: that combination reads as a flat black rectangle behind the teeth. Use wet dark-red
-  flesh (`vertexColors`, DoubleSide) with a z-falloff baked into vertex colours, squared on the liner
-  so the gloom closes in fast. Lay ribbed palate rugae on the roof: tubes through
-  `k.surfaceHit(..., [0, 1, 0])` points, filtered to `object === lining`. Finish with a hollow
-  tapering gullet lathe ringed with cartilage tori, fading to about 3% brightness.
-- **Stubby pods for a long, low reference.** Hull stations that end bluntly at ±2 m of the deck make
-  pods. A long, spiky sketch needs stations drawn out to a point (`hw` 0.1 at the stem and the tail),
-  `sheer` sweeping the ends up, `tumble` 0.15–0.2 so the topsides lean in, and superstructure as
-  raked, low `cabin` profiles (sloped front and back, 1–1.2 m tall, stepped) instead of boxes.
-- **Scales that read as pyramids.** `S.plating` with `lift` ≥ 0.05 and `flat` ≤ 0.3 gives faceted
-  pyramids at close range. For feathered or scaled skin, use `lift` 0.016–0.03, `groove` ≤ 0.011,
-  `flat` 0.55, `rim` 0 and `smooth: 2`.
-- **Feathers as ribbons.** `k.feather` at width 0.5+ in saturated colours reads as party streamers.
-  Use width 0.2–0.35 with `taper: 1.4` (a lanceolate vane, widest a fifth of the way up and drawn out
-  to a fine tip) in dusty olive, straw and oxblood.
-- **Contact shadows on glowing parts.** A naive SSAO-style contact pass darkens emissive ports and
-  lanterns until they read as dim discs. Gate the darkening on the sun dot the surface normal.
-- **Corduroy decks.** Deck UVs derived from the hull's plank spacing tile the plank texture dozens of
-  times across the beam, so a deck reads as ribbed fabric. Scale deck UVs about four times coarser
-  than the hull's.
-- **Faceted thin sculpts.** Surface nets need cells smaller than the thinnest feature; a 0.3 m curl
-  at 0.045 m cells shows every step. Use `smooth` (Taubin) and a slightly fatter tube radius.
 - **A dark ship that reads as a hole.** A hull painted near-black against a bright dune needs a fill
   light and lighter materials, not a brighter albedo hack; raise the metal's base colour and add a
   fill from the shadow side.
-- **Decorations nobody sees.** Clutter placed at the hull's centre line or below the gunwale disappears
-  under the rail. Sample the deck with `H.at(t, s)` near `s = 0.1 / 0.9` and lift by the prop's half height.
-- **Clutter behind the bulwark.** Deck props placed at the gunwale section (`s ≈ 0.05`) sink below the
-  rail and disappear. Sample the deck top (`H.at(t, 0.0).y`) and slide the prop inboard about a third
-  of the half-beam, or it will never be seen at reference framing.
-- **Plastic tube ribs.** Pale straight tubes across a deck read as PVC, not bone or timber. Thin them
-  (0.08), darken them, and add joints (small spheres) and a pointed end; and make sure the roughness is
-  high enough that they don't catch a specular streak.
-- **A gate that cannot pass.** Measure before you promise: a bbox-normalised IoU between a 3D render
-  and an illustrated reference plateaus well below 1. Treat such a metric as relative (must not drop)
-  and keep the human "does it read" check as the real acceptance.
-- **Cone teeth.** Uniform white cones in a row read as a papercraft shark. Curved fangs with a gum
-  line, varied length and a slight inward roll are the difference between a prop and an asset.
-- **A flat glowing eye.** A bright disc in a socket reads as a lamp. Use a clearcoat sphere with a
-  separate iris and pupil, sitting proud of the socket rather than recessed into it.
-- **Faceting under a hero lens.** 0.085 m cells are fine at reference distance and obviously stepped at
-  1440². Bake close-up parts at 0.042–0.06 m and add `smooth: 1`.
-- **Blocky holes.** Cutting cloth cells by their centre sample turns round holes into squares. Keep
-  any cell that is partly covered, let the texture's alpha test cut the outline, and weight the
-  aerodynamics by coverage. `membrane.js` already does this.
-- **Black meshes.** A `vertexColors` material on geometry that has no colour attribute renders black.
-  `kit.mesh()` auto-weathers missing colours; if you build meshes by hand, call `weather()` on them.
-- **Facing the wrong way.** Don't rotate the ship to match the reference. Bow-left is `az ≈ 90`,
-  bow-right is `az ≈ -90`, and raising `el` shows the deck and wing planforms.
-- **Wings read as ladders.** Too many ribs, or a chord that is too thin, makes a wing look like a
-  ladder from the reference angle. Use 5–6 ribs and a chord of at least a third of the span.
-- **Sails too small and too high.** Concept sails reach down to the deck and far aft. Measure them
-  against the hull and drop the tack to just above the gunwale, but clear of any deck furniture.
-- **Sails that never move.** A sail pinned on every edge can't billow without stretching. Leave the
-  leech and part of the foot free, add `slack`, and lower `interiorK`.
-- **Sails that melt.** Too much interior freedom combined with gravity makes a calm sail sag into a
-  bag. Keep `interiorK` at 0.005 or more, keep `camber` in the rest shape, and keep membrane
-  `gravity` at 3 m/s² for sails (pennants use 7).
-- **Wild heel numbers.** Hand-tuned hull springs either explode or barely move. Always use
-  `calibrate()`, and scale with `calibration: { heelRad, drift }` per ship if needed.
-- **400 ms hitch on the first view.** New ships compile their shader programs on first sight. Call
-  `renderer.compile(scene, camera)` right after loading a ship (the shell does this).
-- **`Math.hypot` in hot loops.** It is several times slower than `Math.sqrt(x*x + y*y + z*z)` in
-  V8, and the cloth solver halved its cost when it was swapped out. Precompute inverse masses, and
-  solve bend links once per substep rather than once per iteration.
-- **Mast through the sail.** A lug sail hung in the mast's plane shows the mast as dark stripes
-  wherever the belly falls behind it. Offset the sail to one side.
-- **Allocations in hot loops.** `pointVelocity` and `windAt` run for every particle on every frame,
-  so reuse vectors. A single `new Vector3` per particle costs visible frame time with 7 ships'
-  worth of sails.
-- **Pennants frozen in their rest pose.** Pennants need real gravity (7) and a high `flutter`, or they
-  stay rigid in still air.
-- **Headless WebGL.** Use `--headless=new` with `--enable-unsafe-swiftshader`. Render with
-  `manual=1&warm=N`, not with sleeps; the RAF loop is throttled when the page is hidden.
+- **Contact shadows on glowing parts.** A naive SSAO-style contact pass darkens emissive ports and
+  lanterns until they read as dim discs. Gate the darkening on the sun dot the surface normal.
 - **The "rain" look.** If the flow streaks are too dense or too long, they read as rain. Keep about
   1,500 particles, 9-point trails sampled every 3 ticks, and alpha ≤ 0.6 that fades along the trail.
 - **Overlapping HUD.** At 1440 px the roster and the hint panel collided. The roster is left-anchored
   below 1500 px wide and the hint sits bottom-right.
 
+### Hull, structure and deck
+
+- **Primitive tells.** A sphere head, a box cabin or a cone fin reads as a placeholder from any
+  distance. Loft it, round it (`box` bevels by default), or extrude a shaped `panel`.
+- **A hull that reads as one extrusion.** Even a correct loft looks like a shaded tube without
+  plank construction. Give every hull `strakes`, `lap`, `crown`, a `sheer` and `tumble`, and vary the
+  plank tint; without those, no amount of texture hides it.
+- **Extruded-looking hulls.** A dark hull with 6 strakes and a flat rail reads as one extrusion at
+  gallery scale. Raise the ends (`sheer: [stern, bow]` plus taller end stations), add strakes and lap
+  (9 / 0.16) and a third wale, and run a spiked rail: raked stanchions off `H.at(t, gunwale)` that
+  carry on past the rail as thorns, with the rail threaded through each stanchion's mid point so it
+  climbs with the sheer and touches every post.
+- **Stubby pods for a long, low reference.** Hull stations that end bluntly at ±2 m of the deck make
+  pods. A long, spiky sketch needs stations drawn out to a point (`hw` 0.1 at the stem and the tail),
+  `sheer` sweeping the ends up, `tumble` 0.15–0.2 so the topsides lean in, and superstructure as
+  raked, low `cabin` profiles (sloped front and back, 1–1.2 m tall, stepped) instead of boxes.
+- **Flat extruded fins.** A `panel` oar or fore-fin is visibly a slab. Use `k.fin` (tapered, cambered,
+  bent, twisted) and give the oar a rowlock collar.
+- **Plastic tube ribs.** Pale straight tubes across a deck read as PVC, not bone or timber. Thin them
+  (0.08), darken them, and add joints (small spheres) and a pointed end; and make sure the roughness is
+  high enough that they don't catch a specular streak.
+- **Corduroy decks.** Deck UVs derived from the hull's plank spacing tile the plank texture dozens of
+  times across the beam, so a deck reads as ribbed fabric. Scale deck UVs about four times coarser
+  than the hull's.
+- **Decorations nobody sees.** Clutter placed at the hull's centre line or below the gunwale disappears
+  under the rail. Sample the deck with `H.at(t, s)` near `s = 0.1 / 0.9` and lift by the prop's half height.
+- **Clutter behind the bulwark.** Deck props placed at the gunwale section (`s ≈ 0.05`) sink below the
+  rail and disappear. Sample the deck top (`H.at(t, 0.0).y`) and slide the prop inboard about a third
+  of the half-beam, or it will never be seen at reference framing.
+- **Facing the wrong way.** Don't rotate the ship to match the reference. Bow-left is `az ≈ 90`,
+  bow-right is `az ≈ -90`, and raising `el` shows the deck and wing planforms.
+
+### Sculpts and creatures
+
+- **Jaw swung away from the head.** Rotating a loft about the world origin moves it metres away.
+  Rotate about a `pivot` at the hinge, which is the `loft()` default.
+- **Sculpt seams and lumps.** A hard `union` (k = 0) of two ellipsoids leaves a crease that reads as
+  a modelling error; use k = 0.3–1.2 for organic blends, and only 0.05–0.2 where a plate edge or a
+  bone joint should stay crisp. Metal wants `plating` + `hammered`; skin wants neither.
+- **Sculpt material renders black.** The sculpt material needs `vertexColors: true` on white
+  (`k.sculptMat()`); a tinted or textured material drops the baked albedo and occlusion.
+- **Live meshing at startup.** Meshing an SDF in the browser costs 1–3 s per part. Bake it with
+  `.claude/skills/desert-airship-craft/scripts/bake.mjs` and commit `ships/baked/`; a missing bake
+  must only be a fallback.
+- **Faceted thin sculpts.** Surface nets need cells smaller than the thinnest feature; a 0.3 m curl
+  at 0.045 m cells shows every step. Use `smooth` (Taubin) and a slightly fatter tube radius.
+- **Faceting under a hero lens.** 0.085 m cells are fine at reference distance and obviously stepped at
+  1440². Bake close-up parts at 0.042–0.06 m and add `smooth: 1`.
 - **Quilted-pillow armour.** Soft `plating` seams with full lift and a low-frequency `hammered`
   (amp 0.025) inflate every plate into an upholstered cushion. Riveted sheet armour is
   `plating({ hard: true, lift ≈ 0.05, groove 0.03, gw 0.07, rim 0.008 })` (nearly flat plates with a
   chamfered, rolled proud edge that steps over the next one), a fine `hammered(0.006, 9)`,
   `S.wornMetal` (patina in the grooves, bright scratches on the edges), and rows of small rivets
   (r ≈ 0.055, 4 along each proud edge, 3 down each seam). A few big gold studs read as buttons.
-- **Black rivets.** `k.metal()` sets `vertexColors: true`; on a mesh without a colour attribute
-  (studs, lids, any primitive) every vertex reads black. Use `k.brass(color)` or `k.matte` there.
-- **Toy-light eyes.** An emissive iris ring at glow > 1 reads as an LED. Use
-  `k.organicEye(pos, normal, r, { iris, slit, lidMat, glow ≤ 0.6, sink })`: a wet clearcoat globe,
-  a vertex-coloured iris dome and shell-cap lids. On a skull with a sculpted socket boss, hollow the
-  boss end with a sphere subtract, put the eye centre on the boss axis and pass `lidMat: false` so
-  the bezel is the lid; free-standing lid caps on a side-facing eye read as a hat brim.
+- **Scales that read as pyramids.** `S.plating` with `lift` ≥ 0.05 and `flat` ≤ 0.3 gives faceted
+  pyramids at close range. For feathered or scaled skin, use `lift` 0.016–0.03, `groove` ≤ 0.011,
+  `flat` 0.55, `rim` 0 and `smooth: 2`. For feathers on a head, use `S.featherScales` instead (next item).
 - **Woven-basket feathers.** `plating({ round: true })` on a head lays scales on a regular (z, arc)
   lattice, which reads as a woven basket or quilt. Use `S.featherScales({ size, lift, center, radius,
   origin, seed, dir })`: each scale is its own teardrop of random size, tilt, aspect and lift, larger
@@ -852,31 +795,101 @@ Typical moves that closed the gap on the reference ships:
   fine one (face), and paint each scale darker at the root and lighter at the tip from the same
   displacement value (`S.paint(f, (p) => 0.6 * (1 + plumage(p) / lift), dark)`), or the overlap only
   shows as thin cracks.
+- **Feathers as ribbons.** `k.feather` at width 0.5+ in saturated colours reads as party streamers.
+  Use width 0.2–0.35 with `taper: 1.4` (a lanceolate vane, widest a fifth of the way up and drawn out
+  to a fine tip) in dusty olive, straw and oxblood.
+- **Cone teeth.** Uniform white cones in a row read as a papercraft shark. Curved fangs with a gum
+  line, varied length and a slight inward roll are the difference between a prop and an asset.
+- **A mouth as a dark plate.** A jaw painted black inside reads as a hole. Build a cavity: a lofted
+  mouth volume, a tongue, a continuous gum ridge (a tube through the rim points), a throat that recedes
+  into shadow, and a worked fang row on top of it. Also avoid a near-black liner and a dark disc for
+  the throat: that combination reads as a flat black rectangle behind the teeth. Use wet dark-red
+  flesh (`vertexColors`, DoubleSide) with a z-falloff baked into vertex colours, squared on the liner
+  so the gloom closes in fast. Lay ribbed palate rugae on the roof: tubes through
+  `k.surfaceHit(..., [0, 1, 0])` points, filtered to `object === lining`. Finish with a hollow
+  tapering gullet lathe ringed with cartilage tori, fading to about 3% brightness.
+- **Toy-light eyes.** A bright disc in a socket, or an emissive iris ring at glow > 1, reads as a lamp or an LED. Use
+  `k.organicEye(pos, normal, r, { iris, slit, lidMat, glow ≤ 0.6, sink })`: a wet clearcoat globe,
+  a vertex-coloured iris dome and shell-cap lids. On a skull with a sculpted socket boss, hollow the
+  boss end with a sphere subtract, put the eye centre on the boss axis and pass `lidMat: false` so
+  the bezel is the lid; free-standing lid caps on a side-facing eye read as a hat brim.
+- **Deep sockets swallow the eye.** A subtracted socket is mostly in shadow; put the glow *outside*
+  the deepest point and keep the outer rim proud of it.
 - **Ring-stack eyelids.** Shell caps plus tori read as cartoon lids. Sculpt the lids into the head
   SDF: a thin `S.shell` of a sphere round the eyeball, intersected above (upper, hooded) and below
   (lower) an almond opening and with the eye's forward half-space, smooth-unioned (k ≈ 0.14) into
   the cheek; then `organicEye(..., { lidMat: false, sink: 0.35 })` with the globe centre on the
   shell centre. Paint a dark lid margin and the bare facial skin as one soft-edged ellipsoid patch
   (`(1 − e) · 3`, mottled), never a band clipped by a `y >` test (it bleeds as a smear).
+
+### Sails, wings and cloth
+
+- **Sails too small and too high.** Concept sails reach down to the deck and far aft. Measure them
+  against the hull and drop the tack to just above the gunwale, but clear of any deck furniture.
+- **Sails that never move.** A sail pinned on every edge can't billow without stretching. Leave the
+  leech and part of the foot free, add `slack`, and lower `interiorK`.
+- **Sails that melt.** Too much interior freedom combined with gravity makes a calm sail sag into a
+  bag. Keep `interiorK` at 0.005 or more, keep `camber` in the rest shape, and keep membrane
+  `gravity` at 3 m/s² for sails (pennants use 7).
+- **Mast through the sail.** A lug sail hung in the mast's plane shows the mast as dark stripes
+  wherever the belly falls behind it. Offset the sail to one side.
+- **Blocky holes.** Cutting cloth cells by their centre sample turns round holes into squares. Keep
+  any cell that is partly covered, let the texture's alpha test cut the outline, and weight the
+  aerodynamics by coverage. `membrane.js` already does this.
+- **Wings read as ladders.** Too many ribs, or a chord that is too thin, makes a wing look like a
+  ladder from the reference angle. Use 5–6 ribs and a chord of at least a third of the span.
+- **A fin that never meets air.** A fin built as a rigid solid is only right when it is armour. Anything
+  that catches wind (oars, pectoral fins, steering vanes) belongs in the membrane system: `wing` or
+  `fanFin` with a leading-edge spar, ribs fanning aft, a scalloped trailing edge and camber — so it
+  flexes and pushes the hull like every other surface.
+- **Pennants frozen in their rest pose.** Pennants need real gravity (7) and a high `flutter`, or they
+  stay rigid in still air.
 - **Plush envelopes.** A dome of matte cloth with a single tone reads as a cushion. Lacquer it
   (`clearcoat ≈ 0.55`, roughness 0.55, translucency ≈ 0.05, `shadowSide: BackSide`), make the ribs
   brass or lacquered bone, and displace the shell between ribs: a sag of ~0.12·sin(πu) plus tension
   wrinkles that fan out from each rib (`sin(φ·16 ± u·6)·√sin(πu)`). Raise the dome's `ring`/`segs`
   (120/200) first, or the wrinkles alias into facets. Never hang cloth pennants on a closed
   envelope: with no wind they lie on it and z-fight into dark streaks; hang them off a rope.
-- **Porthole glints.** A full-strength glowing highlight pill on every glazed port reads as a toy
-  glint; the pane's clearcoat already catches the sky. Keep the catch-light small and dim (now the
-  default), and pass `glow ≤ 0.6` for lamplit glass. Glowing coloured ports (teal) read as LEDs:
-  use brass bodies and dim amber glass.
 - **Polka-dot skull insignia.** A skull built from filled circles reads as a cartoon mask at hero
   scale. Paint it on an OffscreenCanvas layer: ragged base coat, directional brush strokes, ragged
   dark sockets and a nasal notch, a broken tooth row, chips cut with `destination-out`, hairline
   cracks, then a sun-fade gradient before compositing into the sail texture.
-- **Extruded-looking hulls.** A dark hull with 6 strakes and a flat rail reads as one extrusion at
-  gallery scale. Raise the ends (`sheer: [stern, bow]` plus taller end stations), add strakes and lap
-  (9 / 0.16) and a third wale, and run a spiked rail: raked stanchions off `H.at(t, gunwale)` that
-  carry on past the rail as thorns, with the rail threaded through each stanchion's mid point so it
-  climbs with the sheer and touches every post.
+
+### Materials, glass and glow
+
+- **Flat AO.** Baking dust and grime per vertex is free, but crevice darkening also has to reach the
+  albedo: raise the mottle and the per-plank/plate tint variation, and give props their own stronger
+  dust (`weather(g, { dust: 0.6 })`) so crates sit in the sand they are standing on.
+- **Black meshes.** A `vertexColors` material on geometry that has no colour attribute renders black.
+  `kit.mesh()` auto-weathers missing colours; if you build meshes by hand, call `weather()` on them.
+- **Black rivets.** `k.metal()` sets `vertexColors: true`; on a mesh without a colour attribute
+  (studs, lids, any primitive) every vertex reads black. Use `k.brass(color)` or `k.matte` there.
+- **Translucent panes leak.** `MeshPhysicalMaterial` with `transmission > 0` allocates a transmission
+  render target per material, and the leak gate (`--leak`) fails with one extra texture. Use one
+  shared pane material with `transparent` + `clearcoat` and no transmission, or accept the target and
+  budget it.
+- **Porthole glints.** A full-strength glowing highlight pill on every glazed port reads as a toy
+  glint; the pane's clearcoat already catches the sky. Keep the catch-light small and dim (now the
+  default), and pass `glow ≤ 0.6` for lamplit glass. Glowing coloured ports (teal) read as LEDs:
+  use brass bodies and dim amber glass.
+
+### Physics, performance and tooling
+
+- **Wild heel numbers.** Hand-tuned hull springs either explode or barely move. Always use
+  `calibrate()`, and scale with `calibration: { heelRad, drift }` per ship if needed.
+- **400 ms hitch on the first view.** New ships compile their shader programs on first sight. Call
+  `renderer.compile(scene, camera)` right after loading a ship (the shell does this).
+- **`Math.hypot` in hot loops.** It is several times slower than `Math.sqrt(x*x + y*y + z*z)` in
+  V8, and the cloth solver halved its cost when it was swapped out. Precompute inverse masses, and
+  solve bend links once per substep rather than once per iteration.
+- **Allocations in hot loops.** `pointVelocity` and `windAt` run for every particle on every frame,
+  so reuse vectors. A single `new Vector3` per particle costs visible frame time with 7 ships'
+  worth of sails.
+- **Headless WebGL.** Use `--headless=new` with `--enable-unsafe-swiftshader`. Render with
+  `manual=1&warm=N`, not with sleeps; the RAF loop is throttled when the page is hidden.
+- **A gate that cannot pass.** Measure before you promise: a bbox-normalised IoU between a 3D render
+  and an illustrated reference plateaus well below 1. Treat such a metric as relative (must not drop)
+  and keep the human "does it read" check as the real acceptance.
 
 ## Testing the skill itself
 

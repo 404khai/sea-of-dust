@@ -560,3 +560,59 @@ each stanchion's mid point. One transom spike rooted at y 0 then floated 8 cm of
 - The default porthole catch-light is now r·0.34 × r·0.1 at glow 0.3, down from r·0.5 × r·0.22 at 2.2.
 - Trident ports use glow 0.5.
 - The Dauntless pods are brass with dim amber glazed ports (glow 0.45) instead of dark teal LEDs.
+
+
+## Moves that closed the gap (rounds 3–12, moved out of SKILL.md in round 16)
+
+Typical moves that closed the gap on the reference ships:
+- Replacing lofted heads with SDF-sculpted, plated skulls, jaws and beaks (round 3: shark, dragon,
+  manta) — and probed teeth and bolts onto their rims instead of guessing coordinates.
+- Building hulls out of lapped planks (`strakes`) with sheer, tumblehome and per-plank tint, plus
+  riveted armour belts (`platesOn`) on the corsairs.
+- Turning flat extruded oars, fore-fins and crest blades into lofted airfoils (`k.fin`).
+- Replacing sphere heads with lofted skulls and hinged jaws (shark, dragon, manta).
+- Giving junk sails a `crescent` leech with battens that run past the cloth (Ash Dhow).
+- Dropping sail tacks to the deck and spreading the clews aft (dragon).
+- Adding rails, keels, wales and rivet rows through `hull()` options.
+- Adding instanced detail instead of more draw calls.
+- Moving a sail plan to match the reference's mass distribution rather than its sail count (round 9:
+  the shark's masts moved forward and its chords widened; the dhow's bow was lengthened so the prow
+  balances the tall aft masts). Read where the sail area sits along the hull in the IoU overlay.
+- Matching wing and fin span and sweep to the reference (round 10: the Dauntless's fan fins went from
+  r 21 to r 29 and were raked aft, and the side wings went from 21 to 27.5 m with more sweep). When
+  the fins grow, check the wind-on heel again: big dorsal and ventral fins cancel each other's heel
+  moment, so `calibration: { heelRad }` may need raising to stay at 7–15°.
+- Crab-claw crescent sails (round 11, Ash Dhow): the yard leaves the mast at about 3/4 height and
+  rakes steeply up-aft to a tall pointed peak (`head = L(0.74)`, `peak = head + [0, 0.62h, -0.55ch]`),
+  the clew sits on a long boom (`-1.5ch`), and `tatter({ crescent: 0.62, scallop: 0.2, battens: 6 })`
+  scoops the leech. The peak corner stays sharp because crescent is zero at the head edge. With
+  `headSpar: true` the yard rides the cloth.
+- Replacing hard fins with cloth where the reference shows cloth (round 11, Trident's Wake): the grey
+  forged under-fins became white quad-sails with red marks, hung from spars swept down and out from
+  the bow. If the art shows sigils, it is cloth.
+- A split-hull raider (round 12):
+  - Make the truss iron, not timber: black chords, dark-red diagonals, gusset plates at every node
+    and instanced bolts.
+  - Grime the crimson sail (albedo 0x741a14, stains 0.85, mottle 0.3, translucency 0.16), give
+    it a ragged foot (`tatter({ foot: 0.13, freq: 16 })`), and flake the skull daub with random
+    crimson speckles.
+  - Bright saturated red under sun and backlight reads as orange plastic.
+- Plain dark hulls next to a spiky reference (round 12, Ash Dhow): add a fan of tapered `tendril`
+  spikes off the transom and forked horn tips on the overhang spars. Hang low outrigger floats
+  (`k.loft` with up-swept ends) on curved booms well **below** the hull line. At hull height they
+  hide behind the hull in a side view.
+- Taking a dark cloth to near-black albedo (0x2b2e28) with translucency ≤0.1. Above that, the sun
+  through the cloth lifts it to olive at the reference framing. Keep the mottle and patches so it
+  still reads as woven cloth.
+
+The round-13 detached-part audit (about 170 floating groups before `--attach` existed):
+
+- rail posts 5–58 cm off a curved gunwale
+- portholes and panes in front of the hull, or buried 12 cm inside a bevelled cabin
+- crates placed at gunwale height, hovering over a deck that sits lower
+- coil tori stacked with gaps between them
+- rivets riding 2–3 cm proud of lapped strakes
+- fan fins whose battens began 1.7 m from their hub
+- pennants pinned in the air beside a masthead
+- a stern lantern with nothing to hang from
+- rope ends belayed to thin air, whose rigging block read as a grey disc beside the manta's beak
