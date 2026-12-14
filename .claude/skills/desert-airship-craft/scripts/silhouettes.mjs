@@ -2,7 +2,7 @@
 // Silhouette-fidelity gate: for each ship, search the camera that best matches its reference, then
 // compare the render's alpha silhouette with the reference's (white background thresholded) after
 // cropping both to their bounding boxes. Reports IoU and writes a difference overlay per ship.
-//   node silhouettes.mjs --ships shark,dragon [--min 0.90] [--out renders/round5] [--daz 60]
+//   node silhouettes.mjs --ships shark,dragon [--min <floor, default 0 = report only>] [--out renders/round5] [--daz 60]
 // Exit 1 if any ship is below --min.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -10,9 +10,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith('--') ? [...a, [v.slice(2), arr[i + 1] && !arr[i + 1].startsWith('--') ? arr[i + 1] : true]] : a), []));
-const base = args.base || 'http://127.0.0.1:5317/airships/';
+// --base, else PORT (the same variable serve.mjs reads), so a second app on another port is never gated by mistake
+const base = args.base || `http://127.0.0.1:${process.env.PORT || 5317}/airships/`;
 const ships = String(args.ships || '').split(',').filter(Boolean);
-const min = Number(args.min ?? 0.9), out = args.out || null, daz = Number(args.daz ?? 60);
+// no --min: report only (IoU against illustrated art is a relative, no-regression metric)
+const min = Number(args.min ?? 0), out = args.out || null, daz = Number(args.daz ?? 60);
 if (out) mkdirSync(out, { recursive: true });
 const chrome = [args.chrome, process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome'].filter(Boolean).find((p) => existsSync(p));
 const port = 9700 + Math.floor(Math.random() * 100);

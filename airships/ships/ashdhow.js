@@ -50,6 +50,24 @@ export default {
     k.sculpt('prow', k.sculptMat(0.8, 0.05), { pos: [0, 1.6 - 1.45 * 1.6, 19.0 - 1.45 * 16.6], scale: [1.45, 1.45, 1.45] });
     k.both((s) => k.tube([[s * 0.6, 1.0, -16], [s * 0.9, 0.6, -20], [s * 1.1, 0.3, -24.5]], 0.14, spar));
     k.tube([[0, -0.5, -15], [0, -1.6, -20], [0, -2.0, -26]], 0.16, spar);
+    // spiked stern: forked horn tips on the overhang spars and a fan of raked spikes off the transom
+    const bone = k.matte(0x2e2a26, 0.6);
+    k.both((s) => {
+      k.tendril([[s * 1.1, 0.3, -24.5], [s * 1.25, 0.7, -26.5], [s * 1.2, 1.6, -28.4]], 0.13, 0.015, bone, { segs: 14, radial: 7 });
+      k.tendril([[s * 1.1, 0.3, -24.5], [s * 1.5, 0.0, -26.2], [s * 2.1, -0.2, -27.6]], 0.11, 0.015, bone, { segs: 12, radial: 7 });
+      for (const [y, z, ex, ey, ez] of [[1.2, -16.6, 0.9, 2.6, -4.6], [0.6, -16.9, 1.6, 1.1, -4.0], [0.0, -16.2, 2.2, -0.6, -3.2]])
+        k.tendril([[s * 0.45, y, z], [s * (0.45 + ex * 0.45), y + ey * 0.4, z + ez * 0.5], [s * (0.45 + ex), y + ey, z + ez]], 0.16, 0.02, bone, { segs: 14, radial: 7, taper: 1.2 });
+    });
+    k.tendril([[0, -2.0, -26], [0, -2.4, -27.6], [0, -2.0, -29.4]], 0.13, 0.015, bone, { segs: 12, radial: 7 });
+    // outriggers: a long, low float each side on three curved booms, both ends sweeping up into spikes
+    k.both((s) => {
+      k.loft({ mat: hull, offset: [s * 3.4, -3.3, 0], ring: 14, segs: 44, stations: [
+        { z: -21, hw: 0.08, top: 1.3, bot: 0.95 }, { z: -16, hw: 0.4, top: 0.4, bot: -0.3 }, { z: 0, hw: 0.5, top: 0.4, bot: -0.45 },
+        { z: 10, hw: 0.42, top: 0.4, bot: -0.35 }, { z: 14, hw: 0.08, top: 1.2, bot: 0.85 }] });
+      k.tendril([[s * 3.4, -2.1, 13.9], [s * 3.4, -1.0, 15.6], [s * 3.3, 0.4, 16.6]], 0.1, 0.012, bone, { segs: 12, radial: 6 });
+      k.tendril([[s * 3.4, -2.0, -20.9], [s * 3.4, -0.9, -22.9], [s * 3.3, 0.5, -24.0]], 0.1, 0.012, bone, { segs: 12, radial: 6 });
+      for (const z of [-11, 0, 9]) k.tube([[s * 1.8, 0.2, z], [s * 2.9, -1.2, z], [s * 3.4, -2.95, z]], 0.12, spar, { segs: 12, radial: 6 });
+    });
     k.both((s) => { for (let z = -12; z <= 14; z += 2) k.box([0.12, 0.9, 0.12], [s * 2.1, 1.35, z], spar); k.tube([[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]], 0.06, spar); });
 
     const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };

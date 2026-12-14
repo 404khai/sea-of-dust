@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith('--') ? [...a, [v.slice(2), arr[i + 1] && !arr[i + 1].startsWith('--') ? arr[i + 1] : true]] : a), []));
-const base = args.base || 'http://127.0.0.1:5317/airships/';
+// --base, else PORT (the same variable serve.mjs reads), so a second app on another port is never gated by mistake
+const base = args.base || `http://127.0.0.1:${process.env.PORT || 5317}/airships/`;
 const ships = String(args.ships || '').split(',').filter(Boolean);
 const seconds = Number(args.seconds || 5), min = Number(args.min || 60);
 const query = args.query || 'wind=1&speed=16&gust=0.35&flow=1';

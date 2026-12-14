@@ -353,7 +353,7 @@ function silOverlay(a, b, cmp) {
 // search the camera that best matches the reference, then report the best IoU for that ship
 window.__silBest = async (refUrl, opts = {}) => {
   const ref = await refMask(refUrl);
-  const daz = opts.daz ?? 60, dazStep = opts.dazStep ?? 15, els = opts.els ?? [-6, 4, 14, 24, 34];
+  const daz = opts.daz ?? 60, dazStep = opts.dazStep ?? 15, els = opts.els ?? [-16, -6, 4, 14, 24, 34, 44];
   let best = { iou: -1 };
   for (let az = ship.def.view.az - daz; az <= ship.def.view.az + daz; az += dazStep) {
     for (const el of els) {

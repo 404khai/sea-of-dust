@@ -70,7 +70,7 @@ export default {
       const horn = S.strand([[0, 3.1, 17.4], [0, 3.8, 19.4], [0, 4.6, 21.0], [0, 5.5, 22.3]], [0.6, 0.38, 0.2, 0.03], red);
       f = S.union(f, S.paint(horn, (x, y, z) => (19.9 - z) * 0.9, iron), 0.3);
       const pts = rimSockets(f, 11.2, 19.6, 0.6, 2.6, -1, 0.84, 0.02);
-      f = S.union(f, collars(pts, 0.34, 0.07, 0x7a3a30), 0.12);
+      f = S.union(f, collars(pts, 0.33, 0.045, 0x5e3a30), 0.2);
       f = S.subtract(f, sockets(pts, 0.31, 0x2a0c08), 0.06);
       return { sdf: f, sockets: pts, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.058, smooth: 1 };
     },
@@ -83,7 +83,7 @@ export default {
       f = S.subtract(f, S.ellipsoid([0, 0.35, 14.5], [1.6, 0.55, 4.4], dark), 0.2);
       f = S.rotate(f, [0, 0.4, 9.2], [0.14, 0, 0]);
       const pts = rimSockets(f, 11.4, 18.6, 0.64, -1.0, 1, 0.8, -0.02);
-      f = S.union(f, collars(pts, 0.26, 0.07, 0x7a3a30), 0.12);
+      f = S.union(f, collars(pts, 0.26, 0.045, 0x5e3a30), 0.2);
       f = S.subtract(f, sockets(pts, 0.24, 0x2a0c08), 0.06);
       return { sdf: f, sockets: pts, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.058, smooth: 1 };
     },
@@ -98,7 +98,7 @@ export default {
     const redPaint = k.matte(0xc0392e, 0.7);
     const spar = k.wood(0x6a4326, { seed: 103 });
     const gun = k.metal(0x2b2b2d, { roughness: 0.4, metalness: 0.85 });
-    const bone = k.matte(0xf0e8d8, 0.5);
+    const enamel = k.enamelMat();
 
     const H = k.hull({
       mat: plank, deckMat: deck, plank: 2.4, rail: k.wood(0x8a2a20, { seed: 104 }), railHeight: 1.0, strakes: 8, lap: 0.12, tumble: 0.1, sheer: [0.6, 0.3], seed: 5, seams: 3.2, seamDepth: 0.05,
@@ -146,7 +146,7 @@ export default {
       const D = new THREE.Vector3(...dir).normalize(), side = new THREE.Vector3().crossVectors(D, new THREE.Vector3(0, 0, 1)).normalize();
       const a = p0.clone().addScaledVector(D, -0.12), b = p0.clone().addScaledVector(D, len * 0.5).addScaledVector(side, len * 0.1 * Math.sign(p0.x || 1));
       const c = p0.clone().addScaledVector(D, len).addScaledVector(side, len * 0.26 * Math.sign(p0.x || 1));
-      k.tendril([a, b, c], rad, rad * 0.02, bone, { segs: 8, radial: 7, taper: 0.75, colorStain: 0x7a6a4a });
+      k.tendril([a, b, c], rad, rad * 0.02, enamel, { segs: 10, radial: 9, taper: 0.75, colorStain: 0x6a5232, gradient: [0xa88a58, 0xdccaa2, 0x8e9a9c] });
     };
     const R3 = rng(77);
     this.sculpts.skull().sockets.forEach((p) => { const p0 = new THREE.Vector3(...p); tooth(p0, [p0.x * 0.1, -1, 0.16], 1.4 + R3() * 0.55, 0.27 + R3() * 0.06); });

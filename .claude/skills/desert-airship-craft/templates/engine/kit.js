@@ -560,7 +560,9 @@ export class ShipKit {
 
   // Tapered curved strand: a smooth tube whose radius falls from r0 to ~0 along a quadratic arc. For
   // whiskers, tendrils, antennae and hanging lines that must not read as a bent cylinder.
-  tendril(points, r0, r1, mat, { segs = 26, radial = 8, taper = 1.6, colorStain = null } = {}) {
+  // gradient: [root, mid, tip] vertex colours along the length (teeth: warm ivory root, pale body,
+  // cool translucent-looking tip); colorStain darkens the last few % at the root on top of it
+  tendril(points, r0, r1, mat, { segs = 26, radial = 8, taper = 1.6, colorStain = null, gradient = null } = {}) {
     const curve = new THREE.CatmullRomCurve3(points.map(V));
     const pos = [], idx = [], uv = [];
     const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -585,17 +587,52 @@ export class ShipKit {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
-    if (colorStain) {
+    if (colorStain || gradient) {
       // darken toward the root: enamel staining where a fang meets the gum
-      const n2 = g.attributes.position.count, col = new Float32Array(n2 * 3), c3 = new THREE.Color(colorStain);
+      const n2 = g.attributes.position.count, col = new Float32Array(n2 * 3), c3 = new THREE.Color(colorStain ?? 0xffffff);
+      const G = gradient ? gradient.map((c) => new THREE.Color(c)) : null, base = new THREE.Color();
       const uv2 = g.attributes.uv;
       for (let i = 0; i < n2; i++) {
-        const t = uv2.getY(i), k = Math.pow(1 - t, 3) * 0.85;
-        col[i * 3] = 1 + (c3.r - 1) * k; col[i * 3 + 1] = 1 + (c3.g - 1) * k; col[i * 3 + 2] = 1 + (c3.b - 1) * k;
+        const t = uv2.getY(i), k = colorStain ? Math.pow(1 - t, 3) * 0.85 : 0;
+        if (G) { if (t < 0.5) base.copy(G[0]).lerp(G[1], t * 2); else base.copy(G[1]).lerp(G[2], Math.pow((t - 0.5) * 2, 1.4)); } else base.setRGB(1, 1, 1);
+        col[i * 3] = base.r * (1 + (c3.r - 1) * k); col[i * 3 + 1] = base.g * (1 + (c3.g - 1) * k); col[i * 3 + 2] = base.b * (1 + (c3.b - 1) * k);
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     }
     return this.mesh(g, mat);
+  }
+
+  // Vane-and-quill feather: a tapered rachis (tendril) with two vanes that taper to a point, sweep
+  // their barbs toward the tip, droop slightly from the shaft, carry fine barb striping in vertex
+  // colour and a couple of splits in the vane edge. Use for crests and tassels instead of flat fins.
+  feather(points, { width = 0.5, mat, quillMat = null, seed = 1, droop = 0.18, splits = 2, segs = 24, across = 6 } = {}) {
+    const curve = new THREE.CatmullRomCurve3(points.map(V)), R = rng(seed * 131 + 7);
+    const cuts = Array.from({ length: splits }, () => ({ t: 0.3 + R() * 0.55, side: R() < 0.5 ? -1 : 1, w: 0.025 + R() * 0.03 }));
+    const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const pos = [], col = [], idx = [], cols = across * 2 + 1;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs; curve.getPoint(t, P); curve.getTangent(t, T);
+      N.crossVectors(T, up); if (N.lengthSq() < 1e-6) N.set(1, 0, 0); N.normalize();
+      B.crossVectors(N, T).normalize();
+      const w0 = width * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.75) * (t < 0.06 ? t / 0.06 : 1);
+      for (let j = -across; j <= across; j++) {
+        const f = j / across, side = Math.sign(f) || 1;
+        let w = w0;
+        for (const c of cuts) if (c.side === side && Math.abs(t - c.t) < c.w && Math.abs(f) > 0.35) w *= 0.45 + Math.abs(t - c.t) / c.w * 0.55;
+        const a = Math.abs(f) * w;
+        pos.push(P.x + N.x * f * w - B.x * a * droop + T.x * a * 0.45, P.y + N.y * f * w - B.y * a * droop + T.y * a * 0.45, P.z + N.z * f * w - B.z * a * droop + T.z * a * 0.45);
+        const stripe = Math.sin((t * 46 - Math.abs(f) * 5) * Math.PI) > 0.55 ? 0.82 : 1, edge = 1 - Math.abs(f) * 0.22, tipC = 1 - Math.max(0, t - 0.75) * 0.6;
+        const v = stripe * edge * tipC; col.push(v, v, v);
+      }
+    }
+    for (let i = 0; i < segs; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = this.mesh(g, mat);
+    if (quillMat) this.tendril(points, width * 0.09, width * 0.015, quillMat, { segs: 16, radial: 6, taper: 1.0 });
+    return m;
   }
 
   // row of cone teeth hanging from points along a jaw line
@@ -768,6 +805,13 @@ export class ShipKit {
   }
   sculptMat(roughness = 0.6, metalness = 0.1, extra = {}) {
     return this.track(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness, envMapIntensity: 0.8, ...extra }));
+  }
+  // tooth enamel: vertex-coloured (pair with tendril/fangs gradients), a wet clearcoat, a faint warm
+  // sheen, and a little back-scatter so a backlit fang glows at its thin tip instead of reading as
+  // flat white plastic
+  enamelMat({ roughness = 0.3, clearcoat = 0.6, clearcoatRoughness = 0.18, translucency = 0.35 } = {}) {
+    const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness: 0, clearcoat, clearcoatRoughness, sheen: 0.25, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xfff0d8), envMapIntensity: 1.0 });
+    return this.track(translucent(m, translucency));
   }
   // keratin (beaks, horns, claws): vertex-coloured sculpt with a thin, slightly rough clearcoat so it
   // takes a soft sheen instead of reading as unglazed clay; growth ridges come from the sculpt itself

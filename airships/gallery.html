@@ -41,10 +41,10 @@ const notes = {
   dauntless: 'Batten-fin clipper: fan-wing fins, glass canopy, brass rail work.',
   trident: 'Magipunk lugger: curved forged trident blade, peaked white lug and cloth under-sails with red sigils.',
   manta: 'Avian barge: sculpted hook-beak, modelled tapestry bands and fringe, one huge swept wing.',
-  ashdhow: 'Ragged junk-schooner: swan-neck prow, crab-claw crescent sails rising to tall pointed peaks.',
+  ashdhow: 'Ragged junk-schooner: swan-neck prow, crab-claw crescent sails, spiked stern and low outrigger floats.',
   dragon: 'Dragon-prow corsair: plated skull, riveted armour belts, shredded tar-black sails.',
   shark: 'Shark-jaw brig: plated skull and jaw with fangs, membrane oar wings, junk sails.',
-  raider: 'Split-hull truss raider: exposed frame, crimson triangle, spiked fins.',
+  raider: 'Split-hull truss raider: black-and-red riveted truss, grimy crimson sail with a flaked skull, iron spike fins.',
 };
 const root = document.getElementById('roster');
 for (const s of SHIPS) {
@@ -66,7 +66,7 @@ for (const s of SHIPS) {
   body.className = 'body';
   const h = document.createElement('h2'); h.textContent = s.name;
   const arch = document.createElement('div'); arch.className = 'arch'; arch.textContent = s.archetype;
-  const p = document.createElement('p'); p.textContent = notes[s.id] || s.credit || '';
+  const p = document.createElement('p'); p.textContent = s.note || notes[s.id] || s.credit || '';
   const a = document.createElement('a'); a.href = `./?ship=${s.id}`; a.textContent = 'Open in the wind tunnel →';
   body.append(h, arch, p, a);
   card.append(pair, body);

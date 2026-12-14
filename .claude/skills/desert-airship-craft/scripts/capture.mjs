@@ -13,7 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith('--') ? [...a, [v.slice(2), arr[i + 1] && !arr[i + 1].startsWith('--') ? arr[i + 1] : true]] : a), []));
-const base = args.base || 'http://127.0.0.1:5317/airships/';
+// --base, else PORT (the same variable serve.mjs reads), so a second app on another port is never gated by mistake
+const base = args.base || `http://127.0.0.1:${process.env.PORT || 5317}/airships/`;
 const out = args.out || './renders';
 const [W, H] = String(args.size || '1440x900').split('x').map(Number);
 const chromePaths = [args.chrome, process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].filter(Boolean);
@@ -27,7 +28,7 @@ if (args.jobs) jobs = JSON.parse(readFileSync(args.jobs, 'utf8'));
 else {
   const ships = String(args.ships || '').split(',').filter(Boolean);
   jobs = ships.flatMap((s) => [
-    ...(HERO ? [{ name: `${s}-hero`, query: `ship=${s}&manual=1&wind=1&speed=12&gust=0.3&warm=320&flow=1&hud=0&dof=1&hero=1`, size: [1440, 1440], eval: `__hero()` }] : []),
+    ...(HERO ? [{ name: `${s}-hero`, query: `ship=${s}&manual=1&wind=1&speed=12&gust=0.3&warm=320&flow=0&hud=0&dof=1&hero=1`, size: [1440, 1440], eval: `__hero()` }] : []),
     { name: `${s}-wind-off`, query: `ship=${s}&manual=1&wind=0&warm=240&flow=0` },
     { name: `${s}-wind-on`, query: `ship=${s}&manual=1&wind=1&speed=16&gust=0.35&warm=420&flow=1` },
     ...(args.stress ? [{ name: `${s}-stress`, query: `ship=${s}&manual=1&wind=1&speed=35&gust=1&warm=300&flow=0`,
