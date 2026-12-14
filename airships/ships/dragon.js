@@ -140,7 +140,7 @@ export default {
     k.fangs(lo, lo.map(() => [0, 1, 0.34]), { len: 1.85, r: 0.3, bend: 0.4, spread: 0.5, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 22 });
     k.fangs(beard, beard.map((p) => [p.x * 0.25, -1, 0.75]), { len: 1.7, r: 0.3, bend: 0.3, spread: 0.6, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 23 });
     k.both((s) => k.eyeball([s * 1.62, 2.32, 13.75], [s, 0.1, 0.35], 0.4, 0xff5a2a, { rim: horn, glow: 1.6 }));
-    k.spar([0, 1.25, 23.8], [0, 1.9, 31], 0.12, 0.04, iron);
+    const jibEnd = k.bowsprit([0, 1.3, 22.6], [0, 2.1, 28.6], { r0: 0.24, r1: 0.12, mat: spar, bandMat: iron, jib: 0.42, striker: 0.32 });
 
     // deck clutter: plated crates, coils, two deck guns
     const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
@@ -160,16 +160,18 @@ export default {
     const fs = quadSail(k, {
       name: 'fore sail', brace: -0.45, tack: [0, 4.4, 3.4], clew: [0, 5.0, -9], peak: [0, 19.4, -12], head: [0, 20.2, -2.6],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 12, nv: 13, battens: 7, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03, boltRope: ['luff', 'foot'],
-      mask: tatter({ seed: 91, leech: 0.16, foot: 0.1, freq: 7, shred: { n: 7, depth: 0.36 }, holes: [[0.55, 0.55, 0.08], [0.3, 0.3, 0.05], [0.75, 0.8, 0.04], [0.42, 0.72, 0.03]] }),
+      mask: tatter({ seed: 91, leech: 0.05, foot: 0.1, freq: 7, shred: { n: 9, depth: 0.42, gap: 0.8, taper: 0.7, ragged: 0.22 }, holes: [[0.55, 0.55, 0.08], [0.3, 0.3, 0.05], [0.75, 0.8, 0.04], [0.42, 0.72, 0.03]] }),
       cloth: black(92), sparMat: spar, sparR: 0.12, headSpar: true,
     });
     const ms = quadSail(k, {
       name: 'main sail', brace: -0.5, tack: [0, 4.4, -5.6], clew: [0, 5.2, -23], peak: [0, 28.4, -28], head: [0, 29.0, -16.4],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 13, nv: 14, battens: 8, battenK: 0.5, pins: { luff: 1, head: 1 }, slack: 1.03, boltRope: ['luff', 'foot'],
-      mask: tatter({ seed: 93, leech: 0.14, foot: 0.1, freq: 8, shred: { n: 8, depth: 0.34 }, holes: [[0.62, 0.6, 0.08], [0.4, 0.82, 0.05], [0.82, 0.35, 0.05], [0.25, 0.5, 0.03]] }),
+      mask: tatter({ seed: 93, leech: 0.05, foot: 0.1, freq: 8, shred: { n: 10, depth: 0.4, gap: 0.8, taper: 0.7, ragged: 0.22 }, holes: [[0.62, 0.6, 0.08], [0.4, 0.82, 0.05], [0.82, 0.35, 0.05], [0.25, 0.5, 0.03]] }),
       cloth: { ...black(94), patches: [{ u: 0.5, v: 0.5, w: 0.3, h: 0.22, color: 0x3b3d35 }, { u: 0.14, v: 0.72, w: 0.16, h: 0.14, color: 0x33352e }] }, sparMat: spar, sparR: 0.13, headSpar: true,
     });
     
+    k.helm([0, 3.3, -9.6], { r: 0.7, mat: spar, trim: iron, post: 1.0 });
+
     // ventral fin-masts
     k.spar([0, -2.0, 1], [0, -15, -9], 0.2, 0.08, spar);
     k.spar([0, -1.8, -6], [0, -11.5, -17], 0.18, 0.08, spar);
@@ -183,7 +185,7 @@ export default {
       camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 11, battens: 5, battenK: 0.55, pins: { luff: 1, foot: 1 }, boltRope: ['luff', 'foot'],
       mask: tatter({ seed: 97, leech: 0.16, freq: 6, shred: { n: 5, depth: 0.42 } }), cloth: black(98), sparMat: spar, sparR: 0.1,
     });
-    k.rope(main[1], [0, 2.4, 22]); k.rope(fore[1], [0, 2.2, 24]);
+    k.rope(main[1], [0, 2.4, 22]); k.rope(fore[1], jibEnd);
     k.rope(main[1], [3, 1.6, -8]); k.rope(main[1], [-3, 1.6, -8]);
     k.rope(main[1], { m: ms, i: ms.nu, j: ms.nv });
     // ribbed frames across the two big triangular working sails: tapered spars plus edge ropes
