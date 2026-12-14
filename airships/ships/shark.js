@@ -176,6 +176,8 @@ export default {
     k.lathe([[0, 0], [0.9, 0], [0.95, 0.3], [0.8, 0.7], [0.5, 1]], [0, 0.45, 11.6], [0, 0.45, 13.4], gun, 18);
     k.both((s) => k.mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), gold, { pos: [s * 0.42, 0.45, 19.3] }));
 
+    k.helm([0, 3.4, -6.6], { r: 0.7, mat: spar, trim: gold, post: 1.0 });
+
     // deck clutter: cargo, hawser coils, a bow swivel gun, hatch grating
     const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
     for (const [t, s, w] of [[0.30, 0.22, 1.1], [0.36, 0.26, 0.85], [0.33, 0.24, 0.7], [0.40, 0.28, 0.8], [0.62, 0.78, 1.1], [0.58, 0.74, 0.9], [0.66, 0.80, 0.85], [0.52, 0.74, 0.9], [0.70, 0.22, 0.9], [0.26, 0.24, 0.8], [0.45, 0.80, 0.65], [0.75, 0.24, 0.6]])

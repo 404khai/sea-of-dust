@@ -15,7 +15,10 @@ export function tatter({ seed = 1, leech = 0, foot = 0, head = 0, freq = 9, hole
       // wedge-shaped rips: each strip's gap widens toward the edge, so the leech hangs in tapering tongues
       const f = v * shred.n + 0.6 * smoothNoise1(u * 5, seed + 5), k = Math.floor(f), fr = f - k;
       const dep = shred.depth * (0.3 + 0.7 * hashNoise(k, seed + 17)), into = (u - (1 - dep)) / dep;
-      const g = (shred.gap ?? 0.35) * (0.5 + hashNoise(k, seed + 29)) * into;
+      // taper > 0 narrows each tongue to a point; ragged frays the tongue edges at fine scale
+      const into2 = shred.taper ? Math.pow(Math.max(0, into), 1 - shred.taper * 0.5) : into;
+      const rag = shred.ragged ? shred.ragged * (smoothNoise1(u * 38 + k * 3.1, seed + 41) - 0.5) * Math.max(0, into) : 0;
+      const g = (shred.gap ?? 0.35) * (0.5 + hashNoise(k, seed + 29)) * into2 + rag;
       if (into > 0 && (fr < g * 0.5 || fr > 1 - g * 0.5)) return 0;
     }
     if (crescent > 0) { u = u / Math.max(0.05, 1 - crescent * Math.sin(Math.PI * v)); if (u > 1) return 0; }

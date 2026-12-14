@@ -957,7 +957,7 @@ export class ShipKit {
     this.spar(sTop, sBot, r1 * 0.6, r1 * 0.4, band, 8);
     this.rope(jb1, sBot, { color: ropeColor, slack: 1.004, block: false });
     this.rope(T, sBot, { color: ropeColor, slack: 1.004, block: false });
-    this.both((s2) => this.rope(sBot, B.clone().addScaledVector(side, s2 * r0 * 4).addScaledVector(UP, -r0), { color: ropeColor, slack: 1.01, block: false }));
+    this.both((s2) => this.rope(sBot, B.clone().addScaledVector(side, s2 * r0 * 4).addScaledVector(UP, -r0), { color: ropeColor, slack: 1.002, block: false }));
     if (stem) this.rope(B.clone().addScaledVector(D, 0.75), V(stem), { color: ropeColor, slack: 1.004, radius: 0.06, block: false });
     return jb1;
   }

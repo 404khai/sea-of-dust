@@ -44,6 +44,7 @@ export default {
       ],
       weatherOpts: { dust: 0.25, grime: 0.5 },
     });
+    k.helm([0, 2.03, -12.5], { r: 0.6, mat: spar, trim: hull, post: 1.0 });
     // hooked prow and the stern overhang spars
     k.sculpt('prow', k.sculptMat(0.8, 0.05), { pos: [0, 0, 2.4] });
     k.both((s) => k.tube([[s * 0.6, 1.0, -16], [s * 0.9, 0.6, -20], [s * 1.1, 0.3, -24.5]], 0.14, spar));
