@@ -193,11 +193,13 @@ export class ShipKit {
     for (const m of meshes) { const pos = m.geometry.attributes.position, st = Math.max(1, Math.floor(pos.count / 400)); for (let i = 0; i < pos.count; i += st) pts.push(this.root.worldToLocal(p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)).clone()); }
     const far = Math.max(...pts.map((q) => q.dot(D)));
     const low = pts.filter((q) => q.dot(D) > far - 0.15), st = Math.max(1, Math.floor(low.length / 24));
-    const ds = [], skipAll = [...meshes, ...(this._seated || [])]; // seat on structure, never on other loose fittings
-    for (let i = 0; i < low.length; i += st) { const h = this.surfaceHit(low[i], D, { max, skip: skipAll, double: true }); if (h) ds.push(h.d); }
-    if (!ds.length) return 0;
-    // all clear of the surface: drop by the nearest; all buried: back out by the shallowest; mixed: it already touches
-    const lo = Math.min(...ds), hi = Math.max(...ds), gap = lo > 0.004 ? lo : hi < -0.004 && hi > -0.25 ? hi : 0;
+    const skipAll = [...meshes, ...(this._seated || [])]; // seat on structure, never on other loose fittings
+    const cast = (back) => { const ds = []; for (let i = 0; i < low.length; i += st) { const h = this.surfaceHit(low[i], D, { max, back, skip: skipAll, double: true }); if (h) ds.push(h.d); } return ds; };
+    // clear of the surface: drop by the nearest hit; buried (every ray starts inside): back out by the shallowest
+    let gap = 0;
+    const near = cast(0.02);
+    if (near.length && Math.min(...near) > 0.004) gap = Math.min(...near);
+    else { const deep = cast(0.3); if (deep.length === Math.ceil(low.length / st) && Math.max(...deep) < -0.004 && Math.max(...deep) > -0.25) gap = Math.max(...deep); }
     if (!gap) return 0;
     const Dw = D.clone().transformDirection(this.root.matrixWorld);
     for (const o of parts) { const w = o.getWorldPosition(new THREE.Vector3()).addScaledVector(Dw, gap + embed); o.position.copy(o.parent.worldToLocal(w)); }
@@ -430,15 +432,21 @@ export class ShipKit {
     const im = new THREE.InstancedMesh(this._rivetGeo, mat, n);
     const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(), q = new THREE.Quaternion();
     const R = rng(n * 17 + 3);
+    // rivets sit on the built shell (lapped strakes stand proud of the analytic surface), not on H.at
+    const rc = new THREE.Raycaster(), shell = H.shell, side = shell?.material.side;
+    if (shell) { shell.updateMatrixWorld(true); shell.material.side = THREE.DoubleSide; }
     for (let i = 0; i < n; i++) {
       const t = t0 + ((t1 - t0) * i) / (n - 1);
       const nn = H.normalAt(t, s);
       q.setFromUnitVectors(UP, nn);
       const k = 0.7 + R() * 0.6;
       sc.set(r * k, r * k * (0.5 + R() * 0.6), r * k);
-      m4.compose(H.at(t, s), q, sc);
+      let at = H.at(t, s);
+      if (shell) { rc.set(shell.localToWorld(at.clone().addScaledVector(nn, 0.4)), nn.clone().negate()); rc.far = 0.8; const h = rc.intersectObject(shell, false)[0]; if (h) at = shell.worldToLocal(h.point.clone()); }
+      m4.compose(at, q, sc);
       im.setMatrixAt(i, m4);
     }
+    if (shell) shell.material.side = side;
     im.castShadow = false;
     im.userData.src = traceSrc(); this.root.add(im);
     return im;
@@ -515,10 +523,10 @@ export class ShipKit {
     let disc; this.seat(this.record(() => (disc = this._porthole(pos, normal, r, color, opts))), V(normal).negate(), { max: 0.6 });
     return disc;
   }
-  _porthole(pos, normal, r, color, { rim = null, light = false, glass = false } = {}) {
+  _porthole(pos, normal, r, color, { rim = null, light = false, glass = false, glow = 2.2 } = {}) {
     const n = V(normal).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-    const disc = this.mesh(new THREE.CircleGeometry(r, 36), this._glowMat(color));
+    const disc = this.mesh(new THREE.CircleGeometry(r, 36), this._glowMat(color, glow));
     disc.position.copy(V(pos)).addScaledVector(n, 0.03); disc.quaternion.copy(q); disc.castShadow = false;
     if (rim) { const t = this.mesh(new THREE.TorusGeometry(r * 1.05, r * 0.18, 10, 36), rim); t.position.copy(disc.position); t.quaternion.copy(q); }
     if (glass) {
@@ -531,7 +539,7 @@ export class ShipKit {
       const g = this.mesh(new THREE.CircleGeometry(r * 0.86, 32), pane);
       g.position.copy(V(pos)).addScaledVector(n, 0.05); g.quaternion.copy(q); g.castShadow = false;
       const hl = this.mesh(new THREE.PlaneGeometry(r * 0.5, r * 0.22), this._glowMat(0xdfeaf2));
-      hl.position.copy(V(pos)).addScaledVector(n, 0.058).addScaledVector(new THREE.Vector3(0, 1, 0), r * 0.34); hl.quaternion.copy(q); hl.castShadow = false;
+      hl.position.copy(V(pos)).addScaledVector(n, 0.058).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(q), r * 0.34); hl.quaternion.copy(q); hl.castShadow = false;
     }
     if (light && this.lights.length < 4) {
       const L = new THREE.PointLight(color, 6, r * 14, 2);
@@ -540,10 +548,11 @@ export class ShipKit {
     }
     return disc;
   }
-  _glowMat(color) {
+  _glowMat(color, intensity = 2.2) {
     this._glows ??= new Map();
-    if (!this._glows.has(color)) this._glows.set(color, this.glow(color));
-    return this._glows.get(color);
+    const key = `${color}:${intensity}`;
+    if (!this._glows.has(key)) this._glows.set(key, this.glow(color, intensity));
+    return this._glows.get(key);
   }
   // instanced bolt heads at surface points (from hull samplers or sculpt probes), domed along normals
   studs(points, normals, r, mat, { jitter = 0.3 } = {}) {
@@ -863,10 +872,10 @@ export class ShipKit {
     return this.tube(pts, r, mat, { segs: n * 2, radial: 5 });
   }
   // Hanging lantern: lathe cage + glowing core + hook.
-  lantern(pos, mat, color = 0xffc85a, s = 1, hook = true) {
+  lantern(pos, mat, color = 0xffc85a, s = 1, hook = true, glow = 2.2) {
     const P = V(pos), up = (y) => P.clone().add(new THREE.Vector3(0, y * s, 0));
     const own = this.record(() => {
-    this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color), 20);
+    this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color, glow), 20);
     this.lathe([[0, 0], [0.22, 0], [0.24, 0.3], [0.1, 0.8], [0.03, 1]].map(([r, y]) => [r * s, y]), up(0.6), up(0.85), mat, 24);
     this.lathe([[0, 0], [0.22, 0], [0.2, 0.6], [0, 1]].map(([r, y]) => [r * s, y]), up(0.12), up(0), mat, 10);
     });

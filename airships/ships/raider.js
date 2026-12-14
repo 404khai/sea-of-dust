@@ -1,8 +1,9 @@
 import { quadSail, tatter } from '../engine/sails.js';
 
 // Split-hull harpoon raider after the untitled crimson-sail sketch.
-// Read: a tall boxy fore-hull and a long low aft-hull, both rust-red plate with big amber
-// portholes, bridged by an exposed timber lattice truss; one colossal patchwork crimson
+// Read: two long, low, knife-ended hulls (the fore-hull sweeping up to a spike bow, the aft-hull
+// drawn into a needle tail with jagged keel teeth), raked low superstructure, rust-red plate with
+// glazed amber portholes, bridged by an exposed iron lattice truss; one colossal patchwork crimson
 // triangular sail with a white skull and ochre patches running from the masthead to the aft
 // tail; a narrow fore sail; lantern booms over the bow; spiky fins everywhere; a long red streamer.
 const skull = (g, w, h) => {
@@ -25,7 +26,7 @@ export default {
   archetype: 'Split-hull truss raider',
   credit: 'after an untitled sketch',
   reference: '../references/_ - 2026-12-14T094226.520.jpeg',
-  length: 44,
+  length: 62,
   com: [0, 0, -3],
   view: { az: 78, el: 10, dist: 100, target: [0, 5, -4] },
   build(k, THREE) {
@@ -38,41 +39,50 @@ export default {
     const iron = k.metal(0x3a3430, { roughness: 0.5, metalness: 0.7 });
     const brass = k.brass(0xc49a50);
 
-    // fore-hull: tall, boxy, high on the truss
+    // fore-hull: long, low and knife-bowed, sheer sweeping up into a spike at the stem; tumblehome
+    // pulls the topsides in so the section reads as an angled wedge rather than a pod
     const H = k.hull({
-      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.12, crown: 0.02, seed: 13, seams: 3.0, seamDepth: 0.05,
-      rivets: { s: [0.05, 0.16, 0.3], spacing: 0.55, r: 0.06, mat: iron },
+      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.1, crown: 0.02, seed: 13, seams: 3.0, seamDepth: 0.05,
+      rivets: { s: [0.05, 0.16, 0.3], spacing: 0.55, r: 0.06, mat: iron }, sheer: [0.05, 0.7], tumble: 0.18,
       stations: [
-        { z: 2, hw: 2.4, top: 6.0, bot: 0.6, vee: 0.6, wall: 0.6 },
-        { z: 7, hw: 2.8, top: 6.2, bot: 0.0, vee: 0.6, wall: 0.6 },
-        { z: 13, hw: 2.4, top: 6.0, bot: 0.8, vee: 0.8, wall: 0.7 },
-        { z: 17.5, hw: 0.9, top: 5.8, bot: 3.2 },
-        { z: 19, hw: 0.15, top: 5.6, bot: 4.8 },
+        { z: -0.5, hw: 1.9, top: 4.9, bot: 0.7, vee: 0.6, wall: 0.6 },
+        { z: 5, hw: 2.3, top: 5.0, bot: 0.4, vee: 0.7, wall: 0.6 },
+        { z: 11, hw: 2.1, top: 4.9, bot: 0.9, vee: 0.9, wall: 0.7 },
+        { z: 17, hw: 1.35, top: 4.8, bot: 2.0, vee: 1.0 },
+        { z: 22.5, hw: 0.55, top: 4.7, bot: 3.4 },
+        { z: 27, hw: 0.08, top: 4.7, bot: 4.4 },
       ],
       weatherOpts: { dust: 0.3, grime: 0.4 },
     });
-    // aft-hull: long and low, tapering into a spiked tail
-    k.hull({
-      mat: rust, deckMat: deck, plank: 5, keel: iron, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.12, crown: 0.02, seed: 14,
-      rivets: { s: [0.05, 0.2, 0.33], spacing: 0.55, r: 0.06, mat: iron },
+    // aft-hull: longer still and lower, drawn out into a needle tail
+    const A = k.hull({
+      mat: rust, deckMat: deck, plank: 5, keel: iron, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.1, crown: 0.02, seed: 14,
+      rivets: { s: [0.05, 0.2, 0.33], spacing: 0.55, r: 0.06, mat: iron }, sheer: [0.7, 0.05], tumble: 0.15,
       stations: [
-        { z: -27, hw: 0.2, top: -0.6, bot: -1.4 },
-        { z: -22, hw: 1.6, top: 0.2, bot: -2.6, vee: 1.2 },
-        { z: -14, hw: 2.6, top: 0.6, bot: -3.8, vee: 0.9 },
-        { z: -6, hw: 2.7, top: 0.6, bot: -3.6, vee: 0.9 },
-        { z: -2.5, hw: 2.2, top: 0.6, bot: -2.4 },
+        { z: -35, hw: 0.1, top: 0.5, bot: 0.1 },
+        { z: -29, hw: 0.95, top: 0.5, bot: -1.2, vee: 1.2 },
+        { z: -21, hw: 2.15, top: 0.6, bot: -2.7, vee: 1.0 },
+        { z: -12, hw: 2.45, top: 0.6, bot: -3.0, vee: 0.9 },
+        { z: -5, hw: 2.25, top: 0.6, bot: -2.5, vee: 0.9 },
+        { z: -2, hw: 1.85, top: 0.6, bot: -1.6 },
       ],
       weatherOpts: { dust: 0.3, grime: 0.4 },
     });
-    k.cabin({ profile: [[2.4, 6.0], [7.0, 6.0], [7.0, 7.6], [6.2, 8.3], [3.0, 8.3], [2.4, 7.8]], width: 4.6, mat: rust, trim: iron, bevel: 0.15 });
-    k.cabin({ profile: [[-12.2, 0.5], [-6.8, 0.5], [-6.8, 2.2], [-7.4, 2.7], [-11.6, 2.7], [-12.2, 2.2]], width: 3.4, mat: rust, trim: iron, bevel: 0.14 });
-    k.both((s) => { k.pane([s * 2.32, 7.2, 4.7], [s, 0, 0], 0.8, 0.6, 0xffc455, iron); k.pane([s * 1.72, 1.6, -9.5], [s, 0, 0], 0.9, 0.6, 0xffc455, iron); });
+    k.railOn(H, iron, 0.75, { t0: 0.04, t1: 0.82, spacing: 1.2 });
+    k.railOn(A, iron, 0.7, { t0: 0.14, t1: 0.96, spacing: 1.2 });
+    // low, raked superstructure: a long wedge deckhouse with a stepped wheelhouse on the fore-hull,
+    // a flat raked casemate aft; every face is angled so nothing reads as a box
+    k.cabin({ profile: [[0.6, 4.8], [12.4, 4.8], [10.6, 5.75], [2.6, 5.95], [1.0, 5.5]], width: 2.9, mat: rust, trim: iron, bevel: 0.16 });
+    k.cabin({ profile: [[3.2, 5.8], [8.8, 5.8], [7.7, 6.65], [4.1, 6.75], [3.5, 6.4]], width: 1.9, mat: rust, trim: iron, bevel: 0.12 });
+    k.cabin({ profile: [[-17.5, 0.5], [-6.0, 0.5], [-7.6, 1.45], [-15.4, 1.6], [-17.6, 1.05]], width: 3.0, mat: rust, trim: iron, bevel: 0.14 });
+    const amber = 0xc8721e;
     k.both((s) => {
-      for (const [y, z] of [[3.4, 15], [3.4, 11.4], [3.4, 7.8], [1.6, 9.6]]) k.porthole([s * (y > 3 ? 2.62 : 2.75), y, z], [s, 0, 0.15], 0.62, 0xffc455, { rim: brass, light: s > 0 && z === 11.4 });
-      k.porthole([s * 2.74, -2.0, -11.5], [s, -0.3, 0], 1.25, 0xffc455, { rim: brass, light: s > 0 });
-      for (let z = 3; z <= 16; z += 1.3) k.box([0.1, 1.0, 0.1], [s * 2.3, 6.8, z], iron);
-      k.tube([[s * 2.2, 7.3, 2.4], [s * 2.5, 7.3, 9], [s * 1.6, 7.0, 16.5]], 0.06, iron);
-      for (let z = -21; z <= -3; z += 1.3) k.box([0.1, 1.0, 0.1], [s * 2.2, 1.1, z], iron);
+      for (const z of [3.4, 5.2, 7.0, 8.8]) k.pane([s * 1.62, 5.3, z], [s, 0, 0], 0.55, 0.24, amber, iron, { mullions: false });
+      for (const z of [4.6, 6.2]) k.pane([s * 1.12, 6.25, z], [s, 0, 0], 0.5, 0.2, amber, iron, { mullions: false });
+      for (const z of [-15.5, -13.5, -11.5, -9.5]) k.pane([s * 1.62, 1.0, z], [s, 0, 0], 0.55, 0.22, amber, iron, { mullions: false });
+      // hull portholes: dark glazed, a low warm glow behind the glass
+      for (const t of [0.3, 0.45, 0.6]) { const sr = s > 0 ? 0.2 : 0.8, n = H.normalAt(t, sr); k.porthole(H.at(t, sr).addScaledVector(n, 0.15), n, 0.42, amber, { rim: brass, glass: true, glow: 1.4, light: s > 0 && t === 0.45 }); }
+      { const sr = s > 0 ? 0.24 : 0.76, n = A.normalAt(0.42, sr); k.porthole(A.at(0.42, sr).addScaledVector(n, 0.15), n, 1.0, amber, { rim: brass, glass: true, glow: 1.4, light: s > 0 }); }
     });
 
     // lattice truss joining the two hulls: black iron chords, dark-red diagonals, riveted gussets
@@ -92,9 +102,9 @@ export default {
 
     k.studs(bolts, boltN, 0.07, frameBlack);
 
-    for (const [t, s, w] of [[0.34, 0.12, 0.6], [0.40, 0.14, 0.5], [0.62, 0.88, 0.7]])
-      k.crate([H.at(t, s).x, H.at(t, s).y + w * 0.5, H.at(t, s).z], [w, w * 0.75, w], timber, iron, [0, (t * 7) % 0.4 - 0.2, 0]);
-    k.coil([H.at(0.5, 0.1).x, H.at(0.5, 0.1).y + 0.04, H.at(0.5, 0.1).z], 0.36, k.cordage(), 3);
+    for (const [t, x, w] of [[0.66, 0.9, 0.6], [0.7, -0.8, 0.5], [0.12, -1.1, 0.55]])
+      k.crate([x, H.at(t, 0).y + w * 0.5, H.at(t, 0).z], [w, w * 0.75, w], timber, iron, [0, (t * 7) % 0.4 - 0.2, 0]);
+    for (const [t, x] of [[0.3, 1.2], [0.62, -1.3]]) k.coil([x, A.at(t, 0).y + 0.05, A.at(t, 0).z], 0.36, k.cordage(), 3);
 
     // spiky fins (rigid plate)
     // swept spike fins: solid tapered blades from the base chord (pts[0] -> pts[1] along xAxis) to the tip pts[2]
@@ -104,16 +114,20 @@ export default {
       const lead = at(pts[1]), trail = at(pts[0]), tip = at(pts[2]), chord = lead.distanceTo(trail);
       k.fin({ root: lead.clone().lerp(trail, 0.02).toArray(), tip: tip.toArray(), dir: trail.clone().sub(lead).toArray(), chord: (v) => chord * (1 - v) ** 1.15 + 0.08, thick: 0.08, camber: 0.03, bend: Y.clone().multiplyScalar(0.25).add(X.clone().multiplyScalar(-0.3)).toArray(), tipRound: 0.08, nu: 14, nv: 16, mat: fin });
     };
-    spike([0, 8.0, 6], [0, 0, 1], [0, 1, 0], [[-2, 0], [3, 0], [-4, 4.5]]);
-    spike([0, 6.0, 14], [0, 0, 1], [0, 1, 0], [[-2, 0], [2, 0], [-3, 3.5]]);
-    spike([0, 0.4, 9], [0, 0, 1], [0, 1, 0], [[-3, 0], [3, 0], [-7, -6.5]]);
-    spike([0, -3.4, -13], [0, 0, 1], [0, 1, 0], [[-3, 0], [4, 0], [-8, -5]]);
-    spike([0, -1.2, -24], [0, 0, 1], [0, 1, 0], [[0, 0], [3, 0], [-5, -2.5]]);
+    spike([0, 6.6, 5.6], [0, 0, 1], [0, 1, 0], [[-2.2, 0], [2.8, 0], [-4.6, 4.2]]);
+    spike([0, 4.85, 17.5], [0, 0, 1], [0, 1, 0], [[-2, 0], [2.2, 0], [-3.4, 3.2]]);
+    spike([0, 0.9, 9], [0, 0, 1], [0, 1, 0], [[-3.5, 0], [3, 0], [-8, -6.2]]);
+    spike([0, -2.7, -13], [0, 0, 1], [0, 1, 0], [[-3.5, 0], [4, 0], [-9, -4.8]]);
+    spike([0, -0.2, -30], [0, 0, 1], [0, 1, 0], [[-1, 0], [3, 0], [-6.5, -2.4]]);
     k.both((s) => {
-      spike([s * 2.6, -1.4, -16], [0, 0, 1], [s * 0.85, -0.5, 0], [[-2.5, 0], [3, 0], [-6.5, 3.5]]);
-      spike([s * 2.4, 2.0, 12], [0, 0, 1], [s * 0.85, -0.45, 0], [[-2.5, 0], [2.5, 0], [-5.5, 3.5]]);
-      for (let z = -24; z < -16; z += 1.6) k.cone(0.2, 1.4, [s * 1.4, -0.2, z], [s * 0.5, 0.4, -1], iron, 5);
+      const side = (p) => k.onSurface([s * 4, p[1], p[2]], [-s, 0, 0], 4).add(new THREE.Vector3(-s * 0.06, 0, 0)).toArray();
+      spike(side([0, -1.2, -16]), [0, 0, 1], [s * 0.85, -0.5, 0], [[-2.5, 0], [3, 0], [-7, 3.4]]);
+      spike(side([0, 2.0, 11]), [0, 0, 1], [s * 0.85, -0.45, 0], [[-2.5, 0], [2.5, 0], [-6, 3.2]]);
+      // serrated gunwale spikes along the aft-hull, raked aft
+      for (let t = 0.12; t < 0.5; t += 0.045) { const sr = s > 0 ? 0.03 : 0.97, n = A.normalAt(t, sr); k.cone(0.16, 1.0 + 0.5 * Math.abs(Math.sin(t * 41)), A.at(t, sr).addScaledVector(n, -0.05), n.clone().add(new THREE.Vector3(0, 0.6, -1.1)), iron, 5); }
     });
+    // jagged keel teeth under the aft-hull, as in the sketch
+    for (let t = 0.1; t < 0.85; t += 0.05) { const p = A.at(t, 0.5); k.cone(0.22, 0.8 + 0.6 * Math.abs(Math.sin(t * 29)), [p.x, p.y + 0.12, p.z], [0, -0.7, -1], fin, 4); }
 
     // mast, colossal crimson triangle, narrow fore sail
     const top = [0, 26, -1.5];
@@ -121,28 +135,29 @@ export default {
     // grimy, sun-rotted crimson: dark albedo, heavy staining and mottle, low translucency so the
     // backlight does not lift it to orange
     const crimson = { color: 0x741a14, seed: 151, seams: 7, seamAxis: 'u', stains: 0.85, mottle: 0.3, streaks: 1.2, wear: 4, fade: 0.06, translucency: 0.16, stencil: skull, edge: 0x3a0e0a,
-      patches: [{ u: 0.12, v: 0.78, w: 0.1, h: 0.1, color: 0xc49a3a }, { u: 0.55, v: 0.25, w: 0.12, h: 0.08, color: 0xb88a32 }, { u: 0.3, v: 0.12, w: 0.08, h: 0.12, color: 0x6e1a14 }] };
+      patches: [{ u: 0.12, v: 0.76, w: 0.11, h: 0.1, color: 0xa88a3c, blend: 0.35 }, { u: 0.55, v: 0.25, w: 0.13, h: 0.09, color: 0x9c7a34, blend: 0.35 }, { u: 0.3, v: 0.12, w: 0.08, h: 0.12, color: 0x5a1410, blend: 0.1 }, { u: 0.7, v: 0.55, w: 0.07, h: 0.1, color: 0x8e2a1c, blend: 0.2 }] };
     const main = quadSail(k, {
-      name: 'great sail', tack: [0, 3.4, -0.6], head: [0, 25.2, -1.4], peak: [0, 24.6, -2.6], clew: [0, -0.4, -26.5],
+      name: 'great sail', tack: [0, 3.4, -0.6], head: [0, 25.2, -1.4], peak: [0, 24.6, -2.6], clew: [0, 1.7, -30.5],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 14, nv: 14, pins: { luff: 1, foot: 0.35 }, slack: 1.025,
       mask: tatter({ seed: 155, foot: 0.13, freq: 16, leech: 0.035, holes: [[0.7, 0.3, 0.03], [0.82, 0.14, 0.025], [0.45, 0.62, 0.02]] }), cloth: crimson, sparMat: timber, sparR: 0.14, footSpar: true,
     });
-    k.spar([0, 6.6, 18.4], [0, 22, 1.5], 0.14, 0.08, timber);
+    k.spar([0, 4.6, 19.8], [0, 22, 1.5], 0.14, 0.08, timber);
     quadSail(k, {
-      name: 'fore sail', tack: [0, 7.4, 16.4], head: [0, 21.6, 1.8], peak: [0, 21.0, 1.0], clew: [0, 9.0, 6.5],
+      name: 'fore sail', tack: [0, 6.0, 18.3], head: [0, 21.6, 1.9], peak: [0, 21.0, 1.0], clew: [0, 8.2, 8.0],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 6, nv: 12, pins: { luff: 1 }, slack: 1.03,
-      mask: tatter({ seed: 157, leech: 0.12, freq: 8 }), cloth: { ...crimson, stencil: null, patches: [{ u: 0.2, v: 0.5, w: 0.5, h: 0.1, color: 0xc49a3a }], seed: 158 }, sparMat: timber, sparR: 0.08,
+      mask: tatter({ seed: 157, leech: 0.12, freq: 8 }), cloth: { ...crimson, stencil: null, patches: [{ u: 0.22, v: 0.52, w: 0.3, h: 0.09, color: 0xa88a3c, blend: 0.35 }, { u: 0.4, v: 0.22, w: 0.2, h: 0.08, color: 0x5a1410, blend: 0.1 }], seed: 158 }, sparMat: timber, sparR: 0.08,
     });
 
-    // lantern booms over the bow, rigging, streamer
+    // lantern booms raking far out over the bow; each lantern is a small caged lamp with a dim
+    // amber core (a warm glint under the bloom threshold, not a blown-out disc)
     k.both((s) => {
-      const tip = [s * 1.2, 11.5, 25];
-      k.spar([s * 0.6, 6.2, 16], tip, 0.12, 0.08, iron);
-      k.sphere(0.45, [tip[0], tip[1] - 0.7, tip[2]], k.glow(0xffc455, 2.6), [1, 1.3, 1], 10);
-      k.rope(tip, top); k.rope(tip, [s * 0.6, -1.4, -26.5]); k.rope(tip, [0, 3.4, 17]);
+      const tip = [s * 1.5, 10.6, 31];
+      k.spar([s * 0.45, 4.6, 19], tip, 0.12, 0.07, iron);
+      k.lantern([tip[0], tip[1] - 1.25, tip[2]], iron, amber, 1.15, true, 1.2);
+      k.rope(tip, top); k.rope(tip, [s * 0.8, 0.5, -30]); k.rope(tip, [0, 4.6, 26]);
     });
     k.rope(top, { m: main, i: main.nu, j: 0 });
-    k.rope(top, [2.6, 0.6, -18]); k.rope(top, [-2.6, 0.6, -18]);
+    k.rope(top, [2.1, 0.6, -18]); k.rope(top, [-2.1, 0.6, -18]);
     k.pennant(top, [0, 0.15, -1], 11, { color: 0x8a2018, stripe: 0x6e1a14, width: 1.3 });
   },
 };
