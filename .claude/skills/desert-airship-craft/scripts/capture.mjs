@@ -7,6 +7,7 @@
 //   node capture.mjs --base ... --out ... --jobs jobs.json      # [{ name, query, eval }]
 //   options: --chrome <path> --size 1440x900 --leak (also run window.__leakCheck) --hero (1440p 3/4 close-up per ship)
 //            --stress (35 m/s full gust, 180° reversal + gust front, 600 ticks; must stay NaN-free)
+//            --attach (on each wind-off job: every static part must touch the main body within 2 cm; see engine/attach.js)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +30,7 @@ else {
   const ships = String(args.ships || '').split(',').filter(Boolean);
   jobs = ships.flatMap((s) => [
     ...(HERO ? [{ name: `${s}-hero`, query: `ship=${s}&manual=1&wind=1&speed=12&gust=0.3&warm=320&flow=0&hud=0&dof=1&hero=1`, size: [1440, 1440], eval: `__hero()` }] : []),
-    { name: `${s}-wind-off`, query: `ship=${s}&manual=1&wind=0&warm=240&flow=0` },
+    { name: `${s}-wind-off`, query: `ship=${s}&manual=1&wind=0&warm=240&flow=0${args.attach ? '&attach=1' : ''}`, attach: !!args.attach },
     { name: `${s}-wind-on`, query: `ship=${s}&manual=1&wind=1&speed=16&gust=0.35&warm=420&flow=1` },
     ...(args.stress ? [{ name: `${s}-stress`, query: `ship=${s}&manual=1&wind=1&speed=35&gust=1&warm=300&flow=0`,
       eval: 'window.__setWind({ fromDeg: (window.__hub.wind.fromDeg + 180) % 360 }); window.__burst(1.5); window.__tick(600)' }] : []),
@@ -84,6 +85,8 @@ for (const job of jobs) {
   let tele = null;
   if (ready && job.eval) await evaluate(job.eval);
   if (ready) tele = await evaluate('JSON.stringify(window.__hub.telemetry())').then(JSON.parse);
+  let attach = null;
+  if (ready && job.attach) attach = await evaluate(`JSON.stringify(window.__detached({ tol: ${Number(args.tol) || 0.02} }))`).then(JSON.parse);
   await sleep(150);
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   const file = join(out, `${job.name}.png`);
@@ -92,10 +95,11 @@ for (const job of jobs) {
     .map((e) => e.params.exceptionDetails?.exception?.description || e.params.entry?.text || e.params.args?.map((a) => a.value).join(' '));
   const offHost = events.filter((e) => e.method === 'Network.requestWillBeSent').map((e) => e.params.request.url).filter((u) => /^https?:/.test(u) && new URL(u).host !== host);
   const bad = events.filter((e) => e.method === 'Network.responseReceived' && e.params.response.status >= 400).map((e) => `${e.params.response.status} ${e.params.response.url}`);
-  const failed = !ready || errors.length || offHost.length || bad.length || (tele && tele.clothNaN > 0);
+  const failed = !ready || errors.length || offHost.length || bad.length || (tele && tele.clothNaN > 0) || (attach && attach.detached.length > 0);
   if (failed) report.ok = false;
-  report.jobs.push({ name: job.name, file, ready, errors, offHost, bad, telemetry: tele });
-  console.log(`${failed ? 'FAIL' : 'ok  '} ${job.name}${tele ? ` lift=${(tele.liftN / 1000).toFixed(1)}kN drag=${(tele.dragN / 1000).toFixed(1)}kN heel=${tele.heelDeg.toFixed(1)}° billow=${tele.billowM.toFixed(2)}m nan=${tele.clothNaN}` : ''}${errors.length ? ' errors=' + errors.join(' | ') : ''}${bad.length ? ' http=' + bad.join(',') : ''}${offHost.length ? ' offhost=' + offHost.join(',') : ''}`);
+  report.jobs.push({ name: job.name, file, ready, errors, offHost, bad, telemetry: tele, attach });
+  console.log(`${failed ? 'FAIL' : 'ok  '} ${job.name}${tele ? ` lift=${(tele.liftN / 1000).toFixed(1)}kN drag=${(tele.dragN / 1000).toFixed(1)}kN heel=${tele.heelDeg.toFixed(1)}° billow=${tele.billowM.toFixed(2)}m nan=${tele.clothNaN}` : ''}${errors.length ? ' errors=' + errors.join(' | ') : ''}${bad.length ? ' http=' + bad.join(',') : ''}${offHost.length ? ' offhost=' + offHost.join(',') : ''}${attach ? ` parts=${attach.parts} detached=${attach.detached.length}` : ''}`);
+  for (const d of attach?.detached || []) console.log(`     detached ${d.parts} part(s) gap≈${d.gapM}m at [${d.center}] size [${d.size}] ${d.kinds.join('/')} ${d.src.join(' ; ')}`);
 }
 if (args.leak) {
   const r = await evaluate('JSON.stringify(window.__leakCheck(6))').then(JSON.parse);

@@ -12,11 +12,13 @@ import { FlowViz } from './engine/flow.js';
 import { sandTexture, heightToNormal } from './engine/textures.js';
 import { SHIPS } from './ships/index.js';
 import { loadBakes } from './engine/bakes.js';
+import { detachedParts } from './engine/attach.js';
 
 const params = new URLSearchParams(location.search);
 const num = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
 const flag = (k, d) => (params.has(k) ? params.get(k) !== '0' : d);
 const MANUAL = flag('manual', false);
+globalThis.__TRACE_PARTS = flag('attach', false);
 const DT = 1 / 60;
 
 // ---------- renderer, scene, lighting
@@ -510,6 +512,7 @@ window.__setShip = (id) => { loadShip(id); renderFrame(); return id; };
 window.__burst = (s = 1) => wind.burst(s);
 window.__blow = (o) => { if (!o) { wind.blower.active = false; return; } Object.assign(wind.blower, o, { active: true }); };
 window.__view = (o) => { frameCamera({ view: { ...ship.def.view, ...o } }); renderFrame(); };
+window.__detached = (o) => detachedParts(ship.root, o);
 window.__leakCheck = (cycles = 6) => {
   const ids = SHIPS.map((s) => s.id), start = ship.def.id;
   loadShip(start); renderFrame();

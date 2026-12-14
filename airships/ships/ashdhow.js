@@ -29,7 +29,7 @@ export default {
       return { sdf: f, bounds: [[-1.4, 0.6, 15.2], [1.4, 12.6, 21.0]], cell: 0.028, smooth: 6 };
     },
   },
-  build(k) {
+  build(k, THREE) {
     const hull = k.wood(0x2a2827, { seed: 51, planks: 7, tar: 0.25 });
     const deck = k.wood(0x3e3a36, { seed: 52, planks: 12 });
     const spar = k.wood(0x1c1a19, { seed: 53 });
@@ -68,7 +68,13 @@ export default {
       k.tendril([[s * 3.4, -2.0, -20.9], [s * 3.4, -0.9, -22.9], [s * 3.3, 0.5, -24.0]], 0.1, 0.012, bone, { segs: 12, radial: 6 });
       for (const z of [-11, 0, 9]) k.tube([[s * 1.8, 0.2, z], [s * 2.9, -1.2, z], [s * 3.4, -2.95, z]], 0.12, spar, { segs: 12, radial: 6 });
     });
-    k.both((s) => { for (let z = -12; z <= 14; z += 2) k.box([0.12, 0.9, 0.12], [s * 2.1, 1.35, z], spar); k.tube([[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]], 0.06, spar); });
+    k.both((s) => {
+      // rail posts stand on the gunwale and meet the rail wherever it curves in toward the ends
+      const rail = [[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]];
+      k.tube(rail, 0.06, spar);
+      const C = new THREE.CatmullRomCurve3(rail.map((p) => new THREE.Vector3(...p))), pts = C.getSpacedPoints(400);
+      for (let z = -12; z <= 14; z += 2) { const p = pts.reduce((b, q) => (Math.abs(q.z - z) < Math.abs(b.z - z) ? q : b)); k.spar([p.x, p.y - 0.9, p.z], [p.x, p.y + 0.03, p.z], 0.07, 0.06, spar, 4); }
+    });
 
     const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
     for (const [t, s, w] of [[0.3, 0.12, 0.55], [0.34, 0.14, 0.45], [0.62, 0.88, 0.6], [0.46, 0.9, 0.45]])

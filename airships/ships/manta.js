@@ -134,7 +134,7 @@ export default {
     k.both((s) => {
       const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
       k.eyeball(P, n, 0.36, 0xffc24a, { rim: gold, glow: 0.8 });
-      k.tube([P.clone().add(new THREE.Vector3(s * 0.4, 0.7, -0.5)), P.clone().add(new THREE.Vector3(s * 0.9, 1.3, -1.9)), P.clone().add(new THREE.Vector3(s * 1.1, 1.9, -3.2))], 0.09, red);
+      k.tube([[s * 0.4, 0.7, -0.5], [s * 0.9, 1.3, -1.9], [s * 1.1, 1.9, -3.2]].map((o) => k.onSurface(P.clone().add(new THREE.Vector3(o[0] + s * 1.2, o[1], o[2])), [-s, 0, 0], 2.5).add(new THREE.Vector3(s * 0.04, 0, 0))), 0.09, red); // brow ridge laid on the head
     });
     // crest: vane-and-quill feathers fanned over the crown, alternating green and gold, with a red
     // undercoat of shorter feathers so the crest has depth
@@ -152,8 +152,8 @@ export default {
       }
     }
     // tapered curved whiskers instead of bent cylinders
-    k.tendril([[0.9, -1.6, 9.2], [1.9, -3.0, 12.5], [1.7, -3.4, 17.5], [0.7, -2.4, 21.8]], 0.26, 0.03, bone, { segs: 30, radial: 8, taper: 1.3 });
-    k.tendril([[-0.9, -1.7, 9.0], [-1.6, -3.2, 12.0], [-1.3, -3.6, 15.8], [-0.6, -3.0, 18.4]], 0.22, 0.025, bone, { segs: 26, radial: 8, taper: 1.3 });
+    k.tendril([k.onSurface([0.9, -1.6, 9.2], [0, 1, 0], 2).add(new THREE.Vector3(0, 0.06, 0)), [1.9, -3.0, 12.5], [1.7, -3.4, 17.5], [0.7, -2.4, 21.8]], 0.26, 0.03, bone, { segs: 30, radial: 8, taper: 1.3 });
+    k.tendril([k.onSurface([-0.9, -1.7, 9.0], [0, 1, 0], 2).add(new THREE.Vector3(0, 0.06, 0)), [-1.6, -3.2, 12.0], [-1.3, -3.6, 15.8], [-0.6, -3.0, 18.4]], 0.22, 0.025, bone, { segs: 26, radial: 8, taper: 1.3 });
 
     // body/wing fairing: a shoulder fillet so the dome blends into the wing root instead of perching on it
     k.loft({ mat: tap, closeTop: true, ring: 24, segs: 24, stations: [
@@ -195,13 +195,13 @@ export default {
     const feather = { color: 0xa3281e, stripe: 0xd2b13a };
     k.pennant([-19.5, -2.2, -24], [-0.3, 0.2, -1], 3.4, feather);
     k.pennant([12, 7.5, -15], [0.2, 0.4, -1], 2.6, feather);
-    k.pennant([0, 18.5, 1.5], [0, 0.4, -1], 3.2, { color: 0xd88a2a, stripe: 0x6b2a1a });
+    k.pennant([0, 18.4, 2.3], [0, 0.4, -1], 3.2, { color: 0xd88a2a, stripe: 0x6b2a1a });
     for (let t = 0.2; t < 0.95; t += 0.15) {
       const j = Math.round(t * big.nv);
       k.rope({ m: big, i: 0, j }, [-3.8, 3.0, -1.5], { color: 0x4a3a2a });
     }
-    k.rope([0, 18.4, 1.5], [-3.6, 2.8, -4]);
-    k.rope([0, 18.4, 1.5], { m: big, i: 0, j: big.nv });
+    k.rope([0, 18.4, 2.3], [-3.6, 2.8, -4]);
+    k.rope([0, 18.4, 2.3], { m: big, i: 0, j: big.nv });
     k.rope({ m: crescent, i: 0, j: crescent.nv }, [0, 3.0, 15.6]);
   },
 };

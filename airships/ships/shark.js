@@ -169,7 +169,7 @@ export default {
     k.both((s) => {
       const P = new THREE.Vector3(s * 2.32, 3.15, 12.75), n = new THREE.Vector3(s, 0.12, 0.3).normalize();
       k.eyeball(P, n, 0.62, 0x3fe6d0, { rim: gold, glow: 1.2 });
-      k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
+      k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1], [0, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
       k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], gold, 18);
     });
     // twin cannon seated low on the tongue and run out just short of the front fangs, so the upper fang row reads
@@ -186,7 +186,7 @@ export default {
     for (const [t, s, r] of [[0.44, 0.24, 0.5], [0.47, 0.28, 0.4], [0.58, 0.76, 0.5], [0.55, 0.72, 0.36]]) k.coil(deckAt(t, s, 0.06), r, k.cordage(), 4);
     k.cannon(deckAt(0.80, 0.06, 0.05), [-0.25, 0.1, 1], gun, gold, 1.1);
     k.cannon(deckAt(0.80, 0.94, 0.05), [0.25, 0.1, 1], gun, gold, 1.1);
-    for (let i = 0; i < 4; i++) { const p = deckAt(0.50 - i * 0.03, 0.5, 0.12); if (i === 0) k.box([1.5, 0.14, 1.1], p, deck, [0, 0, 0], 0.1); }
+    for (let i = 0; i < 4; i++) { const p = deckAt(0.50 - i * 0.03, 0.5, 0.12); if (i === 0) k.seat(k.record(() => k.box([1.5, 0.14, 1.1], p, deck, [0, 0, 0], 0.1))); }
 
     // masts, crow's nest, junk sails
     const red = (seed, stencil = null) => ({ color: 0xd0473b, seed, seams: 1, stains: 0.35, edge: 0x7a2018, stencil });
