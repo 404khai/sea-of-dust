@@ -143,7 +143,7 @@ export default {
     });
     k.spar([0, 4.6, 19.8], [0, 22, 1.5], 0.14, 0.08, timber);
     quadSail(k, {
-      name: 'fore sail', tack: [0, 6.0, 18.3], head: [0, 21.6, 1.9], peak: [0, 21.0, 1.0], clew: [0, 8.2, 8.0],
+      name: 'fore sail', tack: [0, 6.0, 18.3], head: [0, 21.6, 1.9], peak: [0, 20.6, 0.6], clew: [0, 7.4, 3.6],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 6, nv: 12, pins: { luff: 1 }, slack: 1.03,
       mask: tatter({ seed: 157, leech: 0.12, freq: 8 }), cloth: { ...crimson, stencil: null, patches: [{ u: 0.22, v: 0.52, w: 0.3, h: 0.09, color: 0xa88a3c, blend: 0.35 }, { u: 0.4, v: 0.22, w: 0.2, h: 0.08, color: 0x5a1410, blend: 0.1 }], seed: 158 }, sparMat: timber, sparR: 0.08,
     });
