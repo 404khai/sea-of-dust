@@ -9,7 +9,7 @@ import { rng } from '../engine/textures.js';
 // around a stern propeller housing.
 const crest = (g, w, h) => {
   g.translate(w * 0.42, h * 0.38); g.rotate(-0.2);
-  g.strokeStyle = 'rgba(245,235,225,0.92)'; g.lineWidth = w * 0.03; g.lineCap = 'square';
+  g.strokeStyle = 'rgba(214,196,168,0.82)'; g.lineWidth = w * 0.03; g.lineCap = 'square';
   g.strokeRect(-w * 0.13, -w * 0.13, w * 0.26, w * 0.26);
   g.beginPath(); g.moveTo(-w * 0.1, -w * 0.05); g.lineTo(w * 0.1, -w * 0.05); g.moveTo(-w * 0.08, w * 0.03); g.lineTo(w * 0.08, w * 0.03);
   g.moveTo(0, -w * 0.12); g.lineTo(0, w * 0.12); g.moveTo(-w * 0.09, w * 0.1); g.lineTo(w * 0.09, -w * 0.1); g.stroke();
@@ -200,7 +200,7 @@ export default {
       // eye seated in the hollowed iron socket boss (its axis), the bezel standing in for lids
       k.organicEye([s * 2.51, 3.17, 12.69], [s * 0.5, 0.07, -0.2], 0.5, { iris: 0x1f5a52, lidMat: false, glow: 0.35, seed: 11, sink: 0.35 });
       k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1], [0, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
-      k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], gold, 18);
+      k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], k.brass(0x7c6e60), 18);
     });
     // twin cannon seated low on the tongue and run out just short of the front fangs, so the upper fang row reads
     k.both((s) => k.lathe([[0, 0], [0.3, 0], [0.29, 0.85], [0.37, 0.88], [0.37, 1], [0.18, 1]], [s * 0.4, 0.0, 11.8], [s * 0.4, 0.0, 17.9], gun, 16));

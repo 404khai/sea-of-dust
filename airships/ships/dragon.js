@@ -1,5 +1,6 @@
 import { quadSail, tatter } from '../engine/sails.js';
 import * as S from '../engine/sculpt.js';
+import { rng } from '../engine/textures.js';
 
 // Wyrm corsair after the untitled black-sail dragon ship render.
 // Read: tar-black hull over a blood-red belly, a horned iron dragon skull for a prow with a lower
@@ -82,7 +83,7 @@ export default {
       weatherOpts: { dust: 0.1, grime: 0.5 },
     });
     // armour: a belt of overlapping riveted plates under the gunwale, a spiked iron wale, red trim
-    k.platesOn(H, { t0: 0.08, t1: 0.88, s0: 0.09, s1: 0.24, cols: 18, rows: 2, lift: 0.13, thick: 0.08, mat: plateIron, rivetMat: bone, seed: 12 }).material.side = THREE.DoubleSide;
+    k.platesOn(H, { t0: 0.08, t1: 0.88, s0: 0.09, s1: 0.24, cols: 18, rows: 2, lift: 0.13, thick: 0.08, mat: plateIron, rivetMat: k.brass(0x6a625a), seed: 12 }).material.side = THREE.DoubleSide;
     k.platesOn(H, { t0: 0.14, t1: 0.82, s0: 0.26, s1: 0.4, cols: 14, rows: 1, lift: 0.1, thick: 0.06, mat: plateDark, rivetMat: iron, seed: 13 }).material.side = THREE.DoubleSide;
     k.both((s) => {
       const sr = s > 0 ? 0.34 : 0.66, pts = [], barbs = [];
@@ -139,10 +140,19 @@ export default {
     for (let z = 12.2; z < 23.5; z += 0.7) k.both((sd) => { const p = rim(skullF, z, sd, 1.8, -1); if (p) up.push(p); });
     for (let z = 12.0; z < 20.8; z += 0.75) k.both((sd) => { const p = rim(jawF, z, sd, -1.0, 1); if (p) lo.push(p); });
     for (let z = 12.5; z < 19.5; z += 0.9) k.both((sd) => { const h = S.probe(jawF, [0, -0.6, z], [sd * 0.55, -1, 0.1], 4); if (h) beard.push(new THREE.Vector3(...h.p)); });
-    k.fangs(up, up.map(() => [0, -1, 0.3]), { len: 1.45, r: 0.24, bend: 0.45, spread: 0.55, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 21 });
-    k.fangs(lo, lo.map(() => [0, 1, 0.34]), { len: 1.85, r: 0.3, bend: 0.4, spread: 0.5, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 22 });
-    k.fangs(beard, beard.map((p) => [p.x * 0.25, -1, 0.75]), { len: 1.7, r: 0.3, bend: 0.3, spread: 0.6, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 23 });
-    k.both((s) => k.organicEye([s * 1.77, 2.314, 13.63], [s * 0.32, 0.04, -0.2], 0.36, { iris: 0xc8521c, slit: 0.35, lidMat: false, glow: 0.6, seed: 5, sink: 0.35 }));
+    // enamel teeth (as on the Saw-Jaw): a stained root-to-tip gradient, a wet clearcoat and a curl,
+    // sunk into the rim; low-poly matte fangs with torus gums read as white candy with red hooks
+    const enamel = k.enamelMat(), RT = rng(91);
+    const tooth = (p0, dir, len, rad, curl = 1) => {
+      const D = new THREE.Vector3(...dir).normalize(), side = new THREE.Vector3().crossVectors(D, new THREE.Vector3(0, 0, 1)).normalize().multiplyScalar(Math.sign(p0.x || 1) * curl);
+      const a = p0.clone().addScaledVector(D, -0.14), b = p0.clone().addScaledVector(D, len * 0.5).addScaledVector(side, len * 0.08);
+      const c = p0.clone().addScaledVector(D, len).addScaledVector(side, len * 0.24);
+      k.tendril([a, b, c], rad, rad * 0.02, enamel, { segs: 10, radial: 9, taper: 0.75, colorStain: 0x7a5e3e, gradient: [0x8a7048, 0xcfc09a, 0x9a9890] });
+    };
+    up.forEach((p) => tooth(p, [0, -1, 0.3], 1.45 * (0.7 + RT() * 0.6), 0.22 * (0.8 + RT() * 0.4)));
+    lo.forEach((p) => tooth(p, [0, 1, 0.34], 1.7 * (0.7 + RT() * 0.6), 0.26 * (0.8 + RT() * 0.4)));
+    beard.forEach((p) => tooth(p, [p.x * 0.25, -1, 0.75], 1.6 * (0.7 + RT() * 0.6), 0.26 * (0.8 + RT() * 0.4), 0.5));
+    k.both((s) => k.organicEye([s * 1.87, 2.326, 13.57], [s * 0.32, 0.04, -0.2], 0.36, { iris: 0xc8521c, slit: 0.35, lidMat: false, glow: 0.6, seed: 5, sink: 0.35 }));
     const jibEnd = k.bowsprit([0, 1.3, 22.6], [0, 2.1, 28.6], { r0: 0.24, r1: 0.12, mat: spar, bandMat: iron, jib: 0.42, striker: 0.32 });
 
     // deck clutter: plated crates, coils, two deck guns

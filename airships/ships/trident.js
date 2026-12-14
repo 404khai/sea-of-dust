@@ -128,7 +128,7 @@ export default {
     k.lanterns([0, 12.6, 6.3], k.onSurface([0, 4, 20.3], [0, -1, 0], 4), 7, 0xffd062, 0.6);
     k.both((s) => k.ratlines([0, 15.5, -2.7], [s * 2.3, 1.4, -3.2], [s * 2.3, 1.4, -0.6], 11));
 
-    const white = { color: 0xe9e3d4, seed: 31, seams: 7, seamAxis: 'u', stains: 0.4, stencil: sigil, edge: 0x6a5c48 };
+    const white = { color: 0xe9e3d4, seed: 31, seams: 7, seamAxis: 'u', stains: 0.4, stencil: sigil, edge: 0x6a5c48, translucency: 0.28 };
     const mainSail = quadSail(k, {
       name: 'main lug', tack: [0.5, 3.0, -0.6], clew: [0.5, 3.8, -11.8], peak: [0.5, 25.0, -13.8], head: [0.5, 16.6, 2.8],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 12, nv: 12, pins: { luff: 0.9, head: 1, foot: 0.1 }, battens: 0,

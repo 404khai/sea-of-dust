@@ -182,7 +182,7 @@ export default {
     const crescent = customSail(k, {
       name: 'crescent sail', nu: 9, nv: 14, pins: { luff: 1, foot: 0.4 }, slack: 1.03,
       mask: tatter({ seed: 17, leech: 0.04 }),
-      cloth: { color: 0xeee9dc, seed: 47, seams: 8, seamAxis: 'v', stains: 0.25, edge: 0x5a3a24 },
+      cloth: { color: 0xeee9dc, seed: 47, seams: 8, seamAxis: 'v', stains: 0.25, edge: 0x5a3a24, translucency: 0.28 },
       sparMat: spar, sparR: 0.22, extraSpars: [],
     }, (u, v) => { const a = luff(v), b = leech(v); const bl = Math.sin(Math.PI * u) * Math.sin(Math.PI * v) * 0.8; return [a[0] + (b[0] - a[0]) * u + bl, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; });
 
