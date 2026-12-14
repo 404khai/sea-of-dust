@@ -28,7 +28,8 @@ desert-airship-craft/
     scaffold.mjs                   copy app + engine into a folder and vendor Three.js
     serve.mjs                      zero-dependency static server, 127.0.0.1 only
     check.mjs                      static gate: offline URLs, DOM sinks, determinism, ship fields
-    capture.mjs                    headless Chrome renders (wind off / on) + runtime QA gate
+    capture.mjs                    headless Chrome renders (wind off / on / --stress) + runtime QA gate
+    fps.mjs                        real (visible) Chrome window frame-rate + physics-cost gate
 ```
 
 ## Hard rules
@@ -117,9 +118,21 @@ lowering `top` and `bot` station by station. `rot` turns the part about `pivot`,
 the first station's centre, so a lower jaw hinges at its back end. Teeth go on the loft edge with
 `loft.at(t, s)`; for a closed loft, `s = 0.25` is the underside and `0.75` the top.
 
-Then add superstructure with `box` (rounded bevels by default), `tube` (strakes, tusks, prows,
-horns), `spar`, `cone`, `teeth`, `panel` (extruded plates and fins), `porthole`, `ratlines` and
-`lanterns`. Use `k.both((s) => ...)` for anything mirrored port and starboard.
+**Architecture is never a bare box or cylinder.** Use these helpers instead:
+
+| Instead of | Use |
+| --- | --- |
+| box deckhouse or stern castle | `k.cabin({ profile: [[z, y], ...], width, mat, trim })`: a side-elevation outline (curved roofs, raked ends) extruded across the beam with 3-segment bevels and plank UVs |
+| windows as flat squares | `k.pane(pos, normal, w, h, glow, frameMat)`: a glowing pane with an extruded frame and mullions |
+| cylinder mast | `k.mast(a, b, r0, r1, mat, { hoops, hoopMat, cap, top })`: a tapered spar with iron hoops, a lathe cap and an optional fighting top |
+| cylinder stack, barrel, hub or breech | `k.lathe(profile, a, b, mat)` and `k.barrel(pos, r, h, mat, hoopMat)` |
+| sphere lamp | `k.lantern(pos, mat, color)`; `k.lanterns(a, b, n)` strings real lanterns |
+| painted-on straps | `k.bandOn(H, t, r, mat)`: a transverse strap that follows the hull section |
+
+Then add the rest of the superstructure with `box` (rounded bevels by default), `tube` (strakes,
+tusks, prows, horns), `spar`, `cone`, `teeth`, `panel` (extruded plates, fins and crest blades),
+`porthole` and `ratlines`. Use `k.both((s) => ...)` for anything mirrored port and starboard.
+Ships read as finished when they also carry deck clutter: barrels, crates and coiled line.
 
 ### 4. Surfaces, spars and rigging (part and rigging rules)
 
@@ -144,6 +157,11 @@ horns), `spar`, `cone`, `teeth`, `panel` (extruded plates and fins), `porthole`,
   - `crescent` for a scooped junk leech
   - `scallop` + `battens` for bat-wing edges between ribs
   - `holes` for shot-through canvas
+- **Brace sails to show their face.** `quadSail({ brace })` swings a sail about its own luff, the
+  mast it hangs on, like bracing a yard. Concept art almost always shows sails partly face-on;
+  a centre-plane sail seen from three-quarters reads as a sliver.
+- **Hang lug and lateen sails beside the mast.** When the luff isn't on the mast, offset the
+  corners about 0.5 m to one side, or the mast pokes through the belly in dark stripes.
 - **Grid resolution.** Use 8–14 cells on each side. Big sails get more, pennants get `nu 10, nv 2`. Keep
   the whole ship under roughly 2,500 particles.
 - **Ropes are tension-aware.** `k.rope(a, b)` takes local points or `{ m, i, j }` membrane
@@ -161,7 +179,7 @@ horns), `spar`, `cone`, `teeth`, `panel` (extruded plates and fins), `porthole`,
 | Surface | Helper | Calibration |
 | --- | --- | --- |
 | Timber hull, deck, spars | `k.wood(hex, { seed, planks, tar })` | colour, normal (plank grooves, grain, treenails) and roughness maps from one layout; metalness ≈ 0, no clearcoat |
-| Sail canvas | `k.cloth({ color, seams, seamAxis, stains, stencil, patches, stripes, mask })` | roughness 0.86, double-sided, alphaTest 0.5, faint emissive (0.04–0.12) so backlit canvas glows a little |
+| Sail canvas | `k.cloth({ color, seams, seamAxis, stains, stencil, patches, stripes, mask, translucency })` | roughness 0.88, double-sided, shadowSide double, alphaTest 0.5, plus thin-sheet translucency (0.45): light hitting the far face is transmitted, tinted by the cloth, so backlit sails glow and battens and stencils show as shadows. Don't fake it with emissive. |
 | Iron and armour plate | `k.metal(hex, { plates: true, rust })` | plate seams and rivet bumps in the normal map, blotchy roughness; metalness 0.45–0.75 |
 | Brass and bronze | `k.brass(hex)` | roughness 0.42, metalness 0.9, grit normal |
 | Paint, bone, cordage | `k.matte(hex, rough)` / `k.cordage()` | roughness ≥ 0.55 (cordage 0.9), grit normal |
@@ -210,13 +228,20 @@ The full maths is in `references/aerodynamics-and-rigging.md`. `engine/ship.js` 
    membrane, then integrates position and pitch/yaw/roll against buoyancy and trim springs.
    `HullBody.calibrate()` sets those springs from the ship's own sail area and centre-of-effort
    height, so every ship heels about 7–15° at 15 m/s without hand-tuning.
+4b. **Sail-to-sail wind shading.** Every sail casts a widening Gaussian wake downwind (along the
+   apparent wind at the CoM). The wake's radius is about √area, its strength scales with how
+   face-on the sail is to the wind, and the slowdown is capped at 75%. It slows the air reaching
+   particles of every other membrane, so a sail behind another carries less load and flutters
+   more. Toggle it with "Wind shading" or `?shade=0`; telemetry shows the deepest shadow.
 5. **Cloth integrates.** Verlet, 4 substeps × 4 constraint iterations, using structural, shear and bend
    links, with gravity in the ship's local frame. NaNs are reset and counted.
 6. **Sync.** Cloth meshes, spars riding on the cloth (instanced), and ropes update.
 
 **Airflow visualisation** (`FlowViz`): about 2,000 streak particles are advected by the same
 `WindField`, pushed around the hull ellipsoids, turned along sail planes and slowed in the lee. Each
-draws a fading trail, coloured sand at low speed and cyan-white at high speed. Optional lift (cyan)
+draws a fading trail, coloured sand at low speed and cyan-white at high speed. Above 10 m/s the
+visible count falls to about 10/speed (never below 30%) and alpha to about 14/speed, so a gale
+doesn't turn into rain. Optional lift (cyan)
 and drag (amber) arrows sit at each surface's centre of effort.
 
 **Controls** (in the app shell):
@@ -246,8 +271,20 @@ of the following:
 - `clothNaN > 0`
 - with `--leak`, any growth in geometries or textures after cycling through every ship 6 times
 
+Then measure frame rate in a real, visible Chrome window (headless numbers are meaningless):
+
+```bash
+node .claude/skills/desert-airship-craft/scripts/fps.mjs --ships dauntless,trident --min 60
+```
+
+It reports the average frame rate, the worst frame and the physics cost per step. Hold 60 fps or
+better with wind, airflow and post-processing on. Add `--stress` to `capture.mjs` to run 35 m/s with
+full gusts, then a 180° reversal plus a gust front, for 600 ticks; `clothNaN` must stay 0.
+
 Then check by eye, with the reference open beside each render:
 
+- [ ] **Backlight.** Orbit to look toward the sun (`__view({ az: -128, el: 6 })`). The sails should
+      glow, and their battens, stencils and patches should show as shadows inside the cloth.
 - [ ] **Silhouette.** At the `view` camera, squint at the reference and the render together. Sail
       count, rake and proportions should match, and the prow should be recognisable.
 - [ ] **Wind off.** Sails hang with a slight belly and no flutter. Pennants droop. The ship is level
@@ -324,6 +361,13 @@ Typical moves that closed the gap on the reference ships:
   `gravity` at 3 m/s² for sails (pennants use 7).
 - **Wild heel numbers.** Hand-tuned hull springs either explode or barely move. Always use
   `calibrate()`, and scale with `calibration: { heelRad, drift }` per ship if needed.
+- **400 ms hitch on the first view.** New ships compile their shader programs on first sight. Call
+  `renderer.compile(scene, camera)` right after loading a ship (the shell does this).
+- **`Math.hypot` in hot loops.** It is several times slower than `Math.sqrt(x*x + y*y + z*z)` in
+  V8, and the cloth solver halved its cost when it was swapped out. Precompute inverse masses, and
+  solve bend links once per substep rather than once per iteration.
+- **Mast through the sail.** A lug sail hung in the mast's plane shows the mast as dark stripes
+  wherever the belly falls behind it. Offset the sail to one side.
 - **Allocations in hot loops.** `pointVelocity` and `windAt` run for every particle on every frame,
   so reuse vectors. A single `new Vector3` per particle costs visible frame time with 7 ships'
   worth of sails.

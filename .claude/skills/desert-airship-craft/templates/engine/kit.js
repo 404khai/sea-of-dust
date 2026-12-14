@@ -33,6 +33,26 @@ export function weather(geometry, { dust = 0.35, grime = 0.35, dustColor = 0xd8b
   return geometry;
 }
 
+export function translucent(material, amount = 0.6) {
+  material.userData.translucency = { value: amount };
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uTranslucency = material.userData.translucency;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTranslucency;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      for (int ti = 0; ti < NUM_DIR_LIGHTS; ti++) {
+        float back = saturate(dot(-normal, directionalLights[ti].direction));
+        float scatter = back * (0.55 + 0.45 * back);
+        reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[ti].color * scatter * uTranslucency;
+      }
+      #endif
+      reflectedLight.indirectDiffuse *= 1.0 + 0.35 * uTranslucency;`);
+  };
+  material.customProgramCacheKey = () => 'translucent-sheet';
+  return material;
+}
+
 export class ShipKit {
   constructor(root) {
     this.root = root;
@@ -64,9 +84,14 @@ export class ShipKit {
   glow(color, intensity = 2.2) { return this.track(new THREE.MeshStandardMaterial({ color: 0x111111, emissive: color, emissiveIntensity: intensity, roughness: 0.3 })); }
   glass(color = 0x3a6a9a) { return this.track(new THREE.MeshPhysicalMaterial({ color, roughness: 0.05, metalness: 0.0, transmission: 0, transparent: true, opacity: 0.55, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.6 })); }
   cordage(color = 0x3b2a1a) { this._cord ??= this.matte(color, 0.92); return this._cord; }
+  // Sail canvas: double-sided, alpha-cut, with thin-sheet translucency. Light arriving on the far
+  // face is transmitted through the weave and tinted by the cloth colour, so backlit sails glow and
+  // battens/patches/stencils (darker texels) read as shadows inside the sail.
   cloth(opts = {}) {
     const map = sailCloth(opts);
-    return this.track(new THREE.MeshStandardMaterial({ map, normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.45, 0.45), side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.88, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: opts.glow ?? 0.06, envMapIntensity: 0.6 }));
+    const m = new THREE.MeshStandardMaterial({ map, normalMap: weaveNormal(), normalScale: new THREE.Vector2(0.45, 0.45), side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.88, metalness: 0, envMapIntensity: 0.6 });
+    translucent(m, opts.translucency ?? 0.45);
+    return this.track(m);
   }
 
   add(obj, parent = this.root) { parent.add(obj); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return obj; }
@@ -292,6 +317,82 @@ export class ShipKit {
     points.forEach((p, i) => this.cone(radius * (0.8 + 0.4 * ((i * 7) % 3) / 2), length * (0.75 + 0.5 * ((i * 5) % 4) / 3), p, dir, mat, 6));
   }
 
+  // ---- architectural parts (no bare boxes or cylinders on a finished ship)
+  // Lathe: revolve a [radius, y] profile around +Y, then orient along a→b. Barrels, stacks,
+  // finials, lantern cages, mast caps, cannon, propeller hubs.
+  lathe(profile, a, b, mat, segs = 20) {
+    const A = V(a), B = V(b), L = A.distanceTo(B);
+    const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y * L)), segs);
+    const m = this.mesh(g, mat);
+    m.position.copy(A);
+    m.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize());
+    return m;
+  }
+  barrel(pos, r = 0.45, h = 1.1, mat, hoop) {
+    this.lathe([[0, 0], [r * 0.86, 0.0], [r, 0.25], [r * 1.04, 0.5], [r, 0.75], [r * 0.86, 1], [0, 1]], pos, [pos[0], pos[1] + h, pos[2]], mat, 16);
+    if (hoop) for (const f of [0.12, 0.88]) this.mesh(new THREE.TorusGeometry(r * 0.93, 0.03, 4, 16), hoop, { pos: [pos[0], pos[1] + h * f, pos[2]], rot: [Math.PI / 2, 0, 0] });
+  }
+  // Mast: tapered spar with iron hoops, a cap and an optional fighting top.
+  mast(a, b, r0, r1, mat, { hoops = 4, hoopMat = null, cap = null, top = null } = {}) {
+    const A = V(a), B = V(b);
+    this.spar(A, B, r0, r1, mat, 12);
+    const d = B.clone().sub(A);
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize());
+    if (hoopMat) for (let i = 1; i <= hoops; i++) {
+      const f = i / (hoops + 1), r = r0 + (r1 - r0) * f;
+      const t = this.mesh(new THREE.TorusGeometry(r * 1.06, Math.max(0.03, r * 0.12), 5, 14), hoopMat);
+      t.position.copy(A).addScaledVector(d, f); t.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
+    }
+    if (cap) this.lathe([[0, 0], [r1 * 1.5, 0], [r1 * 1.6, 0.3], [r1 * 0.8, 0.7], [0, 1]], B, B.clone().addScaledVector(d.clone().normalize(), r1 * 3), cap, 12);
+    if (top) {
+      const at = A.clone().addScaledVector(d, top.at ?? 0.78);
+      this.lathe([[0, 0], [top.r, 0], [top.r * 1.05, top.h * 0.15], [top.r * 1.1, top.h], [top.r * 0.95, top.h], [top.r * 0.9, top.h * 0.2], [0, top.h * 0.2]], at, at.clone().add(new THREE.Vector3(0, 1, 0)), top.mat ?? mat, 18);
+    }
+  }
+  // Cabin / deckhouse / stern castle: a side-elevation profile [[z, y], ...] (closed, any curve)
+  // extruded across the beam with real bevels, plank UVs, a roof slab with overhang and trim.
+  cabin({ profile, width, x = 0, mat, roofMat = null, trim = null, bevel = 0.12, uvScale = 0.25, roof = null }) {
+    const shape = new THREE.Shape(profile.map(([z, y]) => new THREE.Vector2(z, y)));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: width - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 12, steps: 1 });
+    g.translate(0, 0, -(width - bevel * 2) / 2);
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+    g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)).setPosition(x, 0, 0));
+    const m = this.mesh(weather(g, { dust: 0.4, grime: 0.3 }), mat);
+    if (roof) {
+      const [z0, z1, y, over = 0.35, th = 0.22] = roof;
+      this.box([width + over * 2, th, z1 - z0 + over * 2], [x, y + th / 2, (z0 + z1) / 2], roofMat ?? mat, [0, 0, 0], 0.3);
+      if (trim) this.both((sd) => this.tube([[x + sd * (width / 2 + over), y, z0 - over], [x + sd * (width / 2 + over), y, z1 + over]], 0.06, trim, { segs: 4, radial: 5 }));
+    }
+    return m;
+  }
+  // Framed window pane on a flat face: glowing glass, mullion cross, frame.
+  pane(pos, normal, w, h, glowColor, frameMat, { mullions = true } = {}) {
+    const n = V(normal).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    const p = V(pos);
+    const glass = this.mesh(new THREE.PlaneGeometry(w, h), this._glowMat(glowColor)); glass.position.copy(p).addScaledVector(n, 0.02); glass.quaternion.copy(q); glass.castShadow = false;
+    const fr = new THREE.Shape([new THREE.Vector2(-w / 2 - 0.08, -h / 2 - 0.08), new THREE.Vector2(w / 2 + 0.08, -h / 2 - 0.08), new THREE.Vector2(w / 2 + 0.08, h / 2 + 0.08), new THREE.Vector2(-w / 2 - 0.08, h / 2 + 0.08)]);
+    fr.holes.push(new THREE.Path([new THREE.Vector2(-w / 2, -h / 2), new THREE.Vector2(-w / 2, h / 2), new THREE.Vector2(w / 2, h / 2), new THREE.Vector2(w / 2, -h / 2)]));
+    const fm = this.mesh(new THREE.ExtrudeGeometry(fr, { depth: 0.06, bevelEnabled: false }), frameMat); fm.position.copy(p); fm.quaternion.copy(q);
+    if (mullions) {
+      const c1 = this.mesh(new THREE.BoxGeometry(0.05, h, 0.05), frameMat); c1.position.copy(p).addScaledVector(n, 0.04); c1.quaternion.copy(q);
+      const c2 = this.mesh(new THREE.BoxGeometry(w, 0.05, 0.05), frameMat); c2.position.copy(p).addScaledVector(n, 0.04); c2.quaternion.copy(q);
+    }
+  }
+  // Transverse strap around a hull/loft at station t from section s0 to s1 (brass bands, frames).
+  bandOn(H, t, r, mat, s0 = 0, s1 = 1, n = 24) {
+    const pts = [];
+    for (let i = 0; i <= n; i++) { const sr = s0 + ((s1 - s0) * i) / n; pts.push(H.at(t, sr).addScaledVector(H.normalAt(t, sr), r * 0.5)); }
+    return this.tube(pts, r, mat, { segs: n * 2, radial: 5 });
+  }
+  // Hanging lantern: lathe cage + glowing core + hook.
+  lantern(pos, mat, color = 0xffc85a, s = 1) {
+    const P = V(pos), up = (y) => P.clone().add(new THREE.Vector3(0, y * s, 0));
+    this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color), 10);
+    this.lathe([[0, 0], [0.22, 0], [0.24, 0.3], [0.1, 0.8], [0.03, 1]].map(([r, y]) => [r * s, y]), up(0.6), up(0.85), mat, 10);
+    this.lathe([[0, 0], [0.22, 0], [0.2, 0.6], [0, 1]].map(([r, y]) => [r * s, y]), up(0.12), up(0), mat, 10);
+  }
+
   // ---- dynamic surfaces
   membrane(opts) {
     const mat = opts.material ?? this.cloth(opts.cloth ?? { mask: opts.mask });
@@ -351,8 +452,9 @@ export class ShipKit {
     this.rope(A, B, { slack: 1.02 });
     for (let k = 1; k < n; k++) {
       const t = k / n;
-      const p = A.clone().lerp(B, t); p.y -= sag * 4 * t * (1 - t) + 0.35;
-      this.sphere(0.22, p, this._glowMat(color), [1, 1.3, 1], 8);
+      const p = A.clone().lerp(B, t); p.y -= sag * 4 * t * (1 - t) + 0.95;
+      this._lanternMat ??= this.matte(0x2a2420, 0.5, { metalness: 0.6 });
+      this.lantern(p, this._lanternMat, color, 0.9);
     }
   }
 

@@ -22,6 +22,7 @@ export class Ship {
     const ceY = sails.reduce((s, m) => s + m.area * this._centroidY(m), 0) / Math.max(area, 1e-3);
     this.sailArea = area;
     this.body.calibrate({ refArea: area, ceHeight: Math.abs(ceY - this.com[1]), length: def.length ?? 30, ...(def.calibration || {}) });
+    this.windShading = opts.windShading ?? true;
     this.substeps = opts.substeps ?? 4;
     this.iterations = opts.iterations ?? 4;
     this.time = 0;
@@ -33,6 +34,43 @@ export class Ship {
     this.body.apply();
     for (const m of this.kit.membranes) m.syncMesh();
     this.kit.updateDynamic();
+  }
+
+  // Sail-to-sail wind shading: every sail casts a wake downwind (along the apparent wind at the
+  // CoM) that slows the air reaching particles of other membranes behind it. The wake is a
+  // widening Gaussian tube of radius ~ sqrt(area) whose strength scales with how face-on the
+  // source sail is to the wind; total slowdown is capped at 75%.
+  _shade(w) {
+    const V = Math.hypot(w[0], w[1], w[2]);
+    const mems = this.kit.membranes;
+    if (V < 0.5) { for (const m of mems) m.shade.fill(1); this.telemetry.shadeMax = 0; return; }
+    const ux = w[0] / V, uy = w[1] / V, uz = w[2] / V;
+    const src = mems.filter((m) => m.kind !== 'pennant').map((m) => {
+      const t = m.telemetry;
+      return { m, c: t.centroid, r: Math.sqrt(m.area) * 0.55, b: 0.1 + 0.55 * Math.abs(t.normal[0] * ux + t.normal[1] * uy + t.normal[2] * uz) };
+    });
+    let shadeMax = 0;
+    for (const m of mems) {
+      const P = m.pos, A = m.air, S = m.shade;
+      for (let n = 0; n < m.N; n++) {
+        const px = P[n * 3], py = P[n * 3 + 1], pz = P[n * 3 + 2];
+        let f = 0;
+        for (const s of src) {
+          if (s.m === m) continue;
+          const dx = px - s.c[0], dy = py - s.c[1], dz = pz - s.c[2];
+          const along = dx * ux + dy * uy + dz * uz;
+          if (along < 0.5) continue;
+          const lat2 = dx * dx + dy * dy + dz * dz - along * along;
+          const R = s.r * (1 + 0.25 * along / s.r);
+          f += s.b * Math.exp(-lat2 / (R * R)) * Math.exp(-along / (4 * s.r));
+        }
+        const k = 1 - Math.min(0.75, f);
+        S[n] = k;
+        if (1 - k > shadeMax) shadeMax = 1 - k;
+        A[n * 3] *= k; A[n * 3 + 1] *= k; A[n * 3 + 2] *= k;
+      }
+    }
+    this.telemetry.shadeMax = shadeMax;
   }
 
   _centroidY(m) { let y = 0; for (let n = 0; n < m.N; n++) y += m.rest[n * 3 + 1]; return y / m.N; }
@@ -53,8 +91,11 @@ export class Ship {
     };
     const F = [0, 0, 0], T = [0, 0, 0];
     let lift = 0, drag = 0, billow = 0, nan = 0;
+    for (const m of this.kit.membranes) m.sampleAir(windAt);
+    const cw = [0, 0, 0];
+    windAt(this.com, cw);
+    if (this.windShading) this._shade(cw);
     for (const m of this.kit.membranes) {
-      m.sampleAir(windAt);
       const t = m.computeAero(dt, this.time, this.com);
       for (let c = 0; c < 3; c++) { F[c] += t.force[c]; T[c] += t.torque[c]; }
       if (m.kind !== 'pennant') { lift += t.lift; drag += t.drag; billow = Math.max(billow, t.billow || 0); }

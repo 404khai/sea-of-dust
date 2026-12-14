@@ -60,9 +60,13 @@ export class Membrane {
     }
     this._buildConstraints();
     this._lumpMass();
+    this.invW = new Float32Array(this.N);
+    for (let n = 0; n < this.N; n++) this.invW[n] = this.k[n] >= 1 ? 0 : 1 / this.mass[n];
     this.area = this._area();
     this.telemetry = { lift: 0, drag: 0, force: [0, 0, 0], torque: [0, 0, 0], billow: 0, ce: [0, 0, 0], normal: [0, 0, 1], centroid: [0, 0, 0], liftVec: [0, 0, 0], dragVec: [0, 0, 0] };
     this._buildMesh(opts.material);
+    this.computeAero(1 / 60, 0, [0, 0, 0]);
+    this.shade = new Float32Array(this.N).fill(1);
   }
 
   idx(i, j) { return j * (this.nu + 1) + i; }
@@ -79,6 +83,9 @@ export class Membrane {
       add(i, j, i, j + 1, this.stiffness);
       add(i, j, i + 1, j + 1, this.stiffness * 0.6);
       add(i + 1, j, i, j + 1, this.stiffness * 0.6);
+    }
+    this.nStruct = a.length; // bend links go last and are solved once per substep
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       add(i, j, i + 2, j, this.bend);
       add(i, j, i, j + 2, this.bend);
     }
@@ -88,7 +95,7 @@ export class Membrane {
     this.cl = new Float32Array(a.length);
     for (let c = 0; c < a.length; c++) {
       const p = a[c] * 3, q = b[c] * 3;
-      const d = Math.hypot(this.rest[p] - this.rest[q], this.rest[p + 1] - this.rest[q + 1], this.rest[p + 2] - this.rest[q + 2]);
+      const d = Math.sqrt((this.rest[p] - this.rest[q]) ** 2 + (this.rest[p + 1] - this.rest[q + 1]) ** 2 + (this.rest[p + 2] - this.rest[q + 2]) ** 2);
       this.cl[c] = d * this.slack;
     }
   }
@@ -99,7 +106,7 @@ export class Membrane {
     const e1x = r[c] - r[a], e1y = r[c + 1] - r[a + 1], e1z = r[c + 2] - r[a + 2];
     const e2x = r[d] - r[b], e2y = r[d + 1] - r[b + 1], e2z = r[d + 2] - r[b + 2];
     const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x;
-    return 0.5 * Math.hypot(cx, cy, cz);
+    return 0.5 * Math.sqrt((cx) ** 2 + (cy) ** 2 + (cz) ** 2);
   }
 
   _area() {
@@ -171,14 +178,15 @@ export class Membrane {
       const e1x = P[c] - P[a], e1y = P[c + 1] - P[a + 1], e1z = P[c + 2] - P[a + 2];
       const e2x = P[d] - P[b], e2y = P[d + 1] - P[b + 1], e2z = P[d + 2] - P[b + 2];
       let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-      const nl = Math.hypot(nx, ny, nz) || 1;
+      const nl = Math.sqrt((nx) ** 2 + (ny) ** 2 + (nz) ** 2) || 1;
       const A = 0.5 * nl * m * this.aeroScale;
       nx /= nl; ny /= nl; nz /= nl;
       const px = (P[a] + P[b] + P[c] + P[d]) * 0.25, py = (P[a + 1] + P[b + 1] + P[c + 1] + P[d + 1]) * 0.25, pz = (P[a + 2] + P[b + 2] + P[c + 2] + P[d + 2]) * 0.25;
       ctx += px * A; cty += py * A; ctz += pz * A; at += A;
       // air relative to the moving cloth
       let vx = 0, vy = 0, vz = 0;
-      for (const o of [a, b, c, d]) {
+      for (let q4 = 0; q4 < 4; q4++) {
+        const o = q4 === 0 ? a : q4 === 1 ? b : q4 === 2 ? c : d;
         vx += W[o] - (P[o] - Q[o]) * inv; vy += W[o + 1] - (P[o + 1] - Q[o + 1]) * inv; vz += W[o + 2] - (P[o + 2] - Q[o + 2]) * inv;
       }
       vx *= 0.25; vy *= 0.25; vz *= 0.25;
@@ -192,7 +200,7 @@ export class Membrane {
       dn = Math.abs(dn);
       const alpha = Math.asin(Math.min(1, dn));
       let Lx = fnx - dn * ux, Ly = fny - dn * uy, Lz = fnz - dn * uz;
-      const Ll = Math.hypot(Lx, Ly, Lz);
+      const Ll = Math.sqrt((Lx) ** 2 + (Ly) ** 2 + (Lz) ** 2);
       if (Ll > 1e-5) { Lx /= Ll; Ly /= Ll; Lz /= Ll; } else { Lx = Ly = Lz = 0; }
       const q = 0.5 * RHO * V2 * A;
       const CL = AERO.cl(alpha), CD = AERO.cd(alpha);
@@ -200,13 +208,14 @@ export class Membrane {
       // luffing: near-zero incidence excites a travelling wave from luff (u=0) to leech (u=1)
       const fl = q * this.flutter * AERO.luff(alpha) * Math.sin(time * (6 + V * 0.9) - i * 1.3 - j * 0.4);
       const cfx = Lx * L + ux * D + nx * fl, cfy = Ly * L + uy * D + ny * fl, cfz = Lz * L + uz * D + nz * fl;
-      for (const o of [a, b, c, d]) { F[o] += cfx * 0.25; F[o + 1] += cfy * 0.25; F[o + 2] += cfz * 0.25; }
+      F[a] += cfx * 0.25; F[a + 1] += cfy * 0.25; F[a + 2] += cfz * 0.25; F[b] += cfx * 0.25; F[b + 1] += cfy * 0.25; F[b + 2] += cfz * 0.25;
+      F[c] += cfx * 0.25; F[c + 1] += cfy * 0.25; F[c + 2] += cfz * 0.25; F[d] += cfx * 0.25; F[d + 1] += cfy * 0.25; F[d + 2] += cfz * 0.25;
       fx += cfx; fy += cfy; fz += cfz;
       lift += L; drag += D;
       lx += Lx * L; ly += Ly * L; lz += Lz * L; dx += ux * D; dy += uy * D; dz += uz * D;
       const rx = px - com[0], ry = py - com[1], rz = pz - com[2];
       tx += ry * cfz - rz * cfy; ty += rz * cfx - rx * cfz; tz += rx * cfy - ry * cfx;
-      const w = Math.hypot(cfx, cfy, cfz);
+      const w = Math.sqrt((cfx) ** 2 + (cfy) ** 2 + (cfz) ** 2);
       cxs += px * w; cys += py * w; czs += pz * w; wsum += w;
       nxs += nx * A; nys += ny * A; nzs += nz * A;
     }
@@ -218,7 +227,7 @@ export class Membrane {
     T.dragVec[0] = dx; T.dragVec[1] = dy; T.dragVec[2] = dz;
     if (wsum > 0) { T.ce[0] = cxs / wsum; T.ce[1] = cys / wsum; T.ce[2] = czs / wsum; }
     if (at > 0) { T.centroid[0] = ctx / at; T.centroid[1] = cty / at; T.centroid[2] = ctz / at; }
-    const nn = Math.hypot(nxs, nys, nzs) || 1;
+    const nn = Math.sqrt((nxs) ** 2 + (nys) ** 2 + (nzs) ** 2) || 1;
     T.normal[0] = nxs / nn; T.normal[1] = nys / nn; T.normal[2] = nzs / nn;
     return T;
   }
@@ -234,7 +243,7 @@ export class Membrane {
       for (let n = 0; n < this.N; n++) {
         const o = n * 3;
         if (K[n] >= 1) { Q[o] = P[o]; Q[o + 1] = P[o + 1]; Q[o + 2] = P[o + 2]; P[o] = R[o]; P[o + 1] = R[o + 1]; P[o + 2] = R[o + 2]; continue; }
-        const im = 1 / M[n];
+        const im = this.invW[n];
         for (let c = 0; c < 3; c++) {
           const x = P[o + c];
           const v = (x - Q[o + c]) * this.damping;
@@ -247,20 +256,23 @@ export class Membrane {
         }
       }
       const { ca, cb, cl, cs } = this;
+      const IW = this.invW;
       for (let it = 0; it < iterations; it++) {
-        for (let c = 0; c < ca.length; c++) {
+        const nc = it === 0 ? ca.length : this.nStruct;
+        for (let c = 0; c < nc; c++) {
           const a = ca[c], b = cb[c];
-          const wa = K[a] >= 1 ? 0 : 1 / M[a], wb = K[b] >= 1 ? 0 : 1 / M[b];
+          const wa = IW[a], wb = IW[b];
           const w = wa + wb;
           if (w === 0) continue;
           const pa = a * 3, pb = b * 3;
           const ex = P[pb] - P[pa], ey = P[pb + 1] - P[pa + 1], ez = P[pb + 2] - P[pa + 2];
-          const d = Math.hypot(ex, ey, ez);
-          if (d < 1e-6) continue;
-          const diff = (d - cl[c]) / d;
-          const corr = (diff * cs[c]) / w;
-          P[pa] += ex * corr * wa; P[pa + 1] += ey * corr * wa; P[pa + 2] += ez * corr * wa;
-          P[pb] -= ex * corr * wb; P[pb + 1] -= ey * corr * wb; P[pb + 2] -= ez * corr * wb;
+          const d2 = ex * ex + ey * ey + ez * ez;
+          if (d2 < 1e-12) continue;
+          const d = Math.sqrt(d2);
+          const corr = ((d - cl[c]) / d) * cs[c] / w;
+          const ka = corr * wa, kb = corr * wb;
+          P[pa] += ex * ka; P[pa + 1] += ey * ka; P[pa + 2] += ez * ka;
+          P[pb] -= ex * kb; P[pb + 1] -= ey * kb; P[pb + 2] -= ez * kb;
         }
       }
     }
@@ -271,7 +283,7 @@ export class Membrane {
         nan++;
         P[o] = Q[o] = R[o]; P[o + 1] = Q[o + 1] = R[o + 1]; P[o + 2] = Q[o + 2] = R[o + 2];
       }
-      const d = Math.hypot(P[o] - R[o], P[o + 1] - R[o + 1], P[o + 2] - R[o + 2]);
+      const d = Math.sqrt((P[o] - R[o]) ** 2 + (P[o + 1] - R[o + 1]) ** 2 + (P[o + 2] - R[o + 2]) ** 2);
       if (d > billow) billow = d;
     }
     this.telemetry.billow = billow;

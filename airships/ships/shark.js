@@ -61,8 +61,10 @@ export default {
         k.porthole([s * 3.62, -0.9, z], [s, 0, 0], 0.55, 0x1a1410, { rim: gold });
       }
     });
-    k.box([6.4, 2.2, 3.6], [0, 4.2, -9.6], plank);
-    k.box([6.8, 0.25, 4], [0, 5.4, -9.6], gold);
+    k.cabin({ profile: [[-11.6, 2.6], [-7.6, 2.0], [-7.6, 4.6], [-8.2, 5.2], [-11.0, 5.4], [-11.9, 4.8]], width: 6.2, mat: plank, trim: gold, bevel: 0.18 });
+    k.tube([[-3.2, 5.25, -7.8], [-3.25, 5.5, -10.9], [3.25, 5.5, -10.9], [3.2, 5.25, -7.8]], 0.09, gold, { segs: 24 });
+    k.both((s) => { for (const z of [-8.6, -10.2]) k.pane([s * 3.12, 3.9, z], [s, 0, 0], 0.9, 0.9, 0xffc66a, gold); });
+    for (const x of [-1.6, 0, 1.6]) k.pane([x, 3.9, -11.75], [0, 0.2, -1], 0.9, 0.9, 0xffc66a, gold);
 
     // shark head prow: lofted skull and dropped lower jaw, riveted plate, hinge discs, teeth, eye
     const skull = k.loft({
@@ -106,7 +108,7 @@ export default {
     });
     k.panel([[-3.2, 0], [2.2, 0], [5.2, 4.2], [0.6, 1.2]], 0.35, redPaint, { origin: [0, 4.3, 12.5], xAxis: [0, 0, 1], yAxis: [0, 1, 0] });
     k.both((s) => k.spar([s * 0.42, 0.4, 12.6], [s * 0.42, 0.4, 19.4], 0.32, 0.3, gun));
-    k.box([1.8, 1.4, 1.6], [0, 0.4, 12.4], gun);
+    k.lathe([[0, 0], [0.9, 0], [0.95, 0.3], [0.8, 0.7], [0.5, 1]], [0, 0.4, 11.6], [0, 0.4, 13.4], gun, 18);
     k.both((s) => k.mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), gold, { pos: [s * 0.42, 0.4, 19.4] }));
 
     // masts, crow's nest, junk sails

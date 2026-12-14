@@ -41,6 +41,14 @@ these as worked examples when you model a new ship.
 - Flat panel pods replaced with lofted nacelles.
 - Camera `el` raised to 22° so the wing planform shows.
 
+**Round 2.**
+- The box deckhouses became two `cabin`s with curved rooflines, framed lit `pane`s and brass
+  cornices.
+- The cylinder stacks became flared `lathe` stacks.
+- The fin hubs became lathe collars.
+- Added four brass `bandOn` hull straps, a canopy collar and nose finial, seven canopy ribs and a
+  stern `lantern`.
+
 ## Trident's Wake: magipunk lugger
 
 **Read.**
@@ -58,6 +66,16 @@ these as worked examples when you model a new ship.
 
 **Quality fixes.** The ochre wale and iron rail come from `hull()` options, and the spikes were
 made larger and denser so the crest reads at a distance.
+
+**Round 2.**
+- Added a painted teal waterline band with ochre edging (a second hull loft).
+- Added a curved-roof stern castle `cabin` with lit `pane`s, a gallery rail and a rudder blade.
+- The prow became a barbed trident on a lathe collar.
+- The cone spikes became swept crest blades, plus long dark fore-fins under the bow.
+- Added deck cargo (barrels, crates, coiled line), hooped masts with caps, ratlines, and real
+  `lantern`s on the string.
+- The main lug now hangs 0.5 m to starboard of the mast, because the mast was poking through its
+  belly.
 
 ## Kestrel Manta: avian wind-barge (after ZiYuan Wang)
 
@@ -118,6 +136,11 @@ head) and scooping the leech matched the reference at once.
 - Masts were raked harder.
 - The jaw pivot was fixed: it had first been rotated about the world origin and dropped 3 m.
 
+**Round 2.**
+- All four sails are braced about their luffs (`brace -0.35…-0.5`), so they show their face the
+  way the render does.
+- The stern box became a raked `cabin` with ember-lit panes.
+
 ## Saw-Jaw Brig: shark-jaw junk brig (after Jotade, 2022)
 
 **Read.**
@@ -139,6 +162,11 @@ head) and scooping the leech matched the reference at once.
 **Quality fixes.** Sphere stacks became lofted skull and jaw, the eye became a porthole placed on
 the loft normal, and the belly gained a rivet row and keel.
 
+**Round 2.**
+- The stern box became a curved `cabin` with a gold gallery rail and five lit panes.
+- The cannon breech box became a lathe.
+- Backlit, the red junk sails now glow, with their battens and crest as shadows (translucency).
+
 ## Crimson Split-Raider: split-hull truss raider (untitled sketch)
 
 **Read.**
@@ -154,3 +182,5 @@ the loft normal, and the belly gained a rivet row and keel.
 - The great sail is a `quadSail` with the head and peak almost coincident (a triangle) and the
   clew at the tail. The skull and patches are canvas stencils.
 - The fins are extruded `panel`s.
+
+**Round 2.** Both deckhouse boxes became beveled `cabin`s with lit panes.

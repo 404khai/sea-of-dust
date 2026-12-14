@@ -22,7 +22,7 @@ export default {
   length: 28,
   com: [0, 0, -1],
   view: { az: 68, el: 9, dist: 82, target: [0, 2, -2] },
-  build(k) {
+  build(k, THREE) {
     const hullWood = k.wood(0x3e2a1e, { seed: 21, planks: 9, tar: 0.15 });
     const deck = k.wood(0x6b4a30, { seed: 22, planks: 14 });
     const iron = k.metal(0x2a2624, { roughness: 0.55, metalness: 0.7 });
@@ -42,28 +42,58 @@ export default {
       ],
       weatherOpts: { dust: 0.45, grime: 0.5 },
     });
-    // ochre trim strake and amber ports
-    for (let z = -8; z <= 6; z += 2.8) k.both((s) => k.porthole([s * 2.36, -0.4, z], [s, 0, 0], 0.22, 0xffb547));
-    k.box([4.0, 1.6, 4.5], [0, 2.8, -9.8], hullWood);
-    k.box([4.4, 0.15, 4.9], [0, 3.65, -9.8], spar);
+    // painted teal band with ochre edging over the waterline, like the banner art
+    const teal = k.wood(0x2f5864, { seed: 24, planks: 6 });
+    k.hull({
+      mat: teal, plank: 4, obstacle: false,
+      wales: [{ s: 0.2, r: 0.07, mat: ochre, t0: 0.08, t1: 0.92 }, { s: 0.33, r: 0.07, mat: ochre, t0: 0.12, t1: 0.88 }],
+      stations: [
+        { z: -10.6, hw: 2.06, top: 0.6, bot: -0.6, vee: 1.1 },
+        { z: -4, hw: 2.46, top: 0.1, bot: -1.0, vee: 1.2 },
+        { z: 4, hw: 2.26, top: 0.0, bot: -0.95, vee: 1.3 },
+        { z: 10, hw: 1.36, top: 0.5, bot: -0.5, vee: 1.4 },
+        { z: 13.4, hw: 0.25, top: 1.2, bot: 0.4 },
+      ],
+    });
+    for (let z = -8; z <= 6; z += 2.8) k.both((s) => k.porthole([s * 2.42, -0.45, z], [s, 0, 0], 0.24, 0xffb547, { rim: ochre }));
 
-    // trident prow and crest spikes
-    k.tube([[0, 1.1, 13.2], [0, 1.0, 17], [0, 1.3, 21.5]], 0.16, iron);
-    k.both((s) => k.tube([[s * 0.3, 0.9, 12.5], [s * 1.2, 0.3, 16], [s * 2.6, 0.5, 19.2]], 0.12, iron));
-    k.cone(0.22, 1.4, [0, 1.3, 21.5], [0, 0.1, 1], iron);
-    for (let z = -9; z <= 11; z += 1.8) k.both((s) => k.cone(0.24, 2.6 + 0.8 * Math.sin(z), [s * 2.0, 1.5, z], [s * 0.7, 0.5, -0.9], iron, 5));
-    k.both((s) => k.cone(0.4, 5, [s * 1.6, -0.6, 9.5], [s * 0.35, -0.25, 1], iron, 6));
+    // stern castle: curved-roof beveled cabin with lit windows, a gallery rail and a rudder blade
+    k.cabin({ profile: [[-12.9, 1.8], [-7.4, 1.2], [-7.4, 3.6], [-8.6, 3.9], [-11.6, 4.3], [-13.3, 4.0]], width: 3.9, mat: hullWood, trim: ochre, bevel: 0.15 });
+    k.tube([[-1.95, 4.0, -7.6], [-1.95, 4.3, -11.5], [-1.7, 4.15, -13.3], [1.7, 4.15, -13.3], [1.95, 4.3, -11.5], [1.95, 4.0, -7.6]], 0.07, ochre, { segs: 40 });
+    k.both((s) => { for (const z of [-8.4, -9.8, -11.2]) k.pane([s * 1.98, 2.7, z], [s, 0, 0], 0.7, 0.9, 0xffb547, ochre); });
+    k.pane([0, 3.0, -13.0], [0, 0.25, -1], 1.6, 0.8, 0xffb547, ochre);
+    k.panel([[0, 0], [-1.6, 0.2], [-2.2, -2.6], [-0.4, -3.2]], 0.25, iron, { origin: [0, 1.2, -12.6], xAxis: [0, 0, 1], yAxis: [0, 1, 0] });
 
-    // masts
+    // trident prow: three barbed tines on a collar
+    k.tube([[0, 1.1, 13.2], [0, 1.0, 17], [0, 1.3, 21.5]], 0.18, iron);
+    k.both((s) => k.tube([[s * 0.3, 0.9, 12.5], [s * 1.2, 0.3, 16], [s * 2.6, 0.5, 19.2]], 0.13, iron));
+    k.lathe([[0, 0], [0.5, 0], [0.62, 0.4], [0.5, 1], [0, 1]], [0, 1.0, 13.0], [0, 1.0, 14.6], ochre, 16);
+    for (const tip of [[0, 1.3, 21.5, 0, 0.1, 1], [2.6, 0.5, 19.2, 0.8, 0.1, 0.6], [-2.6, 0.5, 19.2, -0.8, 0.1, 0.6]]) {
+      k.cone(0.26, 1.8, tip.slice(0, 3), tip.slice(3), iron, 6);
+      k.both((s) => k.cone(0.12, 0.9, [tip[0], tip[1], tip[2] - 0.6], [s * 0.7, 0.2, -0.7], iron, 5));
+    }
+    // swept crest blades along both gunwales and long dark fore-fins under the bow
+    for (let z = -9; z <= 11; z += 1.6) k.both((s) => k.panel([[0, 0], [1.1, 0], [-1.9, 2.2 + 0.6 * Math.sin(z * 1.7)]], 0.08, iron, { origin: [s * 2.05, 1.35, z], xAxis: [0, 0, 1], yAxis: [s * 0.55, 0.83, 0] }));
+    k.both((s) => k.panel([[0, 0], [7.5, -0.6], [8.5, -1.4], [1.0, -1.2]], 0.12, iron, { origin: [s * 1.9, -0.5, 7.5], xAxis: [s * 0.25, -0.15, 1], yAxis: [s * 0.8, 0.6, 0] }));
+
+    // deck clutter: barrels, crates, coiled line
+    const hoop = k.matte(0x2a2420, 0.5, { metalness: 0.6 });
+    for (const [x, z] of [[1.2, 3.2], [0.4, 3.6], [1.0, 4.4], [-1.1, -4.6]]) k.barrel([x, 1.15, z], 0.38, 0.95, spar, hoop);
+    k.box([1.1, 0.8, 1.1], [-1.0, 1.5, 3.4], deck, [0, 0.3, 0], 0.12);
+    k.box([0.9, 0.7, 0.9], [-1.2, 2.2, 3.5], deck, [0, -0.2, 0], 0.12);
+    k.mesh(new THREE.TorusGeometry(0.42, 0.11, 6, 18), k.cordage(), { pos: [0.9, 1.2, -2.6], rot: [Math.PI / 2, 0, 0] });
+
+    // masts with hoops, caps and a fighting top
     const main = [[0, 1.2, -1], [0, 21, -3.6]];
-    k.spar(main[0], main[1], 0.3, 0.16, spar);
-    k.spar([0, 1.2, 8], [0, 13, 6.2], 0.18, 0.1, spar);
-    k.spar([0, 18.5, 2.5], [0, 16.4, -10.8], 0.14, 0.1, spar); // lug yard
+    k.mast(main[0], main[1], 0.32, 0.16, spar, { hoops: 5, hoopMat: iron, cap: ochre });
+    k.mast([0, 1.2, 8], [0, 13, 6.2], 0.2, 0.1, spar, { hoops: 3, hoopMat: iron, cap: ochre });
+    k.spar([0.5, 18.6, 2.5], [0.5, 16.5, -10.8], 0.14, 0.1, spar); // lug yard, hung to starboard of the mast
     k.lanterns([0, 12.6, 6.3], [0, 1.6, 20.5], 7, 0xffd062, 0.6);
+    k.both((s) => k.ratlines([0, 15.5, -2.7], [s * 2.3, 1.4, -3.2], [s * 2.3, 1.4, -0.6], 11));
 
     const white = { color: 0xe9e3d4, seed: 31, seams: 7, seamAxis: 'u', stains: 0.4, stencil: sigil, edge: 0x6a5c48 };
     const mainSail = quadSail(k, {
-      name: 'main lug', tack: [0, 3.0, -0.8], clew: [0, 3.6, -10.6], peak: [0, 16.4, -10.8], head: [0, 18.5, 2.3],
+      name: 'main lug', tack: [0.5, 3.0, -0.8], clew: [0.5, 3.6, -10.6], peak: [0.5, 16.4, -10.8], head: [0.5, 18.5, 2.3],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 12, nv: 12, pins: { luff: 0.9, head: 1, foot: 0.1 }, battens: 0,
       mask: tatter({ seed: 3, leech: 0.03, freq: 14 }), cloth: white, sparMat: spar, luffSpar: false, footSpar: true, sparR: 0.12,
     });
@@ -73,7 +103,7 @@ export default {
       camber: 0.04, bellyDir: [1, 0, 0], nu: 10, nv: 10, pins: { luff: 1, foot: 0.05 },
       mask: tatter({ seed: 5, leech: 0.12, freq: 7 }), cloth: dark, sparMat: spar, sparR: 0.1,
     });
-    k.spar([0, 1.2, -10.4], [0, 13.8, -11.3], 0.16, 0.08, spar);
+    k.mast([0, 1.2, -10.4], [0, 13.8, -11.3], 0.18, 0.08, spar, { hoops: 3, hoopMat: iron, cap: ochre });
     quadSail(k, {
       name: 'fore sail', tack: [0, 2.0, 7.8], clew: [0, 2.2, 1.5], peak: [0, 10.5, 2.8], head: [0, 12.4, 6.4],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 9, nv: 9, pins: { luff: 1, head: 0.8 },

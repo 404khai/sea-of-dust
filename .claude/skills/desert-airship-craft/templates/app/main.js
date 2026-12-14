@@ -125,6 +125,7 @@ flow.setVisible(flag('flow', true));
 let ship = null;
 let arrows = [];
 let showForces = flag('forces', false);
+let shading = flag('shade', true);
 
 const blowerCone = new THREE.Mesh(
   new THREE.ConeGeometry(4, 22, 24, 1, true).translate(0, -11, 0).rotateX(-Math.PI / 2),
@@ -145,7 +146,7 @@ function frameCamera(def) {
 function loadShip(id) {
   const def = SHIPS.find((s) => s.id === id) || SHIPS[0];
   if (ship) { ship.dispose(); for (const a of arrows) { a.lift.dispose(); a.drag.dispose(); } arrows = []; }
-  ship = new Ship(def, scene);
+  ship = new Ship(def, scene, { windShading: shading });
   for (const m of ship.kit.membranes) {
     if (m.kind === 'pennant') continue;
     const lift = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 1, 0x5fe6ff, 1.2, 0.7);
@@ -155,6 +156,7 @@ function loadShip(id) {
   }
   frameCamera(def);
   ui.setShip(def);
+  renderer.compile(scene, camera); // compile every program now, not mid-flight (avoids 400 ms first-view hitches)
   return ship;
 }
 
@@ -262,7 +264,7 @@ const ui = (() => {
 
   const tele = el('div', { id: 'tele' });
   const teleRows = {};
-  for (const [k, label] of [['apparentWind', 'Apparent wind'], ['liftN', 'Lift (all surfaces)'], ['dragN', 'Drag (all surfaces)'], ['heelDeg', 'Roll / heel'], ['pitchDeg', 'Pitch'], ['yawDeg', 'Yaw'], ['driftM', 'Sway / drift'], ['billowM', 'Max sail billow']]) {
+  for (const [k, label] of [['apparentWind', 'Apparent wind'], ['liftN', 'Lift (all surfaces)'], ['dragN', 'Drag (all surfaces)'], ['heelDeg', 'Roll / heel'], ['pitchDeg', 'Pitch'], ['yawDeg', 'Yaw'], ['driftM', 'Sway / drift'], ['billowM', 'Max sail billow'], ['shadeMax', 'Wind shadow (max)']]) {
     teleRows[k] = el('b', { text: '–' });
     tele.append(el('span', { text: label }), teleRows[k]);
   }
@@ -279,6 +281,7 @@ const ui = (() => {
     el('div', { class: 'btns' },
       toggle('Airflow', flow.visible, (v) => flow.setVisible(v)),
       toggle('Lift / drag', showForces, (v) => { showForces = v; }),
+      toggle('Wind shading', flag('shade', true), (v) => { shading = v; if (ship) ship.windShading = v; }),
       el('button', { text: 'Reset ship', onclick: () => ship.reset() }),
       el('button', { text: 'Ref view', onclick: () => frameCamera(ship.def) }),
       toggle('Turntable', controls.autoRotate, (v) => { controls.autoRotate = v; })),
@@ -300,7 +303,7 @@ const ui = (() => {
       ref.src = def.reference; for (const [id, b] of Object.entries(rosterBtns)) b.classList.toggle('on', id === def.id);
     },
     tick(t) {
-      const f = { apparentWind: `${t.apparentWind.toFixed(1)} m/s`, liftN: `${(t.liftN / 1000).toFixed(1)} kN`, dragN: `${(t.dragN / 1000).toFixed(1)} kN`, heelDeg: `${t.heelDeg.toFixed(1)}°`, pitchDeg: `${t.pitchDeg.toFixed(1)}°`, yawDeg: `${t.yawDeg.toFixed(1)}°`, driftM: `${t.driftM.toFixed(2)} m`, billowM: `${t.billowM.toFixed(2)} m` };
+      const f = { apparentWind: `${t.apparentWind.toFixed(1)} m/s`, liftN: `${(t.liftN / 1000).toFixed(1)} kN`, dragN: `${(t.dragN / 1000).toFixed(1)} kN`, heelDeg: `${t.heelDeg.toFixed(1)}°`, pitchDeg: `${t.pitchDeg.toFixed(1)}°`, yawDeg: `${t.yawDeg.toFixed(1)}°`, driftM: `${t.driftM.toFixed(2)} m`, billowM: `${t.billowM.toFixed(2)} m`, shadeMax: `${Math.round((t.shadeMax || 0) * 100)}%` };
       for (const k in f) teleRows[k].textContent = f[k];
     },
     syncWind() { out.speed.input.value = wind.speed; out.from.input.value = wind.fromDeg; out.gust.input.value = wind.gust; for (const k of ['speed', 'from', 'gust']) out[k].refresh(); setCompass(); windBtn.classList.toggle('on', wind.enabled); windBtn.textContent = wind.enabled ? 'Wind on' : 'Wind off'; },

@@ -50,13 +50,32 @@ Telemetry for each membrane includes lift, drag, the lift and drag vectors, the 
 (the force-weighted centroid), the area-weighted normal, and billow (the largest particle distance
 from rest).
 
+## 3b. Sail-to-sail wind shading (`ship.js`)
+
+The wind shadow is computed after every particle's air is sampled and before aerodynamics. Let
+$\hat w$ be the apparent wind at the CoM. Each sail $j$, with centroid $c_j$, unit normal $n_j$ and
+area $A_j$, casts a wake onto particle $p$ of any other membrane:
+
+- $a = (p - c_j)\cdot\hat w$ is the distance downwind. Only $a > 0.5$ m counts.
+- $\ell^2 = |p - c_j|^2 - a^2$ is the squared lateral offset from the wake axis.
+- $r_j = 0.55\sqrt{A_j}$ is the source sail's characteristic radius.
+- $R = r_j(1 + 0.25\,a/r_j)$ is the wake radius, which widens downstream.
+- $b_j = 0.1 + 0.55\,|n_j\cdot\hat w|$ is the wake strength; a face-on sail blocks the most.
+- $f = \sum_j b_j\,e^{-\ell^2/R^2}\,e^{-a/(4r_j)}$.
+
+The particle's air is scaled by $1 - \min(0.75, f)$. Cost is about $O(N_{\text{particles}} \cdot N_{\text{sails}})$, roughly 0.2 ms per step.
+
 ## 4. Cloth integration (`membrane.js`)
 
 - **Integrator.** Verlet with damping 0.985, 4 substeps × 4 Gauss-Seidel iterations per 60 Hz frame.
 - **Constraints.**
   - Structural links (stiffness 0.9).
   - Shear diagonals (0.54).
-  - Bend links that skip one particle (0.12, pennants 0.05).
+  - Bend links that skip one particle (0.12, pennants 0.05). These are stored last and solved
+    only on the first iteration of each substep.
+  - Inverse masses are precomputed (0 for pinned particles), and the solver uses
+    `Math.sqrt(x*x + y*y + z*z)`, never `Math.hypot`. Together these cut the cloth cost from
+    about 4.2 to 2.2 ms per step for 900 particles.
   - Every rest length is multiplied by `slack` (1.02–1.035), so the cloth is a little bigger than
     its frame and can belly out.
 - **Shape retention.** After integration each particle is pulled toward its rest pose by
@@ -72,6 +91,17 @@ from rest).
 - **Mask coverage.** Each cell's coverage is a 4×4 sub-sample of the mask. Cells with zero
   coverage are dropped from the mesh; partly covered cells are kept and the alpha-tested texture
   cuts the true outline.
+
+## 4b. Sail translucency (`kit.translucent`)
+
+A thin-sheet transmission term is injected after `lights_fragment_end`. For each directional light:
+
+$$L_{\text{trans}} = \text{albedo}\cdot C_{\text{light}}\cdot b\,(0.55 + 0.45b)\cdot t, \qquad b = \max(0, -\hat n\cdot\hat l)$$
+
+$\hat n$ is the face normal flipped toward the viewer, and $t$ is the translucency (0.45 by default).
+Indirect diffuse is also lifted by $1 + 0.35t$. Darker texels (battens, stencils, patches,
+double-layer seams) transmit less, so they read as shadows inside a backlit sail. Shadows are not
+applied to the transmitted term.
 
 ## 5. Hull response (`hullbody.js`)
 

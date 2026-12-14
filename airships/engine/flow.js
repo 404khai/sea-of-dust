@@ -83,7 +83,7 @@ export class FlowViz {
       }
       x += vx * dt; y += vy * dt; z += vz * dt;
       this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z;
-      this.speed[i] = Math.hypot(vx, vy, vz);
+      this.speed[i] = Math.sqrt(vx * vx + vy * vy + vz * vz);
       this.age[i] += dt;
       const h = i * this.trail * 3;
       if (shift) this.hist.copyWithin(h + 3, h, h + (this.trail - 1) * 3);
@@ -92,13 +92,19 @@ export class FlowViz {
     }
   }
 
+  // At high wind the trails get long and the field reads as rain, so draw fewer, fainter streaks:
+  // visible count ~ 10/speed (30%..100%) and alpha ~ 14/speed (45%..100%).
   sync(refSpeed) {
     const P = this.posAttr.array, C = this.colAttr.array;
     const T = this.trail;
+    const sp = Math.max(refSpeed, 1);
+    const shown = Math.round(this.count * Math.min(1, Math.max(0.3, 10 / sp)));
+    const fade = Math.min(1, Math.max(0.45, 14 / sp));
+    this.geo.setDrawRange(0, shown * (T - 1) * 2);
     let k = 0;
-    for (let i = 0; i < this.count; i++) {
+    for (let i = 0; i < shown; i++) {
       const s = Math.min(1, this.speed[i] / Math.max(refSpeed * 1.6, 4));
-      const life = Math.min(1, this.age[i] * 2) * Math.min(1, this.speed[i] / 0.8);
+      const life = Math.min(1, this.age[i] * 2) * Math.min(1, this.speed[i] / 0.8) * fade;
       const r = 1.0 - 0.6 * s, g = 0.95 - 0.05 * s, b = 0.85 + 0.15 * s;
       for (let t = 0; t < T - 1; t++) {
         const a = (i * T + t) * 3, bb = (i * T + t + 1) * 3;

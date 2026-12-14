@@ -12,7 +12,7 @@ export default {
   length: 20,
   com: [0, 0, 0],
   view: { az: 58, el: 20, dist: 90, target: [3, 4, -2] },
-  build(k) {
+  build(k, THREE) {
     const wood = k.wood(0x8a5030, { seed: 2, planks: 10 });
     const deck = k.wood(0xa97a4e, { seed: 4, planks: 14 });
     const brass = k.brass(0xb98c4c);
@@ -35,20 +35,29 @@ export default {
       weatherOpts: { dust: 0.4, grime: 0.45 },
     });
 
-    // deckhouses and stacks
-    k.box([3.2, 1.6, 7.5], [0, 2.2, -1.5], deck);
-    k.box([3.6, 0.18, 7.9], [0, 3.05, -1.5], dark);
-    k.box([2.2, 1.3, 3.2], [0, 3.8, -3.2], wood);
-    k.box([2.6, 0.16, 3.6], [0, 4.5, -3.2], dark);
-    k.spar([0.7, 3.1, -5.4], [0.7, 5.6, -5.6], 0.32, 0.28, brass);
-    k.spar([-0.7, 3.1, -5.4], [-0.7, 5.2, -5.6], 0.28, 0.24, brass);
-    for (let z = 0.8; z > -4.5; z -= 1.3) k.both((s) => k.porthole([s * 1.61, 2.3, z], [s, 0, 0], 0.28, 0xffc66a, { rim: brass }));
+    // deckhouses: beveled cabins with curved roofs, framed lit windows, brass cornices; lathe stacks
+    k.cabin({ profile: [[-5.4, 1.3], [2.4, 1.3], [2.4, 2.6], [1.6, 3.05], [-4.6, 3.05], [-5.4, 2.6]], width: 3.3, mat: deck, trim: brass, bevel: 0.14 });
+    k.cabin({ profile: [[-5.0, 3.0], [-1.6, 3.0], [-1.6, 3.9], [-2.2, 4.4], [-4.4, 4.4], [-5.0, 3.9]], width: 2.3, mat: wood, trim: brass, bevel: 0.12 });
+    k.both((s) => {
+      k.tube([[s * 1.72, 3.05, -4.6], [s * 1.72, 3.05, 1.6]], 0.07, brass, { segs: 4 });
+      for (const z of [1.2, -0.3, -1.8, -3.3]) k.pane([s * 1.66, 2.15, z], [s, 0, 0], 0.7, 0.75, 0xffc66a, brass);
+      for (const z of [-2.6, -4.0]) k.pane([s * 1.17, 3.7, z], [s, 0, 0], 0.55, 0.5, 0xffc66a, brass, { mullions: false });
+    });
+    k.pane([0, 2.2, 2.42], [0, 0, 1], 1.6, 0.8, 0xffc66a, brass);
+    const stack = (x, h) => {
+      k.lathe([[0, 0], [0.42, 0], [0.38, 0.1], [0.32, 0.85], [0.46, 0.9], [0.48, 1.0], [0.3, 1.0], [0, 0.98]], [x, 3.0, -5.3], [x, 3.0 + h, -5.5], brass, 20);
+      k.mesh(new THREE.TorusGeometry(0.36, 0.05, 6, 18), dark, { pos: [x, 3.0 + h * 0.4, -5.38], rot: [Math.PI / 2, 0, 0] });
+    };
+    stack(0.75, 2.8); stack(-0.75, 2.3);
+    // brass hull straps and a stern lantern
+    for (const t of [0.22, 0.36, 0.5, 0.64]) k.bandOn(H, t, 0.06, brass, 0.02, 0.98, 28);
+    k.lantern([0, 1.4, -9.8], dark, 0xffc66a, 1.1);
 
     // greenhouse canopy: blue glass bulb with brass ribs
     const glass = k.glass(0x2f5f96);
     k.sphere(2.3, [0, 0.35, 7.2], glass, [1.0, 0.82, 1.2], 28);
-    for (let a = -2; a <= 2; a++) {
-      const ang = a * 0.45;
+    for (let a = -3; a <= 3; a++) {
+      const ang = a * 0.38;
       k.tube(Array.from({ length: 9 }, (_, i) => {
         const t = -Math.PI / 2 + (i / 8) * Math.PI;
         const r = 2.34;
@@ -56,6 +65,8 @@ export default {
       }), 0.06, brass, { segs: 24, radial: 5 });
     }
     k.tube([[2.2, 0.35, 5.6], [0, 0.35, 10.0], [-2.2, 0.35, 5.6]], 0.08, brass, { segs: 24 });
+    k.mesh(new THREE.TorusGeometry(2.2, 0.14, 8, 40), brass, { pos: [0, 0.35, 5.5], scale: [1.0, 0.85, 1] });
+    k.lathe([[0, 0], [0.3, 0], [0.22, 0.5], [0.08, 1]], [0, 0.35, 9.9], [0, 0.35, 10.9], brass, 12);
 
     // teal porthole pods on both flanks
     k.both((s) => {
@@ -79,12 +90,12 @@ export default {
     // dorsal + ventral bat-wing fins (battens fan from a single hub)
     const finCloth = (seed) => ({ color: canvasCol, seed, seams: 1, stains: 0.5, edge: 0x6b4426 });
     const dorsalMask = tatter({ scallop: 0.07, battens: 7 });
-    k.box([0.8, 1.6, 1.2], [0, 4.6, -1.2], brass);
+    k.lathe([[0, 0], [0.75, 0], [0.7, 0.3], [0.45, 0.6], [0.5, 0.85], [0.3, 1]], [0, 3.0, -1.2], [0, 5.4, -1.2], brass, 18);
     fanFin(k, {
       name: 'dorsal fin', pivot: [0, 5.2, -1.2], lead: [0, 1, 0.02], trail: [0, 0.08, -1], battens: 7, nv: 14, nu: 12,
       radius: (v) => 21 - 9 * v ** 0.8, mask: dorsalMask, cloth: finCloth(3), sparMat: brass, sparR: 0.2, slack: 1.03,
     });
-    k.box([0.8, 1.2, 1.2], [0, -2.6, -0.4], brass);
+    k.lathe([[0, 0], [0.7, 0], [0.6, 0.4], [0.45, 0.7], [0.3, 1]], [0, -2.0, -0.4], [0, -3.0, -0.4], brass, 18);
     fanFin(k, {
       name: 'ventral fin', pivot: [0, -2.8, -0.4], lead: [0, -1, 0.25], trail: [0, -0.22, -1], battens: 6, nv: 12, nu: 11,
       radius: (v) => 17 - 7 * v, mask: tatter({ scallop: 0.07, battens: 6 }), cloth: finCloth(5), sparMat: brass, sparR: 0.18, slack: 1.03,

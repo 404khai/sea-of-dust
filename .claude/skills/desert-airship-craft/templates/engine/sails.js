@@ -59,8 +59,16 @@ function build(kit, opts, shape) {
 
 // Four-corner sail: tack (luff foot), clew (leech foot), peak (leech head), head (luff head).
 // camber pre-bellies the rest shape along `bellyDir` so a becalmed sail still reads as cloth.
-export function quadSail(kit, { tack, clew, peak, head, camber = 0, bellyDir = null, ...opts }) {
-  const A = V(tack), B = V(clew), C = V(peak), D = V(head);
+// brace: swing the whole sail about its luff (tack -> head, i.e. the mast it hangs on) by `brace`
+// radians, like bracing a yard round; the luff stays on the mast. Use it so sails present their face to the camera the
+// way concept art does instead of all sitting in the centre plane.
+export function quadSail(kit, { tack, clew, peak, head, camber = 0, bellyDir = null, brace = 0, ...opts }) {
+  let A = V(tack), B = V(clew), C = V(peak), D = V(head);
+  if (brace) {
+    const p = A.clone(), q = new THREE.Quaternion().setFromAxisAngle(D.clone().sub(A).normalize(), brace);
+    [A, B, C, D] = [A, B, C, D].map((v) => v.sub(p).applyQuaternion(q).add(p));
+    if (bellyDir) bellyDir = V(bellyDir).applyQuaternion(q).toArray();
+  }
   const n = bellyDir ? V(bellyDir).normalize() : B.clone().sub(A).cross(D.clone().sub(A)).normalize();
   const tmp = new THREE.Vector3();
   const chord = A.distanceTo(B);
