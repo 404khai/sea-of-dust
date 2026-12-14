@@ -134,7 +134,7 @@ export default {
     k.sculpt('beak', k.hornMat());
     k.both((s) => {
       const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
-      k.eyeball(P, n, 0.36, 0xffc24a, { rim: gold, glow: 0.8 });
+      k.organicEye(P, n, 0.45, { iris: 0xb07a22, lidMat: k.matte(0x8a6040, 0.62), glow: 0.5, seed: 7, sink: 0.25 }); // wet raptor eye under a brow, not a lamp
       k.tube([[s * 0.4, 0.7, -0.5], [s * 0.9, 1.3, -1.9], [s * 1.1, 1.9, -3.2]].map((o) => k.onSurface(P.clone().add(new THREE.Vector3(o[0] + s * 1.2, o[1], o[2])), [-s, 0, 0], 2.5).add(new THREE.Vector3(s * 0.04, 0, 0))), 0.09, red); // brow ridge laid on the head
     });
     // crest: vane-and-quill feathers fanned over the crown, alternating green and gold, with a red

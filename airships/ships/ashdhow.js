@@ -1,5 +1,6 @@
 import { quadSail, tatter } from '../engine/sails.js';
 import * as S from '../engine/sculpt.js';
+import { rng } from '../engine/textures.js';
 
 // Ash-dhow: four-masted ragged junk-schooner after the untitled charcoal silhouette study.
 // Read: very long low black hull with a tall hooked prow, steeply raked masts, crescent batwing
@@ -34,10 +35,10 @@ export default {
     const deck = k.wood(0x3e3a36, { seed: 52, planks: 12 });
     const spar = k.wood(0x1c1a19, { seed: 53 });
     const H = k.hull({
-      mat: hull, deckMat: deck, plank: 5, keel: spar, wales: [{ s: 0.1, r: 0.09, mat: spar }, { s: 0.25, r: 0.06, mat: spar }], strakes: 6, lap: 0.12, crown: 0.04, tumble: 0.08, sheer: [0.6, 1.4], seed: 2, seams: 3.0, seamDepth: 0.05,
+      mat: hull, deckMat: deck, plank: 5, keel: spar, wales: [{ s: 0.06, r: 0.1, mat: spar }, { s: 0.16, r: 0.07, mat: spar }, { s: 0.27, r: 0.06, mat: spar }], strakes: 9, lap: 0.16, crown: 0.06, tumble: 0.08, sheer: [1.7, 1.6], seed: 2, seams: 3.0, seamDepth: 0.05,
       stations: [
-        { z: -17, hw: 0.4, top: 1.2, bot: 0.4 },
-        { z: -14, hw: 1.7, top: 1.0, bot: -1.3, vee: 1.3 },
+        { z: -17, hw: 0.5, top: 2.8, bot: 1.0 },
+        { z: -14, hw: 1.7, top: 1.6, bot: -1.0, vee: 1.3 },
         { z: -4, hw: 2.4, top: 0.8, bot: -1.9, vee: 1.3 },
         { z: 8, hw: 2.2, top: 0.9, bot: -1.8, vee: 1.4 },
         { z: 16.5, hw: 1.0, top: 1.5, bot: -1.0, vee: 1.5 },
@@ -55,7 +56,7 @@ export default {
     k.both((s) => {
       k.tendril([[s * 1.1, 0.3, -24.5], [s * 1.25, 0.7, -26.5], [s * 1.2, 1.6, -28.4]], 0.13, 0.015, bone, { segs: 14, radial: 7 });
       k.tendril([[s * 1.1, 0.3, -24.5], [s * 1.5, 0.0, -26.2], [s * 2.1, -0.2, -27.6]], 0.11, 0.015, bone, { segs: 12, radial: 7 });
-      for (const [y, z, ex, ey, ez] of [[1.2, -16.6, 0.9, 2.6, -4.6], [0.6, -16.9, 1.6, 1.1, -4.0], [0.0, -16.2, 2.2, -0.6, -3.2]])
+      for (const [y, z, ex, ey, ez] of [[1.2, -16.6, 0.9, 2.6, -4.6], [0.6, -16.9, 1.6, 1.1, -4.0], [0.35, -15.9, 2.2, -0.9, -3.5]])
         k.tendril([[s * 0.45, y, z], [s * (0.45 + ex * 0.45), y + ey * 0.4, z + ez * 0.5], [s * (0.45 + ex), y + ey, z + ez]], 0.16, 0.02, bone, { segs: 14, radial: 7, taper: 1.2 });
     });
     k.tendril([[0, -2.0, -26], [0, -2.4, -27.6], [0, -2.0, -29.4]], 0.13, 0.015, bone, { segs: 12, radial: 7 });
@@ -69,11 +70,16 @@ export default {
       for (const z of [-11, 0, 9]) k.tube([[s * 1.8, 0.2, z], [s * 2.9, -1.2, z], [s * 3.4, -2.95, z]], 0.12, spar, { segs: 12, radial: 6 });
     });
     k.both((s) => {
-      // rail posts stand on the gunwale and meet the rail wherever it curves in toward the ends
-      const rail = [[s * 1.7, 1.8, -14], [s * 2.2, 1.8, -4], [s * 2.1, 1.8, 8], [s * 1.2, 2.2, 15]];
-      k.tube(rail, 0.06, spar);
-      const C = new THREE.CatmullRomCurve3(rail.map((p) => new THREE.Vector3(...p))), pts = C.getSpacedPoints(400);
-      for (let z = -12; z <= 14; z += 2) { const p = pts.reduce((b, q) => (Math.abs(q.z - z) < Math.abs(b.z - z) ? q : b)); k.spar([p.x, p.y - 0.9, p.z], [p.x, p.y + 0.03, p.z], 0.07, 0.06, spar, 4); }
+      // spiked rail: raked stanchions rise off the gunwale, lean aft and run on past the rail as thorns;
+      // the rail is threaded through each stanchion at the same rake, so it climbs with the sheer
+      const R = rng(s > 0 ? 61 : 62), rail = [];
+      for (let t = 0.07; t <= 0.9; t += 0.032) {
+        const g = H.at(t, s > 0 ? 0 : 1), x = g.x - s * 0.08, h = 1.25 + R() * 0.55 + (Math.abs(t - 0.45) > 0.3 ? 0.4 : 0);
+        const mid = [x, g.y + 0.75, g.z - 0.22], tip = [x + s * 0.12, g.y + h, g.z - 0.55 - h * 0.3];
+        k.tendril([[x, g.y - 0.15, g.z + 0.04], mid, tip], 0.1, 0.01, bone, { segs: 8, radial: 5, taper: 1.2 });
+        rail.push(mid);
+      }
+      k.tube(rail, 0.055, spar);
     });
 
     const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };

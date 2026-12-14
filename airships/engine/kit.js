@@ -692,6 +692,40 @@ export class ShipKit {
 
   // Wet eyeball: a glossy sphere with a clearcoat, an iris disc and a dark pupil, set into a socket
   // rim so the eye reads as an organ rather than a glowing lamp.
+  // Organic eye for a living (or carved-living) head: a wet near-black globe, a domed iris built as
+  // concentric vertex-coloured rings (pupil, fibrous iris with radial streaks, dark limbal ring),
+  // clearcoat for the wet highlight, upper and lower lids as shell caps in the skin material, and at
+  // most a faint rim glow. Use instead of eyeball() wherever a glowing ring would read as a toy light.
+  // lidMat: false drops the lids for an eye seated in a sculpted socket/bezel (the rim acts as the lid).
+  organicEye(pos, normal, r, { iris = 0x7a5418, pupil = 0x050302, lidMat = null, glow = 0, slit = 0, lidUp = 74, lidDown = 62, seed = 3, sink = 0 } = {}) {
+    const n = V(normal).normalize(), P = V(pos).addScaledVector(n, r * (0.35 - sink));
+    const up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize();
+    const globe = this.track(new THREE.MeshPhysicalMaterial({ color: 0x0c0806, roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.8, emissive: iris, emissiveIntensity: 0.04 * glow }));
+    this.mesh(new THREE.SphereGeometry(r, 28, 20), globe, { pos: P.toArray() });
+    // iris dome
+    const g = new THREE.RingGeometry(0.0001, r * 0.8, 64, 10), gp = g.attributes.position, col = new Float32Array(gp.count * 3);
+    const ic = new THREE.Color(iris), pc = new THREE.Color(pupil), R = rng(seed * 97 + 5), streak = Array.from({ length: 64 }, () => 0.75 + R() * 0.45);
+    for (let i = 0; i < gp.count; i++) {
+      const x = gp.getX(i), y = gp.getY(i), d = Math.hypot(x, y) / (r * 0.8), a = Math.atan2(y, x);
+      gp.setZ(i, Math.sqrt(Math.max(0, (r * 1.025) ** 2 - (d * r * 0.8) ** 2)));
+      const pr = slit > 0 ? Math.hypot(x / (r * 0.8 * slit), y / (r * 0.8)) : d / 0.36;
+      const k = streak[Math.floor(((a + Math.PI) / (2 * Math.PI)) * 64) % 64] * (0.55 + 0.6 * d) * (d > 0.86 ? 0.35 : 1);
+      const c = pr < 1 ? pc : ic.clone().multiplyScalar(k);
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+    const irisMat = this.track(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6, emissive: iris, emissiveIntensity: 0.12 * glow }));
+    const disc = this.mesh(g, irisMat, { pos: P.toArray() }); disc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    // lids: shell caps hooded over the top and lifted under the bottom
+    const lm = lidMat === false ? null : lidMat ?? this.matte(0x6a4630, 0.62);
+    if (lm) for (const [ax, deg] of [[up, lidUp], [up.clone().negate(), lidDown]]) {
+      const cap = this.mesh(new THREE.SphereGeometry(r * 1.12, 28, 10, 0, Math.PI * 2, 0, (deg * Math.PI) / 180), lm, { pos: P.toArray() });
+      cap.quaternion.setFromUnitVectors(UP, ax); cap.material.side = THREE.DoubleSide;
+      const t = this.mesh(new THREE.TorusGeometry(r * 1.12 * Math.sin((deg * Math.PI) / 180), r * 0.13, 8, 36), lm, { pos: P.clone().addScaledVector(ax, r * 1.12 * Math.cos((deg * Math.PI) / 180)).toArray() });
+      t.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ax);
+    }
+    return P;
+  }
   eyeball(pos, normal, r, iris = 0x6af2e0, { rim = null, glow = 0 } = {}) {
     const n = V(normal).normalize(), P = V(pos).addScaledVector(n, r * 0.55);
     const mat = this.track(new THREE.MeshPhysicalMaterial({ color: 0x101e22, roughness: 0.07, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.4, emissive: iris, emissiveIntensity: 0.35 }));

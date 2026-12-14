@@ -47,7 +47,8 @@ and +x to starboard. A `mat` is a material from `k.wood/metal/brass/matte/...`.
 - `k.fangs(points, dirs, { len, r, bend, spread, mat, gumMat })`
 - `k.tendril(points, r0, r1, mat, { taper, gradient: [root, mid, tip], colorStain })`
 - `k.feather(points, { width, mat, quillMat, splits })`
-- `k.eyeball(pos, normal, r, iris, { rim, glow })`
+- `k.eyeball(pos, normal, r, iris, { rim, glow })` (stylised/mechanical only; reads as a toy light at hero scale)
+- `k.organicEye(pos, normal, r, { iris, pupil, slit, lidMat, glow, lidUp, lidDown, seed, sink })`: wet globe, vertex-coloured iris dome, shell-cap lids; `lidMat: false` for an eye seated in a sculpted bezel; `sink` 0.35 puts the globe centre at `pos`
 - `k.sculpt(name, mat, { pos, rot, scale })` places a baked sculpt.
 
 ## Membranes (cloth with physics), from `engine/sails.js`
@@ -76,7 +77,7 @@ Primitives: `S.sphere(c, r, color)`, `S.ellipsoid(c, [rx, ry, rz], color)`, `S.c
 
 Operators: `S.union(a, b, k)`, `S.unionAll(list, k)`, `S.subtract(a, b, k)`, `S.intersect(a, b, k)`, `S.mirrorX(f)`, `S.rotate(f, pivot, [rx, ry, rz])`, `S.displace(f, g)`, `S.shell(f, t)`, `S.recolor(f, color)`, `S.paint(f, mask, color)`.
 
-Detail: `S.hammered(amp, freq, seed)`, `S.ridges(amp, freq, axis)`, `S.plating({ len, arc, lift, groove, center: [x, y], origin, seed, round, jitter, rim, flat })`.
+Detail: `S.hammered(amp, freq, seed)`, `S.ridges(amp, freq, axis)`, `S.plating({ len, arc, lift, groove, gw, center: [x, y], origin, seed, round, jitter, rim, flat, hard })` (`hard: true`: flat riveted sheet with chamfered proud edges), `S.wornMetal(f, { patina, scratch, seed, amount })` (paint pass: patina in recesses, scratches on edges).
 
 Query: `S.probe(f, from, dir, maxDist)` returns `{ p, n }` or `null`.
 

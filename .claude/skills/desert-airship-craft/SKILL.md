@@ -555,6 +555,10 @@ or a sail plan wider than the hull) can set `hero: { k, shift }` on its definiti
 `shift` moves the target in metres. The hero runs with airflow streaks off (`flow=0`): at 1440² the
 streaks read as rain on the gallery card. The
 gallery card *is* the hero render, so a cropped prow is a gallery defect.
+`hero.az` / `hero.el` (degrees) replace the default broadside camera. A long, thin ship seen
+broadside fills about 40% of a square card; a three-quarter view (Raider: `az: 45, el: 14, k: 1.25`)
+foreshortens the length and fills ~80%. Match the reference crop, then check the identifying feature
+(bow lantern, prow) is still inside the frame.
 
 `--hero` adds a 1440² 3/4 close-up per ship. `__hero()` starts from the ship's own reference framing
 (its `view.az`/`view.el`) lifted six degrees and framed on the ship's bounding box at 1.32× its largest
@@ -826,6 +830,29 @@ Typical moves that closed the gap on the reference ships:
   1,500 particles, 9-point trails sampled every 3 ticks, and alpha ≤ 0.6 that fades along the trail.
 - **Overlapping HUD.** At 1440 px the roster and the hint panel collided. The roster is left-anchored
   below 1500 px wide and the hint sits bottom-right.
+
+- **Quilted-pillow armour.** Soft `plating` seams with full lift and a low-frequency `hammered`
+  (amp 0.025) inflate every plate into an upholstered cushion. Riveted sheet armour is
+  `plating({ hard: true, lift ≈ 0.05, groove 0.03, gw 0.07, rim 0.008 })` (nearly flat plates with a
+  chamfered, rolled proud edge that steps over the next one), a fine `hammered(0.006, 9)`,
+  `S.wornMetal` (patina in the grooves, bright scratches on the edges), and rows of small rivets
+  (r ≈ 0.055, 4 along each proud edge, 3 down each seam). A few big gold studs read as buttons.
+- **Black rivets.** `k.metal()` sets `vertexColors: true`; on a mesh without a colour attribute
+  (studs, lids, any primitive) every vertex reads black. Use `k.brass(color)` or `k.matte` there.
+- **Toy-light eyes.** An emissive iris ring at glow > 1 reads as an LED. Use
+  `k.organicEye(pos, normal, r, { iris, slit, lidMat, glow ≤ 0.6, sink })`: a wet clearcoat globe,
+  a vertex-coloured iris dome and shell-cap lids. On a skull with a sculpted socket boss, hollow the
+  boss end with a sphere subtract, put the eye centre on the boss axis and pass `lidMat: false` so
+  the bezel is the lid; free-standing lid caps on a side-facing eye read as a hat brim.
+- **Polka-dot skull insignia.** A skull built from filled circles reads as a cartoon mask at hero
+  scale. Paint it on an OffscreenCanvas layer: ragged base coat, directional brush strokes, ragged
+  dark sockets and a nasal notch, a broken tooth row, chips cut with `destination-out`, hairline
+  cracks, then a sun-fade gradient before compositing into the sail texture.
+- **Extruded-looking hulls.** A dark hull with 6 strakes and a flat rail reads as one extrusion at
+  gallery scale. Raise the ends (`sheer: [stern, bow]` plus taller end stations), add strakes and lap
+  (9 / 0.16) and a third wale, and run a spiked rail: raked stanchions off `H.at(t, gunwale)` that
+  carry on past the rail as thorns, with the rail threaded through each stanchion's mid point so it
+  climbs with the sheer and touches every post.
 
 ## Testing the skill itself
 
