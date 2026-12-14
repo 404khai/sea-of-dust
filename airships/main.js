@@ -79,6 +79,10 @@ sun.shadow.bias = -0.0003;
 sun.shadow.normalBias = 0.03;
 sun.shadow.radius = 3;
 scene.add(sun, sun.target);
+// cool fill from the shadow side so dark hulls (Trident, Wyrm Corsair) never go to a flat silhouette
+const fill = new THREE.DirectionalLight(0xc8d8ff, 0.45);
+fill.position.set(-55, 18, 60);
+scene.add(fill);
 const rim = new THREE.DirectionalLight(0xffc89a, 0.7);
 rim.position.set(-60, 25, -70);
 scene.add(rim);

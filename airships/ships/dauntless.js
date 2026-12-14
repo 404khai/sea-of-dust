@@ -20,7 +20,7 @@ export default {
     const canvasCol = 0xe8c48c;
 
     const H = k.hull({
-      mat: wood, deckMat: deck, plank: 4, rail: brass, railHeight: 0.7, keel: dark, strakes: 7, lap: 0.06, crown: 0.035, tumble: 0.1, sheer: [0.5, 0.6], seed: 11,
+      mat: wood, deckMat: deck, plank: 4, rail: brass, railHeight: 0.7, keel: dark, strakes: 7, lap: 0.06, crown: 0.035, tumble: 0.1, sheer: [0.5, 0.6], seed: 11, seams: 3.6, seamDepth: 0.045,
       wales: [{ s: 0.1, r: 0.09, mat: brass }, { s: 0.3, r: 0.07, mat: brass, t1: 0.85 }],
       rivets: { s: [0.06, 0.2], spacing: 0.5, r: 0.05, mat: brass },
       stations: [
@@ -34,6 +34,10 @@ export default {
       ],
       weatherOpts: { dust: 0.4, grime: 0.45 },
     });
+
+    for (const [t, s, w] of [[0.34, 0.12, 0.7], [0.40, 0.14, 0.55], [0.64, 0.88, 0.8]])
+      k.crate(H.at(t, s).clone().setY(H.at(t, s).y + w * 0.5).toArray(), [w, w * 0.75, w], deck, brass, [0, (t * 8) % 0.5 - 0.25, 0]);
+    k.coil([H.at(0.5, 0.9).x, H.at(0.5, 0.9).y + 0.04, H.at(0.5, 0.9).z], 0.4, k.cordage(), 3);
 
     // deckhouses: beveled cabins with curved roofs, framed lit windows, brass cornices; lathe stacks
     k.cabin({ profile: [[-5.4, 1.3], [2.4, 1.3], [2.4, 2.6], [1.6, 3.05], [-4.6, 3.05], [-5.4, 2.6]], width: 3.3, mat: deck, trim: brass, bevel: 0.14 });

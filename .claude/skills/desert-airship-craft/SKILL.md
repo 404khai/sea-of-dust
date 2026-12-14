@@ -100,6 +100,10 @@ stern (−z) to the bow (+z). Each station is `{ z, hw, top, bot, vee, wall, tum
 - `wall` below 1 gives flat sides.
 - `tumble` pulls the topsides inward above the widest point (tumblehome), 0.08–0.14 on most hulls.
 - `sheer: n` or `[stern, bow]` lifts the gunwale toward the ends; every real hull has one.
+- `seams: spacing` (metres) and `seamDepth` cut regular panel seams across the hull: pushed inward
+  along the surface normal and darkened, so a smooth closed body (the manta's dome) reads as
+  panelwork instead of a shaded balloon. The deck is UV-scaled four times wider than the planks so
+  boards read at walking distance.
 - Use 5–7 stations, ending in `hw ≈ 0.15–0.4` at both ends so the hull closes.
 - Use `closeTop: true` for a closed fuselage or dome (the manta's tapestry dome).
 - To get a two-tone hull, loft a second hull just outside the first with a different material and
@@ -153,6 +157,19 @@ extruded `panel` reads as a cardboard slab from every angle and is only acceptab
 | sphere lamp | `k.lantern(pos, mat, color)`; `k.lanterns(a, b, n)` strings real lanterns |
 | painted-on straps | `k.bandOn(H, t, r, mat)`: a transverse strap that follows the hull section |
 
+**Deck clutter carries most of the "expensive asset" feeling at reference framing.** Every ship gets
+cargo and hardware, placed on the hull surface rather than at typed coordinates:
+
+| Prop | Builder |
+| --- | --- |
+| Cargo crate | `k.crate(pos, [w,h,d], mat, bandMat, rot)`: bevelled body, iron corner straps, a lid with a raised lip |
+| Hawser coil | `k.coil(pos, r, mat, turns)`: stacked tori with a tail, sitting on the deck |
+| Deck gun / harpoon mount | `k.cannon(pos, dir, mat, brassMat, scale)`: banded carriage, swivel yoke, tapered barrel with muzzle rings |
+| Planking, grating, hatch | `k.box` with a shaped `panel` surround |
+
+Place them with the hull handle (`H.at(t, s)`), so they follow the sheer and the deck camber:
+`k.crate([p.x, p.y + w * 0.5, p.z], ...)`.
+
 Then add the rest of the superstructure with `box` (rounded bevels by default), `tube` (strakes,
 tusks, horns), `spar`, `cone`, `teeth`, `porthole` and `ratlines`. Use `k.both((s) => ...)` for
 anything mirrored port and starboard. Ships read as finished when they also carry deck clutter:
@@ -186,7 +203,10 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
   source hash). `engine/bakes.js` loads them before the first ship builds; a stale or missing bake
   falls back to meshing live with a console warning. `bake.mjs --check` fails CI on a stale bake.
   Keep cells as coarse as the silhouette allows: ~1 MB per part is normal, and the bake is committed.
-- Budget: a sculpt is 20k–60k vertices. Keep 1–2 per ship (skull + jaw, head, prow).
+- Budget: a sculpt is 20k–70k vertices. Keep 1–2 per ship (skull + jaw, head, prow). Long thin
+  features (a swan neck, a spiral curl, a tusk) show the grid as facets at any cell size; fix it with
+  `smooth: n` in the spec (a Taubin pass over the welded mesh, then a re-snap and a normal rebuild)
+  rather than by halving the cell, which quadruples the evals.
 
 ### 4. Surfaces, spars and rigging (part and rigging rules)
 
@@ -240,14 +260,16 @@ round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
 
 | Surface | Helper | Calibration |
 | --- | --- | --- |
-| Timber hull, deck, spars | `k.wood(hex, { seed, planks, tar })` | colour, normal (plank grooves, grain, treenails) and roughness maps from one layout; metalness ≈ 0, no clearcoat |
+| Timber hull, deck, spars | `k.wood(hex, { seed, planks, tar })` | 1024² albedo (grain following the plank, flat-sawn arcs, knots with rings, treenail nails beside butt joints, tar seams with a bleached lip, sun-bleached plank tops), plus normal and roughness maps from the same layout; metalness ≈ 0, no clearcoat |
 | Sail canvas | `k.cloth({ color, seams, seamAxis, stains, stencil, patches, stripes, mask, translucency })` | roughness 0.88, double-sided, shadowSide double, alphaTest 0.5, plus thin-sheet translucency (0.45): light hitting the far face is transmitted, tinted by the cloth, so backlit sails glow and battens and stencils show as shadows. Don't fake it with emissive. |
-| Iron and armour plate | `k.metal(hex, { plates: true, rust })` | plate seams and rivet bumps in the normal map, blotchy roughness; metalness 0.45–0.75 |
+| Iron and armour plate | `k.metal(hex, { plates: true, rust })` | 1024² albedo with per-plate tone, rust blooms, scratches, worn seam lips and highlighted rivets, plus plate seams and rivet bumps in the normal map and blotchy roughness; metalness 0.45–0.75 |
 | Brass and bronze | `k.brass(hex)` | roughness 0.42, metalness 0.9, grit normal |
 | Paint, bone, cordage | `k.matte(hex, rough)` / `k.cordage()` | roughness ≥ 0.55 (cordage 0.9), grit normal |
 | Glass canopy | `k.glass(hex)` | physical clearcoat, opacity 0.55, env 1.6 |
 | Ports, lanterns, eyes | `k.glow(hex)` / `k.porthole(..., { light })` | emissive only; at most 4 real point lights per ship |
 
+- **Surface variety comes from four layers, in this order.** (1) The albedo carries value variation: per-plank and per-plate tone, grain direction, knots, rust, scratches. (2) Vertex colours carry object-space weathering (dust up, grime down). (3) The normal and roughness maps carry the micro relief that catches the sun. (4) The cavity bake and the contact-shadow pass carry the crevice darkening. A surface with only one or two of these reads as plastic.
+- **Bake cavity, don't fake it.** Sculpted parts bake their own cavity occlusion into vertex colours (`mesh({ ao })`); hulls get it from `seams` (dark, pushed-in panel lines), `strakes` (lapped plank edges) and the contact-shadow pass. Apply grime where curvature is concave and edge wear where it is convex; a hand-drawn grime gradient on a smooth surface always reads as airbrushing.
 - **Weathering is baked into vertex colours in object space** (`weather()` in `kit.js`). Dust collects
   on up-facing surfaces and grime on down-facing ones and toward the keel. Because it is anchored to
   the geometry, it never swims when the hull rolls. Tune it with `weatherOpts: { dust, grime }`.
@@ -262,9 +284,11 @@ Never judge a model under flat lighting. The app shell renders with:
   which reads washed out against a sand palette).
 - **Sky**: a procedural sky dome (zenith to horizon to sand, plus a sun disc and glow). The same
   shader is baked to a PMREM `scene.environment` for image-based lighting at an intensity of 0.75.
-- **Shadows**: a 4096² PCF-soft sun shadow map that follows the ship.
+- **Shadows**: a 4096² PCF-soft sun shadow map that follows the ship, plus a cool 0.45-intensity
+  fill light from the shadow side. Dark hulls (the Trident, the Wyrm Corsair) go to a flat silhouette
+  without it; a fill light costs nothing and keeps the shadow side readable.
 - **Post**: GTAO contact occlusion (radius 1.8 m), a screen-space **contact-shadow pass** that ray
-  marches the GTAO depth buffer toward the sun over ~0.7 m (it catches plank laps, rivets and plate
+  marches the GTAO depth buffer toward the sun over ~1.2 m (it catches plank laps, rivets and plate
   edges the 4k shadow map is too coarse for; it fades out on faces the sun doesn't light, so emissive
   ports and lanterns never dim; `?contact=0` turns it off), an optional subtle **depth of field**
   (`?dof=1`, off by default; reuses the same depth buffer, focused on the orbit target), an
@@ -434,6 +458,16 @@ Typical moves that closed the gap on the reference ships:
   the deepest point and keep the outer rim proud of it.
 - **Contact shadows on glowing parts.** A naive SSAO-style contact pass darkens emissive ports and
   lanterns until they read as dim discs. Gate the darkening on the sun dot the surface normal.
+- **Corduroy decks.** Deck UVs derived from the hull's plank spacing tile the plank texture dozens of
+  times across the beam, so a deck reads as ribbed fabric. Scale deck UVs about four times coarser
+  than the hull's.
+- **Faceted thin sculpts.** Surface nets need cells smaller than the thinnest feature; a 0.3 m curl
+  at 0.045 m cells shows every step. Use `smooth` (Taubin) and a slightly fatter tube radius.
+- **A dark ship that reads as a hole.** A hull painted near-black against a bright dune needs a fill
+  light and lighter materials, not a brighter albedo hack; raise the metal's base colour and add a
+  fill from the shadow side.
+- **Decorations nobody sees.** Clutter placed at the hull's centre line or below the gunwale disappears
+  under the rail. Sample the deck with `H.at(t, s)` near `s = 0.1 / 0.9` and lift by the prop's half height.
 - **Blocky holes.** Cutting cloth cells by their centre sample turns round holes into squares. Keep
   any cell that is partly covered, let the texture's alpha test cut the outline, and weight the
   aerodynamics by coverage. `membrane.js` already does this.

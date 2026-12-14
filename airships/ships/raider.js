@@ -34,8 +34,8 @@ export default {
     const brass = k.brass(0xc49a50);
 
     // fore-hull: tall, boxy, high on the truss
-    k.hull({
-      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.08, crown: 0.02, seed: 13,
+    const H = k.hull({
+      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.08, crown: 0.02, seed: 13, seams: 3.0, seamDepth: 0.05,
       rivets: { s: [0.05, 0.16, 0.3], spacing: 0.55, r: 0.06, mat: iron },
       stations: [
         { z: 2, hw: 2.4, top: 6.0, bot: 0.6, vee: 0.6, wall: 0.6 },
@@ -78,6 +78,10 @@ export default {
       for (let z = -4.5; z < 3.5; z += 2) { k.spar(top(z), bot(z + 2), 0.14, 0.14, timber); k.spar(bot(z), top(z + 2), 0.14, 0.14, timber); k.spar(top(z), bot(z), 0.14, 0.14, timber); }
     });
     for (let z = -4.5; z <= 3.5; z += 2) k.spar([-1.7, 2.6 + (z + 4) * 0.25, z], [1.7, 2.6 + (z + 4) * 0.25, z], 0.12, 0.12, timber);
+
+    for (const [t, s, w] of [[0.34, 0.12, 0.6], [0.40, 0.14, 0.5], [0.62, 0.88, 0.7]])
+      k.crate([H.at(t, s).x, H.at(t, s).y + w * 0.5, H.at(t, s).z], [w, w * 0.75, w], timber, iron, [0, (t * 7) % 0.4 - 0.2, 0]);
+    k.coil([H.at(0.5, 0.1).x, H.at(0.5, 0.1).y + 0.04, H.at(0.5, 0.1).z], 0.36, k.cordage(), 3);
 
     // spiky fins (rigid plate)
     // swept spike fins: solid tapered blades from the base chord (pts[0] -> pts[1] along xAxis) to the tip pts[2]

@@ -123,7 +123,7 @@ export const hammered = (amp = 0.03, freq = 2.2, seed = 1) => (x, y, z) => amp *
 export const ridges = (amp = 0.04, freq = 3, axis = 2) => (x, y, z) => amp * Math.abs(Math.sin([x, y, z][axis] * freq * Math.PI));
 
 // ---- mesher. bounds [[x0,y0,z0],[x1,y1,z1]], cell edge in metres.
-export function mesh(f, { bounds, cell = 0.1, ao = 0.35, aoDist = 0.45 } = {}) {
+export function mesh(f, { bounds, cell = 0.1, ao = 0.35, aoDist = 0.45, smooth = 0 } = {}) {
   const [b0, b1] = bounds;
   const nx = Math.ceil((b1[0] - b0[0]) / cell) + 1, ny = Math.ceil((b1[1] - b0[1]) / cell) + 1, nz = Math.ceil((b1[2] - b0[2]) / cell) + 1;
   const N = nx * ny * nz, val = new Float32Array(N).fill(NaN);
@@ -204,6 +204,43 @@ export function mesh(f, { bounds, cell = 0.1, ao = 0.35, aoDist = 0.45 } = {}) {
     f(x, y, z);
     const shade = 1 - ao * clamp(occ / 1.5, 0, 1);
     col[v * 3] = CR * shade; col[v * 3 + 1] = CG * shade; col[v * 3 + 2] = CB * shade;
+  }
+  // Taubin smoothing (lambda/mu) over the welded index edges: removes the stair-stepping that
+  // narrow-band meshing leaves on long thin features (a neck, a tusk) without shrinking them.
+  if (smooth > 0) {
+    const nb = Array.from({ length: nv }, () => []), I = idx;
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + ((e + 1) % 3)]; nb[a].push(b); nb[b].push(a); }
+    const tmp = new Float32Array(nv * 3);
+    for (let it = 0; it < smooth; it++) for (const [lam, flip] of [[0.55, 0], [0.55, 1]]) {
+      const k = flip ? -lam : lam;
+      for (let v = 0; v < nv; v++) {
+        const L = nb[v];
+        if (!L.length) continue;
+        let sx = 0, sy = 0, sz = 0;
+        for (const w of L) { sx += pos[w * 3]; sy += pos[w * 3 + 1]; sz += pos[w * 3 + 2]; }
+        sx /= L.length; sy /= L.length; sz /= L.length;
+        tmp[v * 3] = pos[v * 3] + (sx - pos[v * 3]) * k;
+        tmp[v * 3 + 1] = pos[v * 3 + 1] + (sy - pos[v * 3 + 1]) * k;
+        tmp[v * 3 + 2] = pos[v * 3 + 2] + (sz - pos[v * 3 + 2]) * k;
+      }
+      pos.set(tmp);
+    }
+    // re-snap and rebuild normals + albedo/occlusion from the smoothed surface
+    for (let v = 0; v < nv; v++) {
+      let x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+      grad(x, y, z, g);
+      const l0 = Math.hypot(g[0], g[1], g[2]) || 1, d0 = clamp(g[3], -cell, cell);
+      x -= (g[0] / l0) * d0; y -= (g[1] / l0) * d0; z -= (g[2] / l0) * d0;
+      grad(x, y, z, g);
+      const l = Math.hypot(g[0], g[1], g[2]) || 1, nx_ = g[0] / l, ny_ = g[1] / l, nz_ = g[2] / l;
+      pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z;
+      nor[v * 3] = nx_; nor[v * 3 + 1] = ny_; nor[v * 3 + 2] = nz_;
+      let occ = 0;
+      if (ao > 0) for (let s2 = 1; s2 <= 2; s2++) { const h = (aoDist * s2) / 2; occ += clamp((h - f(x + nx_ * h, y + ny_ * h, z + nz_ * h)) / h, 0, 1) / s2; }
+      f(x, y, z);
+      const shade = 1 - ao * clamp(occ / 1.5, 0, 1);
+      col[v * 3] = CR * shade; col[v * 3 + 1] = CG * shade; col[v * 3 + 2] = CB * shade;
+    }
   }
   return { position: pos, normal: nor, color: col, index: nv > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), stats: { evals, verts: nv, tris: idx.length / 3 } };
 }

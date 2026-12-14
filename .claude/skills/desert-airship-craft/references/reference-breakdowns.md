@@ -237,3 +237,32 @@ frames at 120 fps with them on.
 measurement window and per-frame attribution (`__perf`): frames over 25 ms had small sim and render
 times, so they came from load-time shader compilation and GC, not from the cloth or the post stack.
 `fps.mjs` now prints `[gap, sim, render]` for the three worst frames so this is attributable next time.
+
+---
+
+## Round 4: texture fidelity, deck clutter, and the two weakest ships
+
+**Texture sets.** Wood and metal albedo went from 512² procedural fills to 1024² painted sets with
+grain that follows the plank, flat-sawn arcs, knots with concentric rings and a darker halo, treenail
+nails flanking staggered butt joints, tar seams with a bleached lip on the sunlit side, and a
+per-plank sun-bleach gradient. Metal gets per-plate tone, rust blooming from plate edges and rivets,
+directional scratches with a dark twin, worn bright seam lips and shaded rivet heads. Skins are still
+procedural canvases, but they now carry the variation that the reference photography has.
+
+**Panel seams on smooth bodies.** `hull({ seams, seamDepth })` pushes a groove inward every *n* metres
+and darkens the vertices there, so the manta's blue dome and the cloaks read as platework. The deck UV
+problem (planks tiling into corduroy) was a separate fix: deck UVs are now four times coarser.
+
+**Deck clutter.** `k.crate` (bevelled body, corner straps, lid lip), `k.coil` (stacked hawser),
+`k.cannon` (banded carriage, swivel, muzzle rings) placed on all seven decks by sampling the hull
+surface. At reference framing this does more for the "expensive asset" read than any material.
+
+**Kestrel Manta.** Tapestry is now modelled: rope ribs and alternating ochre/bone bands around the
+dome, plus a hanging woven fringe of 32 short pennants and two tassels at the quarter seam, on top of
+the painted pattern.
+
+**Trident's Wake.** Lighter iron base colour, wider-chord under-fins, an extra worn trim strake along
+the waterline, and a scene-wide cool fill light so the shadow side stops going to a flat silhouette.
+
+**Ash Dhow.** The swan-neck prow is baked at 0.028 m cells with a six-pass Taubin smoothing (69k
+vertices, 2.4 MB) and a fatter neck radius: the faceting on the curl is gone.
