@@ -5,11 +5,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { makeContactPass, makeDofPass } from './engine/post.js';
 import { WindField } from './engine/wind.js';
 import { Ship } from './engine/ship.js';
 import { FlowViz } from './engine/flow.js';
 import { sandTexture, heightToNormal } from './engine/textures.js';
 import { SHIPS } from './ships/index.js';
+import { loadBakes } from './engine/bakes.js';
 
 const params = new URLSearchParams(location.search);
 const num = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
@@ -81,7 +83,7 @@ const rim = new THREE.DirectionalLight(0xffc89a, 0.7);
 rim.position.set(-60, 25, -70);
 scene.add(rim);
 
-let composer = null, gtao = null;
+let composer = null, gtao = null, contact = null, dof = null;
 if (FX) {
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
   composer = new EffectComposer(renderer, rt);
@@ -91,6 +93,9 @@ if (FX) {
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
   gtao.blendIntensity = 0.85;
   composer.addPass(gtao);
+  // contact shadows (?contact=0 to drop) and a subtle depth of field (?dof=1, off by default)
+  contact = makeContactPass(() => gtao.depthTexture, () => gtao.normalTexture); contact.enabled = flag('contact', true); composer.addPass(contact);
+  dof = makeDofPass(() => gtao.depthTexture); dof.enabled = flag('dof', false); composer.addPass(dof);
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.95));
   composer.addPass(new OutputPass());
 }
@@ -206,8 +211,14 @@ function renderFrame() {
   sun.target.position.copy(ship.root.position);
   sun.position.copy(ship.root.position).addScaledVector(SUN_DIR, 150);
   sky.position.copy(camera.position);
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  if (composer) {
+    const sz = renderer.getDrawingBufferSize(tmpSize);
+    if (contact.enabled) contact.update(camera, SUN_DIR, sz.x, sz.y);
+    if (dof.enabled) dof.update(camera, camera.position.distanceTo(controls.target), sz.x, sz.y);
+    composer.render();
+  } else renderer.render(scene, camera);
 }
+const tmpSize = new THREE.Vector2();
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -282,6 +293,7 @@ const ui = (() => {
       toggle('Airflow', flow.visible, (v) => flow.setVisible(v)),
       toggle('Lift / drag', showForces, (v) => { showForces = v; }),
       toggle('Wind shading', flag('shade', true), (v) => { shading = v; if (ship) ship.windShading = v; }),
+      ...(composer ? [toggle('Contact shadows', contact.enabled, (v) => { contact.enabled = v; }), toggle('Depth of field', dof.enabled, (v) => { dof.enabled = v; })] : []),
       el('button', { text: 'Reset ship', onclick: () => ship.reset() }),
       el('button', { text: 'Ref view', onclick: () => frameCamera(ship.def) }),
       toggle('Turntable', controls.autoRotate, (v) => { controls.autoRotate = v; })),
@@ -351,6 +363,7 @@ window.__leakCheck = (cycles = 6) => {
 
 // ---------- boot
 resize();
+await loadBakes(SHIPS);
 loadShip(params.get('ship') || SHIPS[0].id);
 const warm = num('warm', MANUAL ? 240 : 0);
 for (let i = 0; i < warm; i++) simStep();
@@ -358,14 +371,22 @@ renderFrame();
 window.__ready = true;
 
 let acc = 0, last = performance.now(), teleT = 0;
+// per-frame phase timings (ring of 2400) so the fps gate can attribute long frames: a long gap with
+// short sim + render means the stall happened outside our JS (GC, compositor, GPU upload).
+const PERF = (window.__perf = { frames: new Float32Array(2400 * 4), i: 0 });
 function loop(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const gap = now - last;
+  const dt = Math.min(0.1, gap / 1000); last = now;
   acc += dt;
   let n = 0;
+  const t0 = performance.now();
   while (acc >= DT && n < 3) { simStep(); acc -= DT; n++; }
   if (n === 3) acc = 0;
+  const t1 = performance.now();
   controls.update();
   renderFrame();
+  const k = (PERF.i++ % 2400) * 4;
+  PERF.frames[k] = now; PERF.frames[k + 1] = gap; PERF.frames[k + 2] = t1 - t0; PERF.frames[k + 3] = performance.now() - t1;
   teleT += dt;
   if (teleT > 0.2) { ui.tick(ship.telemetry); teleT = 0; }
   requestAnimationFrame(loop);

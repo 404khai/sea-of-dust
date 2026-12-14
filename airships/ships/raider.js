@@ -25,7 +25,7 @@ export default {
   length: 44,
   com: [0, 0, -3],
   view: { az: 78, el: 10, dist: 100, target: [0, 5, -4] },
-  build(k) {
+  build(k, THREE) {
     const rust = k.metal(0x7a3a28, { plates: true, cells: [5, 3], rust: 0.6, roughness: 0.62, metalness: 0.45, weather: false });
     const deck = k.wood(0x6a4a34, { seed: 141, planks: 12 });
     const timber = k.wood(0x5a3a22, { seed: 142 });
@@ -35,7 +35,7 @@ export default {
 
     // fore-hull: tall, boxy, high on the truss
     k.hull({
-      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }],
+      mat: rust, deckMat: deck, plank: 5, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.08, crown: 0.02, seed: 13,
       rivets: { s: [0.05, 0.16, 0.3], spacing: 0.55, r: 0.06, mat: iron },
       stations: [
         { z: 2, hw: 2.4, top: 6.0, bot: 0.6, vee: 0.6, wall: 0.6 },
@@ -48,7 +48,7 @@ export default {
     });
     // aft-hull: long and low, tapering into a spiked tail
     k.hull({
-      mat: rust, deckMat: deck, plank: 5, keel: iron, wales: [{ s: 0.08, r: 0.1, mat: iron }],
+      mat: rust, deckMat: deck, plank: 5, keel: iron, wales: [{ s: 0.08, r: 0.1, mat: iron }], strakes: 5, lap: 0.08, crown: 0.02, seed: 14,
       rivets: { s: [0.05, 0.2, 0.33], spacing: 0.55, r: 0.06, mat: iron },
       stations: [
         { z: -27, hw: 0.2, top: -0.6, bot: -1.4 },
@@ -80,7 +80,13 @@ export default {
     for (let z = -4.5; z <= 3.5; z += 2) k.spar([-1.7, 2.6 + (z + 4) * 0.25, z], [1.7, 2.6 + (z + 4) * 0.25, z], 0.12, 0.12, timber);
 
     // spiky fins (rigid plate)
-    const spike = (o, xAxis, yAxis, pts) => k.panel(pts, 0.16, fin, { origin: o, xAxis, yAxis });
+    // swept spike fins: solid tapered blades from the base chord (pts[0] -> pts[1] along xAxis) to the tip pts[2]
+    const spike = (o, xAxis, yAxis, pts) => {
+      const X = new THREE.Vector3(...xAxis).normalize(), Y = new THREE.Vector3(...yAxis).normalize(), O = new THREE.Vector3(...o);
+      const at = ([a, b]) => O.clone().addScaledVector(X, a).addScaledVector(Y, b);
+      const lead = at(pts[1]), trail = at(pts[0]), tip = at(pts[2]), chord = lead.distanceTo(trail);
+      k.fin({ root: lead.clone().lerp(trail, 0.02).toArray(), tip: tip.toArray(), dir: trail.clone().sub(lead).toArray(), chord: (v) => chord * (1 - v) ** 1.15 + 0.08, thick: 0.08, camber: 0.03, bend: Y.clone().multiplyScalar(0.25).add(X.clone().multiplyScalar(-0.3)).toArray(), tipRound: 0.08, nu: 14, nv: 16, mat: fin });
+    };
     spike([0, 8.0, 6], [0, 0, 1], [0, 1, 0], [[-2, 0], [3, 0], [-4, 4.5]]);
     spike([0, 6.0, 14], [0, 0, 1], [0, 1, 0], [[-2, 0], [2, 0], [-3, 3.5]]);
     spike([0, 0.4, 9], [0, 0, 1], [0, 1, 0], [[-3, 0], [3, 0], [-7, -6.5]]);

@@ -21,15 +21,18 @@ desert-airship-craft/
     reference-breakdowns.md        silhouette reads + build notes for the 7 reference ships
     aerodynamics-and-rigging.md    the maths: wind field, lift/drag, Verlet cloth, hull springs
   templates/
-    engine/                        wind.js membrane.js sails.js kit.js hullbody.js ship.js flow.js textures.js
-                                   (needs vendor/three/addons: OrbitControls, RoundedBoxGeometry, GTAO, bloom, output)
-    app/                           index.html style.css main.js ships/index.js ships/_template.js
+    engine/                        wind.js membrane.js sails.js kit.js hullbody.js ship.js flow.js
+                                   textures.js sculpt.js bakes.js post.js
+                                   (needs vendor/three/addons: OrbitControls, RoundedBoxGeometry, GTAO,
+                                   bloom, output, ShaderPass)
+    app/                           index.html style.css main.js ships/index.js ships/_template.js ships/baked/
   scripts/
     scaffold.mjs                   copy app + engine into a folder and vendor Three.js
     serve.mjs                      zero-dependency static server, 127.0.0.1 only
     check.mjs                      static gate: offline URLs, DOM sinks, determinism, ship fields
     capture.mjs                    headless Chrome renders (wind off / on / --stress) + runtime QA gate
     fps.mjs                        real (visible) Chrome window frame-rate + physics-cost gate
+    bake.mjs                       bake every ship's SDF sculpts to ships/baked/*.bin (--check for CI)
 ```
 
 ## Hard rules
@@ -87,19 +90,36 @@ node .claude/skills/desert-airship-craft/scripts/serve.mjs . 5317        # http:
 Keep the reference images in a folder the server can reach (for example `references/` next to the
 app) so the HUD can show them beside the model.
 
-### 3. Hull: loft from stations
+### 3. Hull: loft from stations, then build it out of planks
 
 `k.hull({ stations, mat, deckMat })` lofts a Catmull-Rom hull through cross-sections ordered from the
-stern (−z) to the bow (+z). Each station is `{ z, hw, top, bot, vee, wall }`:
+stern (−z) to the bow (+z). Each station is `{ z, hw, top, bot, vee, wall, tumble }`:
 
 - `hw` is the half-beam, `top` the gunwale height, `bot` the keel.
 - `vee` sets the section shape: below 1 is boxy or bulbous, 1 is elliptical, above 1 is a V keel.
 - `wall` below 1 gives flat sides.
+- `tumble` pulls the topsides inward above the widest point (tumblehome), 0.08–0.14 on most hulls.
+- `sheer: n` or `[stern, bow]` lifts the gunwale toward the ends; every real hull has one.
 - Use 5–7 stations, ending in `hw ≈ 0.15–0.4` at both ends so the hull closes.
-- A raised stern or bow is a `top` change, not an extra mesh.
 - Use `closeTop: true` for a closed fuselage or dome (the manta's tapestry dome).
 - To get a two-tone hull, loft a second hull just outside the first with a different material and
   `obstacle: false` (the dragon's red belly, the shark's iron underbody).
+
+**A hull must never read as one flat-shaded surface.** Pass `strakes: n` (5–8 planks per side) and the
+hull is built as overlapping planks instead of one sheet:
+
+- each strake is its own band with a lapped lower edge standing `lap` (0.06–0.09 m) proud, so every
+  seam carries a shadow line at any viewing distance;
+- each strake maps onto *its own row* of the wood texture (own hue, staggered butt joints) and gets a
+  per-plank vertex tint, so no two planks match;
+- `crown` (0.03–0.05 m) rounds each plank across its width so it lights up in the middle and falls
+  off at the seams;
+- doubling the hull (belly, waterline band) uses `strakes` too, and `k.rivetsOn` / `k.strakeOn` still
+  sample the true surface (they are lifted by `lap` automatically).
+
+Finished armour uses `k.platesOn(H, { t0, t1, s0, s1, cols, rows, lift, thick, mat, rivetMat })`:
+overlapping curved plates that conform to the hull, each lapped over the next and optionally
+riveted. That is the difference between a corsair and a model with a decal on it.
 
 `hull()` also builds the trim that makes a hull read as finished instead of as a primitive:
 
@@ -110,13 +130,17 @@ stern (−z) to the bow (+z). Each station is `{ z, hw, top, bot, vee, wall }`:
 
 `s` is the section fraction: 0 is the starboard gunwale, 0.5 the keel and 1 the port gunwale. The
 returned handle has `at(t, s)` and `normalAt(t, s)` for placing anything on the surface, such as
-portholes, eyes, teeth and gill plates. `k.strakeOn` and `k.rivetsOn` work on any hull or loft.
+portholes, eyes, teeth and gill plates. `k.strakeOn`, `k.rivetsOn` and `k.studs` (instanced bolt
+heads at arbitrary points) work on any hull or loft.
 
-**Organic parts are lofts, never raw spheres.** Use `k.loft({ stations, position, rot, pivot })` (a
-closed hull) for skulls, jaws, beaks, heads, nacelles, pods and domes. Curve a beak downward by
-lowering `top` and `bot` station by station. `rot` turns the part about `pivot`, which defaults to
-the first station's centre, so a lower jaw hinges at its back end. Teeth go on the loft edge with
-`loft.at(t, s)`; for a closed loft, `s = 0.25` is the underside and `0.75` the top.
+**Organic and carved parts are sculpted, not lofted** (step 3b): heads, jaws, beaks, figureheads,
+prows, crests and scrollwork. Lofts are for volumes of revolution with a simple section: pods, domes,
+dragon necks, boot caps.
+
+**Fins, oars and blades are solid airfoils.** Use `k.fin({ root, tip, dir, chord, thick, camber,
+sweep, bend, twist, tipRound })`: an NACA-style tapered, cambered, swept, twisted blade. A flat
+extruded `panel` reads as a cardboard slab from every angle and is only acceptable for flat plates
+(signboards, plate armour).
 
 **Architecture is never a bare box or cylinder.** Use these helpers instead:
 
@@ -130,9 +154,39 @@ the first station's centre, so a lower jaw hinges at its back end. Teeth go on t
 | painted-on straps | `k.bandOn(H, t, r, mat)`: a transverse strap that follows the hull section |
 
 Then add the rest of the superstructure with `box` (rounded bevels by default), `tube` (strakes,
-tusks, prows, horns), `spar`, `cone`, `teeth`, `panel` (extruded plates, fins and crest blades),
-`porthole` and `ratlines`. Use `k.both((s) => ...)` for anything mirrored port and starboard.
-Ships read as finished when they also carry deck clutter: barrels, crates and coiled line.
+tusks, horns), `spar`, `cone`, `teeth`, `porthole` and `ratlines`. Use `k.both((s) => ...)` for
+anything mirrored port and starboard. Ships read as finished when they also carry deck clutter:
+barrels, crates and coiled line.
+
+### 3b. Sculpted parts: signed-distance modelling, baked to geometry
+
+For anything organic or carved (beast skulls and jaws, beaks, figureheads, prows, scrollwork, crests)
+build a signed-distance function in the ship file and let the engine mesh it. This is what turned the
+round-2 shark and dragon heads from lofted tubes into plated, sculpted skulls.
+
+- `def.sculpts = { name: () => ({ sdf, bounds, cell }) }`. The factory is self-contained (it may not
+  close over anything else) and returns the shape plus its bounding box and grid cell size
+  (0.04–0.09 m: 0.045 for a prow, 0.075–0.085 for a skull).
+- Primitives and operators live in `engine/sculpt.js`: `sphere`, `ellipsoid`, `cone(a, b, ra, rb)`,
+  `box`, `strand(points, radii)` (horns, tusks, spikes, necks), `volute` (spiral scrolls), `union`,
+  `unionAll`, `subtract`, `intersect`, `mirrorX`, `displace`, `shell`, `recolor`, `paint`, `rotate`
+  (pose a jaw about its hinge), `hammered`, `ridges`, and `plating` (overlapping armour plates on a
+  cylindrical body, `round: true` for scalloped feather/scale edges).
+- Every primitive takes an albedo (`0x4a4846`); blends mix it, so one mesh carries iron, bone, horn
+  and red trim at once. `subtract` with a near-black cutter gives dark socket and mouth interiors.
+- `mesh()` is a narrow-band surface-nets mesher: it samples a coarse grid, refines only near the
+  surface, snaps vertices onto the zero set along the SDF gradient, and bakes gradient normals,
+  albedo and cavity occlusion (dark in crevices) into vertex data. No textures, no UVs needed.
+- In `build`: `k.sculpt('skull', k.sculptMat(0.5, 0.55))` places it (white material, vertex colours,
+  so weathering multiplies on top). `this.sculpts.skull().sdf` is available in `build` for probing:
+  `S.probe(sdf, from, dir)` returns the hit point and outward normal, which is how teeth are placed
+  on the jaw rims and bolts on plate corners without hand-typed coordinates.
+- **Bake, don't mesh at runtime.** `node scripts/bake.mjs airships` writes
+  `ships/baked/<id>.<name>.bin` (quantised positions, i8 normals, u8 albedo, small header with the
+  source hash). `engine/bakes.js` loads them before the first ship builds; a stale or missing bake
+  falls back to meshing live with a console warning. `bake.mjs --check` fails CI on a stale bake.
+  Keep cells as coarse as the silhouette allows: ~1 MB per part is normal, and the bake is committed.
+- Budget: a sculpt is 20k–60k vertices. Keep 1–2 per ship (skull + jaw, head, prow).
 
 ### 4. Surfaces, spars and rigging (part and rigging rules)
 
@@ -157,6 +211,14 @@ Ships read as finished when they also carry deck clutter: barrels, crates and co
   - `crescent` for a scooped junk leech
   - `scallop` + `battens` for bat-wing edges between ribs
   - `holes` for shot-through canvas
+  - `shred: { n, depth }` for shredded leech strips (the Wyrm Corsair's black sails): wedge-shaped
+    rips whose gaps widen toward the edge so the leech hangs in tapering tongues.
+- **Canvas is sewn, not a decal.** `sailCloth` paints panel tone variation, double-stitched seams,
+  sewn hems on every surviving edge, triangular corner reinforcement patches with stitching, reef
+  points, mottling, drip streaks under seams and battens, sun-fade toward the head, and a frayed,
+  darkened band inside every tear (a two-pass distance transform on the mask, not a blur). Dark
+  canvas needs its stitching and fray inverted (light ink) or it reads as a flat black cutout.
+  `boltRope: ['foot', 'luff', ...]` runs a real rope along those edges, riding the cloth particles.
 - **Brace sails to show their face.** `quadSail({ brace })` swings a sail about its own luff, the
   mast it hangs on, like bracing a yard. Concept art almost always shows sails partly face-on;
   a centre-plane sail seen from three-quarters reads as a sliver.
@@ -201,9 +263,13 @@ Never judge a model under flat lighting. The app shell renders with:
 - **Sky**: a procedural sky dome (zenith to horizon to sand, plus a sun disc and glow). The same
   shader is baked to a PMREM `scene.environment` for image-based lighting at an intensity of 0.75.
 - **Shadows**: a 4096² PCF-soft sun shadow map that follows the ship.
-- **Post**: GTAO contact occlusion (radius 1.8 m), an UnrealBloom pass that only catches emissive
-  ports and lanterns (threshold 0.95, strength 0.32), and exponential haze (`?haze=`). `?fx=0`
-  turns the post stack off on weak GPUs.
+- **Post**: GTAO contact occlusion (radius 1.8 m), a screen-space **contact-shadow pass** that ray
+  marches the GTAO depth buffer toward the sun over ~0.7 m (it catches plank laps, rivets and plate
+  edges the 4k shadow map is too coarse for; it fades out on faces the sun doesn't light, so emissive
+  ports and lanterns never dim; `?contact=0` turns it off), an optional subtle **depth of field**
+  (`?dof=1`, off by default; reuses the same depth buffer, focused on the orbit target), an
+  UnrealBloom pass that only catches emissive ports and lanterns (threshold 0.95, strength 0.32), and
+  exponential haze (`?haze=`). `?fx=0` turns the post stack off on weak GPUs.
 - **Camera**: a 32° FOV `view` camera that matches the reference, plus a Turntable toggle.
 
 All of it is vendored under `vendor/three/addons/`, mapped in the import map as `three/addons/`.
@@ -256,6 +322,7 @@ and drag (amber) arrows sit at each surface's centre of effort.
 Run every gate after each ship change:
 
 ```bash
+node .claude/skills/desert-airship-craft/scripts/bake.mjs airships --check   # every sculpt baked and fresh
 node .claude/skills/desert-airship-craft/scripts/check.mjs airships
 node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:5317/airships/ \
      --out renders --ships dauntless,trident --leak
@@ -277,8 +344,11 @@ Then measure frame rate in a real, visible Chrome window (headless numbers are m
 node .claude/skills/desert-airship-craft/scripts/fps.mjs --ships dauntless,trident --min 60
 ```
 
-It reports the average frame rate, the worst frame and the physics cost per step. Hold 60 fps or
-better with wind, airflow and post-processing on. Add `--stress` to `capture.mjs` to run 35 m/s with
+It reports the average frame rate, the worst frame, the physics cost per step, and — for any frame
+over 25 ms — `[gap, sim, render]` so long frames can be attributed. A large gap with small sim and
+render is GC, the compositor or a GPU upload, not your code; a large sim is the cloth solver; a large
+render is draw calls, shadow-map size or post passes. Hold 60 fps or better with wind, airflow and
+post-processing on. Add `--stress` to `capture.mjs` to run 35 m/s with
 full gusts, then a 180° reversal plus a gust front, for 600 ticks; `clothNaN` must stay 0.
 
 Then check by eye, with the reference open beside each render:
@@ -328,6 +398,11 @@ eyes would accept the render beside the concept:
    back into this skill.
 
 Typical moves that closed the gap on the reference ships:
+- Replacing lofted heads with SDF-sculpted, plated skulls, jaws and beaks (round 3: shark, dragon,
+  manta) — and probed teeth and bolts onto their rims instead of guessing coordinates.
+- Building hulls out of lapped planks (`strakes`) with sheer, tumblehome and per-plank tint, plus
+  riveted armour belts (`platesOn`) on the corsairs.
+- Turning flat extruded oars, fore-fins and crest blades into lofted airfoils (`k.fin`).
 - Replacing sphere heads with lofted skulls and hinged jaws (shark, dragon, manta).
 - Giving junk sails a `crescent` leech with battens that run past the cloth (Ash Dhow).
 - Dropping sail tacks to the deck and spreading the clews aft (dragon).
@@ -343,6 +418,22 @@ Typical moves that closed the gap on the reference ships:
 - **Primitive tells.** A sphere head, a box cabin or a cone fin reads as a placeholder from any
   distance. Loft it, round it (`box` bevels by default), or extrude a shaped `panel`.
 
+- **A hull that reads as one extrusion.** Even a correct loft looks like a shaded tube without
+  plank construction. Give every hull `strakes`, `lap`, `crown`, a `sheer` and `tumble`, and vary the
+  plank tint; without those, no amount of texture hides it.
+- **Flat extruded fins.** A `panel` oar or fore-fin is visibly a slab. Use `k.fin` (tapered, cambered,
+  bent, twisted) and give the oar a rowlock collar.
+- **Sculpt seams and lumps.** A hard `union` (k = 0) of two ellipsoids leaves a crease that reads as
+  a modelling error; use k = 0.3–1.2 for organic blends, and only 0.05–0.2 where a plate edge or a
+  bone joint should stay crisp. Metal wants `plating` + `hammered`; skin wants neither.
+- **Live meshing at startup.** Meshing an SDF in the browser costs 1–3 s per part. Bake it with
+  `scripts/bake.mjs` and commit `ships/baked/`; a missing bake must only be a fallback.
+- **Sculpt material renders black.** The sculpt material needs `vertexColors: true` on white
+  (`k.sculptMat()`); a tinted or textured material drops the baked albedo and occlusion.
+- **Deep sockets swallow the eye.** A subtracted socket is mostly in shadow; put the glow *outside*
+  the deepest point and keep the outer rim proud of it.
+- **Contact shadows on glowing parts.** A naive SSAO-style contact pass darkens emissive ports and
+  lanterns until they read as dim discs. Gate the darkening on the sun dot the surface normal.
 - **Blocky holes.** Cutting cloth cells by their centre sample turns round holes into squares. Keep
   any cell that is partly covered, let the texture's alpha test cut the outline, and weight the
   aerodynamics by coverage. `membrane.js` already does this.
@@ -384,6 +475,10 @@ Typical moves that closed the gap on the reference ships:
 
 - **New ship.** Copy `ships/_template.js`, fill in the silhouette read, add it to `ships/index.js`,
   run `check` then `capture`, and compare the result with the reference.
+- **New sculpt primitive.** Put the maths in `engine/sculpt.js` (pure, no three.js) so `bake.mjs` and
+  the browser share it, bump `SCULPT_VERSION`, re-bake, and add a line to step 3b.
+- **New post pass.** Add it to `engine/post.js` with an `update(camera, ...)` hook and a URL flag, then
+  wire it in the app shell beside the contact and DOF passes; re-run `fps.mjs` before keeping it on.
 - **New surface type.** Write a shape function and use `customSail`. Only add a builder to
   `sails.js` once two ships need it.
 - **Engine changes.** Edit `templates/engine/` in the skill, re-sync the app's `engine/` from it

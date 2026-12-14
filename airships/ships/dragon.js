@@ -1,4 +1,5 @@
 import { quadSail, tatter } from '../engine/sails.js';
+import * as S from '../engine/sculpt.js';
 
 // Wyrm corsair after the untitled black-sail dragon ship render.
 // Read: tar-black hull over a blood-red belly, a horned iron dragon skull for a prow with a lower
@@ -13,16 +14,49 @@ export default {
   length: 30,
   com: [0, 0, -1],
   view: { az: 52, el: 20, dist: 100, target: [0, 5, -6] },
-  build(k) {
-    const tar = k.wood(0x27221f, { seed: 81, planks: 9, tar: 0.25 });
+  sculpts: {
+    skull: () => {
+      const iron = 0x3b3a3d, horn = 0x57534f, ember = 0x2a0805;
+      let f = S.union(S.ellipsoid([0, 1.9, 12.6], [2.45, 1.65, 2.9]), S.ellipsoid([0, 1.65, 17.2], [1.55, 1.0, 5.2]), 1.2);
+      f = S.union(f, S.cone([0, 1.6, 19.5], [0, 1.25, 24.0], 0.9, 0.22), 0.7);
+      f = S.union(f, S.mirrorX(S.cone([1.25, 2.95, 11.8], [1.05, 2.35, 18.2], 0.5, 0.14)), 0.45);
+      f = S.intersect(f, (x, y, z) => 0.55 - y + Math.max(0, 11.4 - z) * 0.5, 0.2);
+      f = S.displace(f, S.plating({ len: 0.95, arc: 0.5, lift: 0.06, groove: 0.04, gw: 0.05, center: [0, 1.6], origin: 10.2, seed: 21 }));
+      f = S.displace(S.recolor(f, iron), S.hammered(0.03, 3.1, 4));
+      const spikes = [];
+      for (let i = 0; i < 8; i++) { const z = 11.0 + i * 1.45, y = 3.35 - i * 0.17, L = 1.9 - i * 0.16; spikes.push(S.strand([[0, y - 0.3, z + 0.5], [0, y + L * 0.55, z - L * 0.35], [0, y + L * 0.8, z - L * 0.85]], [0.42 - i * 0.025, 0.2, 0.02])); }
+      for (let i = 0; i < 6; i++) { const z = 12.3 + i * 1.6; spikes.push(S.mirrorX(S.strand([[1.0 - i * 0.08, 2.75 - i * 0.1, z], [1.7 - i * 0.1, 3.4 - i * 0.12, z - 0.9], [2.05 - i * 0.12, 3.6 - i * 0.12, z - 1.6]], [0.26, 0.12, 0.02]))); }
+      for (let i = 0; i < 4; i++) { const z = 11.2 + i * 1.5; spikes.push(S.mirrorX(S.strand([[2.0 - i * 0.2, 1.2, z], [2.9 - i * 0.22, 1.0, z - 1.2], [3.3 - i * 0.25, 0.9, z - 2.1]], [0.3, 0.14, 0.02]))); }
+      f = S.union(f, S.recolor(S.unionAll(spikes), horn), 0.22);
+      f = S.union(f, S.mirrorX(S.strand([[1.2, 2.9, 12.2], [2.05, 3.95, 10.6], [2.55, 4.55, 8.3], [2.35, 4.35, 6.3], [2.0, 3.8, 5.6]], [0.48, 0.38, 0.26, 0.12, 0.02], horn)), 0.3);
+      f = S.subtract(f, S.mirrorX(S.sphere([1.72, 2.3, 13.7], 0.46, ember)), 0.12);
+      f = S.subtract(f, S.mirrorX(S.ellipsoid([0.42, 1.75, 23.3], [0.16, 0.12, 0.3], ember)), 0.05);
+      return { sdf: f, bounds: [[-3.7, 0.2, 5.2], [3.7, 5.2, 24.6]], cell: 0.075 };
+    },
+    jaw: () => {
+      const iron = 0x353437, dark = 0x2a0805;
+      let f = S.union(S.ellipsoid([0, -0.45, 13.0], [2.05, 1.15, 3.0]), S.cone([0, -0.35, 14.2], [0, -0.45, 21.3], 1.35, 0.3), 0.9);
+      f = S.intersect(f, (x, y, z) => y - 0.35, 0.15);
+      f = S.displace(f, S.plating({ len: 0.9, arc: 0.55, lift: 0.05, groove: 0.04, gw: 0.05, center: [0, -0.4], origin: 10.4, seed: 23 }));
+      f = S.displace(S.recolor(f, iron), S.hammered(0.03, 3.1, 6));
+      f = S.subtract(f, S.ellipsoid([0, 0.45, 16.0], [1.05, 0.45, 4.6], dark), 0.15);
+      f = S.rotate(f, [0, 0.6, 11.0], [0.17, 0, 0]);
+      return { sdf: f, bounds: [[-2.5, -3.6, 9.8], [2.5, 1.2, 22.4]], cell: 0.075 };
+    },
+  },
+  build(k, THREE) {
+    const tar = k.wood(0x2b2622, { seed: 81, planks: 9, tar: 0.2 });
     const deck = k.wood(0x6a3b2a, { seed: 82, planks: 14 });
-    const red = k.wood(0x7a1e18, { seed: 83, planks: 6 });
+    const red = k.wood(0x8a2219, { seed: 83, planks: 8 });
     const iron = k.metal(0x3a3a3c, { roughness: 0.5, metalness: 0.75 });
+    const plateIron = k.metal(0x4a4846, { plates: false, roughness: 0.45, metalness: 0.8 });
     const bone = k.matte(0xd8cfb6, 0.55);
+    const horn = k.matte(0x5a5651, 0.6, { metalness: 0.3 });
+    const redTrim = k.matte(0x9a2219, 0.55);
     const spar = k.wood(0x4a3020, { seed: 84 });
 
-    k.hull({
-      mat: tar, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6,
+    const H = k.hull({
+      mat: tar, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6, strakes: 7, lap: 0.08, crown: 0.05, tumble: 0.12, sheer: [1.2, 0.5], seed: 8,
       stations: [
         { z: -15, hw: 0.8, top: 2.8, bot: 1.6 },
         { z: -12, hw: 2.8, top: 2.4, bot: -0.6, vee: 0.9 },
@@ -33,8 +67,8 @@ export default {
       ],
       weatherOpts: { dust: 0.35, grime: 0.5 },
     });
-    k.hull({
-      mat: red, plank: 3, obstacle: false, keel: iron, rivets: { s: [0.1, 0.25], spacing: 0.6, r: 0.06, mat: iron },
+    const B = k.hull({
+      mat: red, plank: 3, obstacle: false, keel: iron, strakes: 4, lap: 0.07, crown: 0.04, seed: 9,
       stations: [
         { z: -12.5, hw: 2.4, top: 0.4, bot: -1.0, vee: 1.2 },
         { z: -3, hw: 3.15, top: -0.4, bot: -2.4, vee: 1.3 },
@@ -44,62 +78,58 @@ export default {
       ],
       weatherOpts: { dust: 0.1, grime: 0.5 },
     });
-    // iron gunwale cap with barbs, and ribs of bone on deck
+    // armour: a belt of overlapping riveted plates under the gunwale, a spiked iron wale, red trim
+    k.platesOn(H, { t0: 0.1, t1: 0.86, s0: 0.1, s1: 0.3, cols: 16, rows: 2, lift: 0.1, thick: 0.07, mat: plateIron, rivetMat: iron, seed: 12 }).material.side = THREE.DoubleSide;
     k.both((s) => {
+      const sr = s > 0 ? 0.34 : 0.66, pts = [], barbs = [];
+      for (let i = 0; i <= 36; i++) { const t = 0.08 + (0.84 * i) / 36; pts.push(H.at(t, sr).addScaledVector(H.normalAt(t, sr), 0.12)); }
+      k.tube(pts, 0.2, iron, { segs: 96, radial: 8 });
+      for (let t = 0.1; t < 0.9; t += 0.028) {
+        const p = H.at(t, sr), n = H.normalAt(t, sr), L = 0.9 + 0.7 * Math.abs(Math.sin(t * 37));
+        k.cone(0.13, L, p.clone().addScaledVector(n, 0.2), n.clone().multiplyScalar(0.7).add(new THREE.Vector3(0, 0.45, -0.75)), horn, 5);
+      }
+      k.strakeOn(H, s > 0 ? 0.41 : 0.59, 0.09, redTrim, { t0: 0.06, t1: 0.94 });
+      k.strakeOn(B, s > 0 ? 0.04 : 0.96, 0.08, redTrim, { t0: 0.04, t1: 0.95 });
       k.tube([[s * 2.2, 2.5, -13], [s * 3.3, 1.5, -3], [s * 3.0, 1.4, 6], [s * 1.4, 1.5, 12]], 0.14, iron);
-      k.tube([[s * 2.6, -0.2, -12], [s * 3.4, -0.4, -3], [s * 3.1, -0.4, 6], [s * 1.5, -0.2, 11.5]], 0.1, iron);
-      for (let z = -11; z < 10; z += 2.4) k.cone(0.14, 1.2, [s * 3.15, 1.5, z], [s, 0.3, -0.6], iron, 5);
+      for (let z = -11; z < 10; z += 1.2) k.cone(0.12, 0.9 + 0.5 * Math.abs(Math.sin(z * 1.7)), [s * (z < -9 ? 2.9 : 3.2), 1.6 + (z < -8 ? 0.4 : 0), z], [s * 0.6, 0.7, -0.7], horn, 5);
     });
-    for (let z = -3.5; z <= 4; z += 2.5) k.tube([[1.8, 1.2, z], [1.2, 3.3, z - 0.3], [0, 4.0, z - 0.5], [-1.2, 3.3, z - 0.3], [-1.8, 1.2, z]], 0.12, bone, { segs: 20 });
+    k.rivetsOn(B, 0.12, 0.55, 0.06, iron); k.rivetsOn(B, 0.88, 0.55, 0.06, iron);
+    // bone ribs over the waist, deck gear
+    for (let z = -3.5; z <= 4; z += 2.5) k.tube([[1.8, 1.2, z], [1.2, 3.3, z], [0, 4.0, z - 0.5], [-1.2, 3.3, z], [-1.8, 1.2, z]], 0.12, bone, { segs: 20 });
+    for (const [x, z] of [[1.6, -6.2], [1.0, -7.0], [-1.7, -6.5], [1.9, 7.2], [-1.8, 7.6]]) k.barrel([x, 1.3, z], 0.42, 1.0, red, iron);
+    k.lathe([[0, 0], [0.55, 0], [0.45, 0.2], [0.42, 0.8], [0.6, 0.9], [0.3, 1]], [0, 1.3, -1.6], [0, 2.6, -1.6], iron, 16);
+    k.both((s) => { for (const z of [-4.8, 0.8]) { k.lathe([[0, 0], [0.28, 0], [0.24, 0.15], [0.2, 0.85], [0.26, 0.9], [0.18, 1]], [s * 2.6, 1.85, z], [s * 4.1, 2.0, z], iron, 12); } });
     k.cabin({ profile: [[-14.6, 2.6], [-9.8, 2.0], [-9.8, 4.0], [-10.6, 4.5], [-13.6, 5.0], [-15.0, 4.4]], width: 4.8, mat: tar, trim: iron, bevel: 0.16 });
     k.both((s) => { for (const z of [-10.8, -12.3]) k.pane([s * 2.42, 3.4, z], [s, 0, 0], 0.6, 0.8, 0xff7a3a, iron); });
     k.pane([0, 3.6, -14.75], [0, 0.3, -1], 1.4, 0.7, 0xff7a3a, iron);
+    k.both((s) => { for (let z = -14.2; z < -10; z += 0.9) k.cone(0.1, 0.8, [s * 2.3, 4.6 + (z + 14.2) * -0.1, z], [s * 0.4, 1, -0.4], horn, 5); });
+    k.lantern([2.2, 5.1, -14.4], iron, 0xff8a3a); k.lantern([-2.2, 5.1, -14.4], iron, 0xff8a3a);
 
-    // dragon skull prow: long lofted snout, dropped jaw, horns, brow spines, ember eyes, bone fangs
-    const head = k.loft({
-      mat: iron, ring: 36, segs: 56,
-      stations: [
-        { z: 10.5, hw: 2.6, top: 3.0, bot: -0.2, vee: 0.6, wall: 0.7 },
-        { z: 13.5, hw: 2.3, top: 3.6, bot: 0.3, vee: 0.6, wall: 0.7 },
-        { z: 17, hw: 1.5, top: 2.8, bot: 0.6, vee: 0.75, wall: 0.8 },
-        { z: 20.5, hw: 0.9, top: 2.2, bot: 0.8, vee: 0.9 },
-        { z: 23, hw: 0.45, top: 1.7, bot: 0.9 },
-        { z: 24.2, hw: 0.12, top: 1.3, bot: 1.0 },
-      ],
-      weatherOpts: { dust: 0.3, grime: 0.4 },
-    });
-    const jaw = k.loft({
-      mat: iron, ring: 30, segs: 40, rot: [0.17, 0, 0], position: [0, 0, 0],
-      stations: [
-        { z: 11, hw: 2.2, top: 0.2, bot: -1.6, vee: 0.7 },
-        { z: 15, hw: 1.6, top: -0.1, bot: -1.4, vee: 0.8 },
-        { z: 19, hw: 0.9, top: -0.3, bot: -1.1 },
-        { z: 21.2, hw: 0.3, top: -0.4, bot: -0.8 },
-      ],
-    });
-    k.loft({ mat: k.matte(0x3a0c08, 0.9), stations: [{ z: 11.5, hw: 1.8, top: 0.9, bot: -0.9 }, { z: 16, hw: 1.2, top: 0.9, bot: -0.6 }, { z: 20.5, hw: 0.5, top: 1.0, bot: -0.3 }] });
-    const up = [], lo = [];
-    for (let t = 0.2; t < 0.9; t += 0.06) for (const sr of [0.12, 0.38]) up.push(head.at(t, sr));
-    for (let t = 0.12; t < 0.95; t += 0.07) for (const sr of [0.66, 0.84]) lo.push(jaw.at(t, sr));
-    k.teeth(up, [0, -1, 0.25], 1.5, 0.22, bone);
-    k.teeth(lo, [0, 1, 0.3], 2.0, 0.3, bone);
-    k.both((s) => {
-      const e = head.at(0.32, s > 0 ? 0.93 : 0.57), n = head.normalAt(0.32, s > 0 ? 0.93 : 0.57);
-      k.sphere(0.38, e.clone().addScaledVector(n, 0.05), k.glow(0xff5a2a, 2.6), [1, 0.6, 1.3], 12);
-      k.tube([[s * 1.3, 3.2, 12.5], [s * 2.2, 4.6, 10.5], [s * 2.6, 5.2, 7.5], [s * 2.4, 4.6, 5.8]], 0.32, iron, { segs: 24 });
-      k.cone(0.34, 1.8, [s * 2.4, 4.6, 5.8], [0, -0.4, -1], bone, 6);
-      for (let t = 0.1; t < 0.6; t += 0.1) k.cone(0.16, 1.4, head.at(t, s > 0 ? 0.04 : 0.46), [s * 1, 0.2, -0.6], iron, 5);
-    });
-    for (let t = 0.05; t < 0.9; t += 0.075) {
-      const p = head.at(t, 0.75);
-      k.panel([[-0.7, 0], [0.7, 0], [-1.1, 1.6 - t]], 0.12, iron, { origin: p.toArray(), xAxis: [0, 0, 1], yAxis: [0, 1, 0] });
-    }
-    k.rivetsOn(head, 0.97, 0.45, 0.07, bone, { t0: 0.1, t1: 0.7 });
-    k.rivetsOn(head, 0.53, 0.45, 0.07, bone, { t0: 0.1, t1: 0.7 });
-    k.spar([0, 1.2, 23.8], [0, 1.9, 31], 0.12, 0.04, iron);
+    // dragon skull prow (baked SDF sculpt): plated snout, crest and cheek spikes, swept horns, ember
+    // eyes; dropped plated jaw; bone fangs probed onto both rims and a beard of tusks under the jaw
+    const ironS = k.sculptMat(0.45, 0.6);
+    k.sculpt('skull', ironS);
+    k.sculpt('jaw', ironS);
+    const skullF = this.sculpts.skull().sdf, jawF = this.sculpts.jaw().sdf;
+    k.loft({ mat: k.matte(0x3a0c08, 0.9), stations: [{ z: 11.5, hw: 1.8, top: 0.9, bot: -0.9 }, { z: 16, hw: 1.2, top: 0.8, bot: -0.6 }, { z: 20.5, hw: 0.5, top: 0.9, bot: -0.3 }] });
+    const rim = (f, z, sd, from, dirY) => {
+      const face = S.probe(f, [0, from, z], [0, dirY, 0], 6);
+      if (!face) return null;
+      const h = S.probe(f, [0, face.p[1] - dirY * 0.15, z], [sd, 0, 0], 4);
+      return h && new THREE.Vector3(h.p[0] - sd * 0.16, face.p[1], z);
+    };
+    const up = [], lo = [], beard = [];
+    for (let z = 12.2; z < 23.5; z += 0.7) k.both((sd) => { const p = rim(skullF, z, sd, 1.8, -1); if (p) up.push(p); });
+    for (let z = 12.0; z < 20.8; z += 0.75) k.both((sd) => { const p = rim(jawF, z, sd, -1.0, 1); if (p) lo.push(p); });
+    for (let z = 12.5; z < 19.5; z += 0.9) k.both((sd) => { const h = S.probe(jawF, [0, -0.6, z], [sd * 0.55, -1, 0.1], 4); if (h) beard.push(new THREE.Vector3(...h.p)); });
+    k.teeth(up, [0, -1, 0.25], 1.4, 0.22, bone);
+    k.teeth(lo, [0, 1, 0.3], 1.8, 0.28, bone);
+    beard.forEach((p, i) => k.cone(0.3 + (i % 3) * 0.05, 1.6 + ((i * 7) % 4) * 0.35, p.clone().add(new THREE.Vector3(0, 0.3, 0)), [p.x * 0.25, -1, 0.75], bone, 6));
+    k.both((s) => k.sphere(0.36, [s * 1.6, 2.32, 13.75], k.glow(0xff5a2a, 2.6), [1, 0.65, 1.25], 12));
+    k.spar([0, 1.25, 23.8], [0, 1.9, 31], 0.12, 0.04, iron);
 
     // two raked masts with torn black sails
-    const black = (seed) => ({ color: 0x232527, seed, seams: 6, seamAxis: 'u', stains: 0.15, edge: 0x0b0b0b });
+    const black = (seed) => ({ color: 0x353d3b, seed, seams: 7, seamAxis: 'u', stains: 0.25, edge: 0x141716, mottle: 0.16, streaks: 1.2, wear: 4, fade: 0.06, hem: 0.022 });
     const fore = [[0, 1.4, 4], [0, 21, -3]], main = [[0, 1.4, -5], [0, 30, -17]];
     k.spar(fore[0], fore[1], 0.26, 0.12, spar);
     k.spar(main[0], main[1], 0.34, 0.14, spar);
@@ -107,13 +137,13 @@ export default {
     const fs = quadSail(k, {
       name: 'fore sail', brace: -0.45, tack: [0, 4.4, 3.4], clew: [0, 5.0, -9], peak: [0, 19.4, -12], head: [0, 20.2, -2.6],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 11, nv: 11, pins: { luff: 1, head: 1 }, slack: 1.03,
-      mask: tatter({ seed: 91, leech: 0.22, foot: 0.12, freq: 7, holes: [[0.55, 0.55, 0.09], [0.3, 0.3, 0.06], [0.75, 0.8, 0.05]] }),
+      mask: tatter({ seed: 91, leech: 0.16, foot: 0.1, freq: 7, shred: { n: 7, depth: 0.36 }, holes: [[0.55, 0.55, 0.08], [0.3, 0.3, 0.05], [0.75, 0.8, 0.04], [0.42, 0.72, 0.03]] }),
       cloth: black(92), sparMat: spar, sparR: 0.12, headSpar: true,
     });
     const ms = quadSail(k, {
       name: 'main sail', brace: -0.5, tack: [0, 4.4, -5.6], clew: [0, 5.2, -23], peak: [0, 28.4, -28], head: [0, 29.0, -16.4],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 12, nv: 13, pins: { luff: 1, head: 1 }, slack: 1.03,
-      mask: tatter({ seed: 93, leech: 0.2, foot: 0.1, freq: 8, holes: [[0.62, 0.6, 0.1], [0.4, 0.82, 0.06], [0.82, 0.35, 0.07]] }),
+      mask: tatter({ seed: 93, leech: 0.14, foot: 0.1, freq: 8, shred: { n: 8, depth: 0.34 }, holes: [[0.62, 0.6, 0.08], [0.4, 0.82, 0.05], [0.82, 0.35, 0.05], [0.25, 0.5, 0.03]] }),
       cloth: black(94), sparMat: spar, sparR: 0.13, headSpar: true,
     });
     
@@ -123,12 +153,12 @@ export default {
     quadSail(k, {
       name: 'ventral fore', brace: -0.35, tack: [0, -2.2, 0.4], head: [0, -14.6, -9.2], peak: [0, -14, -10], clew: [0, -1.8, -6.0],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 11, pins: { luff: 1, foot: 1 },
-      mask: tatter({ seed: 95, leech: 0.22, freq: 6, holes: [[0.5, 0.4, 0.08]] }), cloth: black(96), sparMat: spar, sparR: 0.1,
+      mask: tatter({ seed: 95, leech: 0.16, freq: 6, shred: { n: 5, depth: 0.4 }, holes: [[0.5, 0.4, 0.07]] }), cloth: black(96), sparMat: spar, sparR: 0.1,
     });
     quadSail(k, {
       name: 'ventral aft', brace: -0.35, tack: [0, -1.9, -6.6], head: [0, -11.4, -17.2], peak: [0, -10.6, -18], clew: [0, -1.0, -13.5],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 8, nv: 10, pins: { luff: 1, foot: 1 },
-      mask: tatter({ seed: 97, leech: 0.2, freq: 6 }), cloth: black(98), sparMat: spar, sparR: 0.1,
+      mask: tatter({ seed: 97, leech: 0.16, freq: 6, shred: { n: 5, depth: 0.42 } }), cloth: black(98), sparMat: spar, sparR: 0.1,
     });
     k.rope(main[1], [0, 2.4, 22]); k.rope(fore[1], [0, 2.2, 24]);
     k.rope(main[1], [3, 1.6, -8]); k.rope(main[1], [-3, 1.6, -8]);

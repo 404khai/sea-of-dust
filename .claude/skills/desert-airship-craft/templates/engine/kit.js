@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Membrane } from './membrane.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { woodSet, metalSet, sailCloth, weaveNormal, gritSet } from './textures.js';
+import { woodSet, metalSet, sailCloth, weaveNormal, gritSet, rng } from './textures.js';
+import { buildSculpt } from './sculpt.js';
 
 const V = (a) => (a && a.isVector3 ? a.clone() : new THREE.Vector3(a[0], a[1], a[2]));
 const UP = new THREE.Vector3(0, 1, 0);
@@ -14,8 +15,10 @@ function catmull(p0, p1, p2, p3, t) {
 // Bake object-space weathering into vertex colours: dust settles on up-facing surfaces,
 // grime collects on down-facing ones and toward the keel. Anchored to geometry, so it never
 // swims when the hull pitches and rolls.
-export function weather(geometry, { dust = 0.35, grime = 0.35, dustColor = 0xd8b27a, keelY = null, topY = null } = {}) {
-  geometry.computeVertexNormals();
+// multiply: keep existing normals and albedo (sculpts) and layer the weathering on top.
+export function weather(geometry, { dust = 0.35, grime = 0.35, dustColor = 0xd8b27a, keelY = null, topY = null, multiply = false } = {}) {
+  if (!multiply) geometry.computeVertexNormals();
+  const prev = multiply ? geometry.attributes.color : null;
   const n = geometry.attributes.normal, p = geometry.attributes.position;
   const col = new Float32Array(p.count * 3);
   const dc = new THREE.Color(dustColor);
@@ -25,9 +28,10 @@ export function weather(geometry, { dust = 0.35, grime = 0.35, dustColor = 0xd8b
     const up = Math.max(0, ny) ** 2 * dust;
     const low = 1 - THREE.MathUtils.clamp((p.getY(i) - keelY) / Math.max(1e-3, topY - keelY), 0, 1);
     const g = 1 - grime * (0.45 * Math.max(0, -ny) + 0.55 * low * low);
-    col[i * 3] = (1 + (dc.r - 1) * up) * g;
-    col[i * 3 + 1] = (1 + (dc.g - 1) * up) * g;
-    col[i * 3 + 2] = (1 + (dc.b - 1) * up) * g;
+    const r0 = prev ? prev.getX(i) : 1, g0 = prev ? prev.getY(i) : 1, b0 = prev ? prev.getZ(i) : 1;
+    col[i * 3] = (r0 + (dc.r - r0) * up) * g;
+    col[i * 3 + 1] = (g0 + (dc.g - g0) * up) * g;
+    col[i * 3 + 2] = (b0 + (dc.b - b0) * up) * g;
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return geometry;
@@ -53,9 +57,13 @@ export function translucent(material, amount = 0.6) {
   return material;
 }
 
+const LIVE = new Map();
+
 export class ShipKit {
-  constructor(root) {
+  constructor(root, { def = null, baked = null } = {}) {
     this.root = root;
+    this.def = def;
+    this.baked = baked || {};
     this.membranes = [];
     this.ropes = [];
     this.dynSpars = [];
@@ -73,7 +81,9 @@ export class ShipKit {
   // ---- materials (calibration floors from the skill: matte timber, satin bronze, matte canvas)
   wood(base = 0x7a4a2a, opts = {}) {
     const t = woodSet({ base, ...opts });
-    return this.track(new THREE.MeshStandardMaterial({ ...t, roughness: 1, metalness: 0.02, vertexColors: true, envMapIntensity: 0.55, normalScale: new THREE.Vector2(0.9, 0.9) }));
+    const m = new THREE.MeshStandardMaterial({ ...t, roughness: 1, metalness: 0.02, vertexColors: true, envMapIntensity: 0.55, normalScale: new THREE.Vector2(0.9, 0.9) });
+    m.userData.planks = opts.planks ?? 8;
+    return this.track(m);
   }
   metal(base = 0x55504a, opts = {}) {
     const t = metalSet({ base, plates: !!opts.plates, ...opts, rough: opts.roughness ?? 0.55 });
@@ -105,43 +115,92 @@ export class ShipKit {
     return this.add(m, parent);
   }
 
-  // ---- lofted hull. stations sorted stern(-z) -> bow(+z): {z, hw, top, bot, vee=1, wall=1}
-  hull({ stations, segs = 80, ring = 32, mat, deckMat = null, deckDrop = 0.12, plank = 5, weatherOpts = {}, obstacle = true, closeTop = false, offset = [0, 0, 0], rail = null, railHeight = 0.9, keel = null, wales = [], rivets = null, position = null, rot = null, scale = null, pivot = null }) {
+  // ---- lofted hull. stations sorted stern(-z) -> bow(+z): {z, hw, top, bot, vee=1, wall=1, tumble}
+  // Plank construction (open hulls): `strakes` planks per side, each its own lapped (clinker) band
+  // whose lower edge stands `lap` proud of the plank below, so every seam casts a shadow line; each
+  // plank maps onto its own row of the wood texture (own colour, staggered butt joints) and gets a
+  // per-plank tint; `crown` rounds each plank so it carries its own light-to-shadow gradient. `sheer` (number or [stern, bow]) lifts the gunwale toward the ends; `tumble`
+  // pulls the topsides inward above the widest point (tumblehome).
+  hull({ stations, segs = 80, ring = 32, mat, deckMat = null, deckDrop = 0.12, plank = 5, weatherOpts = {}, obstacle = true, closeTop = false, offset = [0, 0, 0], rail = null, railHeight = 0.9, keel = null, wales = [], rivets = null, position = null, rot = null, scale = null, pivot = null, strakes = 0, lap = 0.05, crown = 0.04, tumble = 0, sheer = 0, tint = 0.14, seed = 1 }) {
     // rot/scale act about `pivot` (default: the first station's centre, i.e. a jaw hinge), then `position` translates
     const pv = V(pivot || [0, (stations[0].top + stations[0].bot) / 2, stations[0].z]);
     const X = new THREE.Matrix4().makeTranslation(pv.x, pv.y, pv.z)
       .multiply(new THREE.Matrix4().compose(V(position || [0, 0, 0]), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), V(scale || [1, 1, 1])))
       .multiply(new THREE.Matrix4().makeTranslation(-pv.x, -pv.y, -pv.z));
     const hasX = !!(position || rot || scale);
-    const keys = ['z', 'hw', 'top', 'bot', 'vee', 'wall', 'x'];
-    const S = stations.map((s) => ({ vee: 1, wall: 1, x: 0, ...s }));
+    const keys = ['z', 'hw', 'top', 'bot', 'vee', 'wall', 'x', 'tumble'];
+    const S = stations.map((s) => ({ vee: 1, wall: 1, x: 0, tumble, ...s }));
+    const [shS, shB] = Array.isArray(sheer) ? sheer : [sheer, sheer];
     const sample = (t) => {
       const f = t * (S.length - 1);
       const i = Math.min(Math.floor(f), S.length - 2), u = f - i;
       const g = (k) => catmull(S[Math.max(i - 1, 0)][k], S[i][k], S[i + 1][k], S[Math.min(i + 2, S.length - 1)][k], u);
-      const o = {}; for (const k of keys) o[k] = g(k); o.hw = Math.max(o.hw, 0.02); return o;
+      const o = {}; for (const k of keys) o[k] = g(k); o.hw = Math.max(o.hw, 0.02);
+      if (!closeTop && (shS || shB)) o.top += t < 0.5 ? shS * (1 - 2 * t) ** 2 : shB * (2 * t - 1) ** 2;
+      return o;
     };
-    const pos = [], uv = [], idx = [];
+    const span = closeTop ? 2 * Math.PI : Math.PI;
+    const sec = (q, phi, out = [0, 0, 0]) => {
+      const c = Math.cos(phi), sn = Math.sin(phi);
+      let x = q.hw * Math.sign(c) * Math.abs(c) ** q.vee;
+      if (!closeTop && q.tumble) x *= 1 - q.tumble * (1 - Math.abs(sn)) ** 3;
+      const mid = closeTop ? (q.top + q.bot) / 2 : q.top;
+      const depth = closeTop ? (q.top - q.bot) / 2 : q.top - q.bot;
+      const y = closeTop ? mid - depth * Math.sign(sn) * Math.abs(sn) ** q.wall : q.top - depth * Math.abs(sn) ** q.wall;
+      out[0] = q.x + x + offset[0]; out[1] = y + offset[1]; out[2] = q.z + offset[2];
+      return out;
+    };
     const rows = [];
-    for (let a = 0; a <= segs; a++) {
-      const s = sample(a / segs);
-      rows.push(s);
-      const span = closeTop ? 2 * Math.PI : Math.PI;
-      for (let r = 0; r <= ring; r++) {
-        const phi = (span * r) / ring;
-        const c = Math.cos(phi), sn = Math.sin(phi);
-        const x = s.x + s.hw * Math.sign(c) * Math.abs(c) ** s.vee;
-        const mid = closeTop ? (s.top + s.bot) / 2 : s.top;
-        const depth = closeTop ? (s.top - s.bot) / 2 : s.top - s.bot;
-        const y = closeTop ? mid - depth * Math.sign(sn) * Math.abs(sn) ** s.wall : s.top - depth * Math.abs(sn) ** s.wall;
-        pos.push(x + offset[0], y + offset[1], s.z + offset[2]);
-        uv.push(s.z / plank, (r / ring) * ((s.top - s.bot + s.hw * 2) / plank) * 1.2);
+    for (let a = 0; a <= segs; a++) rows.push(sample(a / segs));
+    const pos = [], uv = [], idx = [], tints = [];
+    const pa = [0, 0, 0], pb = [0, 0, 0];
+    // one band of the shell: columns at section angles `phis`, pushed out along the in-section normal by `offs`
+    const band = (phis, offs, vOf, uOff, tc) => {
+      const base = pos.length / 3, w = phis.length;
+      for (let a = 0; a <= segs; a++) {
+        const s = rows[a];
+        for (let r = 0; r < w; r++) {
+          const p = sec(s, phis[r]);
+          if (offs[r]) {
+            sec(s, phis[r] - 0.01, pa); sec(s, phis[r] + 0.01, pb);
+            let nx = pb[1] - pa[1], ny = -(pb[0] - pa[0]);
+            const cx = s.x + offset[0], cy = (s.top + s.bot) / 2 + offset[1];
+            if (nx * (p[0] - cx) + ny * (p[1] - cy) < 0) { nx = -nx; ny = -ny; }
+            const l = Math.hypot(nx, ny) || 1;
+            p[0] += (nx / l) * offs[r]; p[1] += (ny / l) * offs[r];
+          }
+          pos.push(p[0], p[1], p[2]);
+          uv.push(s.z / (strakes > 0 && !closeTop ? plank * 3 : plank) + uOff, vOf(s, r));
+          tints.push(tc[0], tc[1], tc[2]);
+        }
       }
-    }
-    const w = ring + 1;
-    for (let a = 0; a < segs; a++) for (let r = 0; r < ring; r++) {
-      const p = a * w + r, q = p + w;
-      idx.push(p, p + 1, q, p + 1, q + 1, q);
+      for (let a = 0; a < segs; a++) for (let r = 0; r < w - 1; r++) {
+        const p = base + a * w + r, q = p + w;
+        idx.push(p, p + 1, q, p + 1, q + 1, q);
+      }
+    };
+    const R = rng(seed * 7919 + 13);
+    if (strakes > 0 && !closeTop) {
+      const P = mat.userData.planks ?? 8, rs = Math.max(4, Math.round(ring / (2 * strakes)));
+      for (const side of [1, -1]) for (let k = 0; k < strakes; k++) {
+        const g0 = k / strakes, g1 = (k + 1) / strakes;
+        const phiOf = (g) => (side > 0 ? (Math.PI / 2) * g : Math.PI - (Math.PI / 2) * g);
+        const phis = [], offs = [], fr = [];
+        for (let i = 0; i <= rs; i++) {
+          const g = side > 0 ? g0 + ((g1 - g0) * i) / rs : g1 - ((g1 - g0) * i) / rs;
+          const f = (g - g0) / (g1 - g0);
+          phis.push(phiOf(g)); offs.push(lap * f + crown * Math.sin(Math.PI * f) + 1e-6); fr.push(f);
+        }
+        const row = (k * 5 + (side > 0 ? 0 : 3)) % P;
+        const j = (R() - 0.5) * 2 * tint, h = (R() - 0.5) * tint * 0.5;
+        const tc = [1 + j + h, 1 + j, 1 + j - h];
+        band(phis, offs, (s, r) => 1 - (row + 0.06 + 0.88 * fr[r]) / P, R() * 9, tc);
+        if (k < strakes - 1) { const ph = phiOf(g1); band(side > 0 ? [ph, ph + 1e-4] : [ph - 1e-4, ph], side > 0 ? [lap, 0] : [0, lap], () => 1 - (row + 0.96) / P, 0, [0.55, 0.52, 0.5]); }
+      }
+    } else {
+      const phis = [], offs = [];
+      for (let r = 0; r <= ring; r++) { phis.push((span * r) / ring); offs.push(0); }
+      band(phis, offs, (s, r) => (r / ring) * ((s.top - s.bot + s.hw * 2) / plank) * 1.2, 0, [1, 1, 1]);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -149,14 +208,16 @@ export class ShipKit {
     g.setIndex(idx);
     if (hasX) g.applyMatrix4(X);
     weather(g, weatherOpts);
+    const col = g.attributes.color.array;
+    for (let i = 0; i < col.length; i++) col[i] *= tints[i];
     const shell = this.mesh(g, mat);
     shell.material.side = THREE.DoubleSide;
     if (deckMat && !closeTop) {
       const dp = [], du = [], di = [];
       rows.forEach((s, a) => {
-        const y = s.top - deckDrop;
-        dp.push(s.x - s.hw * 0.98 + offset[0], y + offset[1], s.z + offset[2], s.x + s.hw * 0.98 + offset[0], y + offset[1], s.z + offset[2]);
-        du.push(s.z / plank, 0, s.z / plank, (s.hw * 2) / plank);
+        const y = s.top - deckDrop, hw = (sec(s, 0)[0] - offset[0] - s.x) * 0.98;
+        dp.push(s.x - hw + offset[0], y + offset[1], s.z + offset[2], s.x + hw + offset[0], y + offset[1], s.z + offset[2]);
+        du.push(s.z / plank, 0, s.z / plank, (hw * 2) / plank);
         if (a < segs) { const p = a * 2; di.push(p, p + 2, p + 1, p + 1, p + 2, p + 3); }
       });
       const dg = new THREE.BufferGeometry();
@@ -175,25 +236,17 @@ export class ShipKit {
     }
     // surface sampler: t along the hull (0 stern .. 1 bow), s around the section
     // (0 starboard gunwale, 0.5 keel, 1 port gunwale; for closeTop 0..1 is the full loop)
-    const at = (t, sr) => {
-      const q = sample(THREE.MathUtils.clamp(t, 0, 1));
-      const span = closeTop ? 2 * Math.PI : Math.PI, phi = span * sr;
-      const c = Math.cos(phi), sn = Math.sin(phi);
-      const x = q.x + q.hw * Math.sign(c) * Math.abs(c) ** q.vee;
-      const mid = closeTop ? (q.top + q.bot) / 2 : q.top, depth = closeTop ? (q.top - q.bot) / 2 : q.top - q.bot;
-      const y = closeTop ? mid - depth * Math.sign(sn) * Math.abs(sn) ** q.wall : q.top - depth * Math.abs(sn) ** q.wall;
-      const v = new THREE.Vector3(x + offset[0], y + offset[1], q.z + offset[2]);
-      return hasX ? v.applyMatrix4(X) : v;
-    };
-    const H0 = (t) => { const q = sample(THREE.MathUtils.clamp(t, 0, 1)); const v = new THREE.Vector3(q.x + offset[0], (closeTop ? (q.top + q.bot) / 2 : (q.top + q.bot) / 2) + offset[1], q.z + offset[2]); return hasX ? v.applyMatrix4(X) : v; };
+    const raw = (t, sr) => { const v = new THREE.Vector3(...sec(sample(THREE.MathUtils.clamp(t, 0, 1)), span * sr)); return hasX ? v.applyMatrix4(X) : v; };
+    const H0 = (t) => { const q = sample(THREE.MathUtils.clamp(t, 0, 1)); const v = new THREE.Vector3(q.x + offset[0], (q.top + q.bot) / 2 + offset[1], q.z + offset[2]); return hasX ? v.applyMatrix4(X) : v; };
     const normalAt = (t, sr) => {
-      const e = 0.004, p = at(t, sr);
-      const a = at(t + e, sr).sub(at(t - e, sr)), b = at(t, Math.min(1, sr + e)).sub(at(t, Math.max(0, sr - e)));
+      const e = 0.004, p = raw(t, sr);
+      const a = raw(t + e, sr).sub(raw(t - e, sr)), b = raw(t, Math.min(1, sr + e)).sub(raw(t, Math.max(0, sr - e)));
       const n = b.cross(a).normalize();
-      const c = H0(t);
-      if (n.dot(p.clone().sub(c)) < 0) n.negate();
+      if (n.dot(p.clone().sub(H0(t))) < 0) n.negate();
       return n;
     };
+    const lift = strakes > 0 && !closeTop ? lap : 0;
+    const at = lift ? (t, sr) => raw(t, sr).addScaledVector(normalAt(t, sr), lift) : raw;
     const H = { shell, rows, sample, at, normalAt, closeTop };
     if (rail) this.railOn(H, rail, railHeight);
     if (keel) this.tube(Array.from({ length: 24 }, (_, i) => at(0.02 + (0.96 * i) / 23, 0.5)), 0.16, keel, { segs: 64 });
@@ -207,6 +260,46 @@ export class ShipKit {
     const pts = [];
     for (let i = 0; i <= n; i++) { const t = t0 + ((t1 - t0) * i) / n; pts.push(H.at(t, s).addScaledVector(H.normalAt(t, s), r * lift)); }
     return this.tube(pts, r, mat, { segs: n * 2, radial: 6 });
+  }
+
+  // Overlapping armour plates / scales that conform to a hull or loft: a band from section s0 to s1
+  // and t0 to t1, cut into `cols` plates along the hull and `rows` around it. Each plate is a thick
+  // curved shell lifted `lift` at its aft edge so it laps the next one, with optional rivets.
+  platesOn(H, { t0 = 0.1, t1 = 0.9, s0 = 0.1, s1 = 0.3, cols = 10, rows = 1, gap = 0.06, lift = 0.12, thick = 0.08, stand = 0.04, mat, rivetMat = null, both = true, seed = 4 }) {
+    const pos = [], idx = [], uv = [], R = rng(seed), studP = [], studN = [];
+    const sides = both && !H.closeTop ? [1, -1] : [1];
+    for (const sd of sides) for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+      const ta = t0 + ((t1 - t0) * c) / cols, tb = t0 + ((t1 - t0) * (c + 1)) / cols + gap * 0.4 * (t1 - t0) / cols;
+      let sa = s0 + ((s1 - s0) * r) / rows, sb = s0 + ((s1 - s0) * (r + 1)) / rows;
+      if (sd < 0) [sa, sb] = [1 - sb, 1 - sa];
+      const jit = (R() - 0.5) * 0.02, base = pos.length / 3, nu = 5, nw = 3;
+      for (const layer of [0, 1]) for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) {
+        const t = ta + ((tb - ta) * i) / nu, sr = sa + ((sb - sa) * j) / nw;
+        const ins = Math.min(i, nu - i, j, nw - j) === 0 ? 0.6 : 1;
+        const off = stand + lift * (1 - i / nu) + (layer ? thick * ins : 0) + jit;
+        const p = H.at(t, sr).addScaledVector(H.normalAt(t, sr), off);
+        pos.push(p.x, p.y, p.z); uv.push(i / nu, j / nw);
+      }
+      const L = (nu + 1) * (nw + 1), id = (layer, i, j) => base + layer * L + i * (nw + 1) + j;
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) {
+        idx.push(id(1, i, j), id(1, i + 1, j), id(1, i + 1, j + 1), id(1, i, j), id(1, i + 1, j + 1), id(1, i, j + 1));
+        idx.push(id(0, i, j), id(0, i + 1, j + 1), id(0, i + 1, j), id(0, i, j), id(0, i, j + 1), id(0, i + 1, j + 1));
+      }
+      const rim = (a0, a1, b0, b1) => idx.push(a0, b0, b1, a0, b1, a1);
+      for (let i = 0; i < nu; i++) { rim(id(0, i, 0), id(0, i + 1, 0), id(1, i, 0), id(1, i + 1, 0)); rim(id(1, i, nw), id(1, i + 1, nw), id(0, i, nw), id(0, i + 1, nw)); }
+      for (let j = 0; j < nw; j++) { rim(id(1, 0, j), id(1, 0, j + 1), id(0, 0, j), id(0, 0, j + 1)); rim(id(0, nu, j), id(0, nu, j + 1), id(1, nu, j), id(1, nu, j + 1)); }
+      if (rivetMat) for (const [ti, si] of [[0.15, 0.2], [0.15, 0.8], [0.85, 0.2], [0.85, 0.8]]) {
+        const t = ta + (tb - ta) * ti, sr = sa + (sb - sa) * si, n = H.normalAt(t, sr);
+        studP.push(H.at(t, sr).addScaledVector(n, stand + lift * (1 - ti) + thick)); studN.push(n);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const m = this.mesh(weather(g, { dust: 0.3, grime: 0.3 }), mat);
+    if (rivetMat && studP.length) this.studs(studP, studN, 0.07, rivetMat);
+    return m;
   }
 
   // instanced rivet heads along a hull line
@@ -312,6 +405,16 @@ export class ShipKit {
     if (!this._glows.has(color)) this._glows.set(color, this.glow(color));
     return this._glows.get(color);
   }
+  // instanced bolt heads at surface points (from hull samplers or sculpt probes), domed along normals
+  studs(points, normals, r, mat) {
+    this._studGeo ??= new THREE.SphereGeometry(1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+    const im = new THREE.InstancedMesh(this._studGeo, mat, points.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(r, r * 0.7, r);
+    points.forEach((p, i) => { q.setFromUnitVectors(UP, V(normals[i]).normalize()); m4.compose(V(p), q, sc); im.setMatrixAt(i, m4); });
+    im.castShadow = false; im.receiveShadow = true;
+    this.root.add(im);
+    return im;
+  }
   // row of cone teeth hanging from points along a jaw line
   teeth(points, dir, length, radius, mat) {
     points.forEach((p, i) => this.cone(radius * (0.8 + 0.4 * ((i * 7) % 3) / 2), length * (0.75 + 0.5 * ((i * 5) % 4) / 3), p, dir, mat, 6));
@@ -365,6 +468,40 @@ export class ShipKit {
     }
     return m;
   }
+  // Fin / blade / oar / vane: a solid lofted airfoil (NACA-style thickness, camber) from `root` to
+  // `tip`. chord: [root, tip] or fn(v); dir: chord direction at the root (toward the trailing edge);
+  // sweep: leading-edge shift along the chord at the tip (fraction of span); bend: [x,y,z] offset of
+  // the span line at mid-span (scimitar curve); twist: radians root -> tip; tipRound rounds the last
+  // fraction of span to a point. Never use a flat extruded slab for anything that cuts the air.
+  fin({ root, tip, dir, chord = [2, 0.6], thick = 0.12, camber = 0.03, sweep = 0, bend = [0, 0, 0], twist = 0, tipRound = 0.3, nu = 18, nv = 20, mat, uvScale = 0.5 }) {
+    const A = V(root), span = V(tip).sub(A), L = span.length(), e1 = span.clone().normalize();
+    const c0 = V(dir).addScaledVector(e1, -V(dir).dot(e1)).normalize(), n0 = e1.clone().cross(c0).normalize(), K = V(bend);
+    const chordAt = typeof chord === 'function' ? chord : (v) => chord[0] + (chord[1] - chord[0]) * v;
+    const pos = [], uv = [], idx = [], c = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let j = 0; j <= nv; j++) {
+      const v = j / nv, tr = v > 1 - tipRound ? Math.sqrt(Math.max(0, 1 - ((v - (1 - tipRound)) / tipRound) ** 2)) : 1;
+      const ch = Math.max(0.02, chordAt(v) * tr), lead = sweep * L * v ** 1.5 + (chordAt(v) - ch) * 0.5;
+      const tw = twist * v; c.copy(c0).multiplyScalar(Math.cos(tw)).addScaledVector(n0, Math.sin(tw)); n.copy(e1).cross(c).normalize();
+      const sp = A.clone().addScaledVector(span, v).addScaledVector(K, 4 * v * (1 - v));
+      for (let i = 0; i <= nu; i++) {
+        const u = i / nu, x = (1 + Math.cos(2 * Math.PI * u)) / 2, side = u < 0.5 ? 1 : -1;
+        const yt = 5 * thick * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4) * ch;
+        p.copy(sp).addScaledVector(c, lead + x * ch).addScaledVector(n, camber * ch * 4 * x * (1 - x) + side * yt);
+        pos.push(p.x, p.y, p.z); uv.push(x * ch * uvScale, v * L * uvScale);
+      }
+    }
+    const w = nu + 1;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * w + i, b = a + w; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    if (mat.vertexColors) weather(g, { dust: 0.3, grime: 0.2 });
+    const m = this.mesh(g, mat);
+    m.material.side = THREE.DoubleSide;
+    return m;
+  }
   // Framed window pane on a flat face: glowing glass, mullion cross, frame.
   pane(pos, normal, w, h, glowColor, frameMat, { mullions = true } = {}) {
     const n = V(normal).normalize();
@@ -391,6 +528,27 @@ export class ShipKit {
     this.lathe([[0, 0], [0.17, 0], [0.21, 0.3], [0.19, 0.8], [0.12, 1]].map(([r, y]) => [r * s, y]), up(0.1), up(0.62), this._glowMat(color), 10);
     this.lathe([[0, 0], [0.22, 0], [0.24, 0.3], [0.1, 0.8], [0.03, 1]].map(([r, y]) => [r * s, y]), up(0.6), up(0.85), mat, 10);
     this.lathe([[0, 0], [0.22, 0], [0.2, 0.6], [0, 1]].map(([r, y]) => [r * s, y]), up(0.12), up(0), mat, 10);
+  }
+
+  // ---- sculpted parts (engine/sculpt.js). def.sculpts[name] is a self-contained factory
+  // () => ({ sdf, bounds, cell }); geometry comes from the in-repo bake when its hash matches,
+  // otherwise it is meshed live once per page (slow; run scripts/bake.mjs). Albedo, cavity
+  // occlusion and gradient normals are baked in, so pair it with sculptMat (white, vertex colours).
+  sculpt(name, mat, { pos, rot, scale, weatherOpts = { dust: 0.3, grime: 0.2 } } = {}) {
+    const factory = this.def?.sculpts?.[name];
+    if (!factory) throw new Error(`no sculpt '${name}' on ${this.def?.id}`);
+    let m = this.baked[name];
+    if (!m) { const key = `${this.def.id}.${name}`; if (!LIVE.has(key)) LIVE.set(key, buildSculpt(factory)); m = LIVE.get(key); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(m.position, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(m.normal, 3, m.normal instanceof Int8Array));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.color), 3));
+    g.setIndex(new THREE.BufferAttribute(m.index, 1));
+    if (weatherOpts) weather(g, { ...weatherOpts, multiply: true });
+    return this.mesh(g, mat, { pos, rot, scale });
+  }
+  sculptMat(roughness = 0.6, metalness = 0.1, extra = {}) {
+    return this.track(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness, metalness, envMapIntensity: 0.8, ...extra }));
   }
 
   // ---- dynamic surfaces
@@ -502,7 +660,7 @@ export class ShipKit {
     this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     for (const m of this.materials) { m.map?.dispose(); m.emissiveMap?.dispose(); m.normalMap?.dispose(); m.roughnessMap?.dispose(); m.dispose(); }
     this._sparGeo.dispose();
-    this._rivetGeo?.dispose(); this._postGeo?.dispose();
+    this._rivetGeo?.dispose(); this._postGeo?.dispose(); this._studGeo?.dispose();
     for (const s of this.dynSpars) s.mesh.dispose();
   }
 }

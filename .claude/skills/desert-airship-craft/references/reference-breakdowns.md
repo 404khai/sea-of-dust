@@ -184,3 +184,56 @@ the loft normal, and the belly gained a rivet row and keel.
 - The fins are extruded `panel`s.
 
 **Round 2.** Both deckhouse boxes became beveled `cabin`s with lit panes.
+
+---
+
+## Round 3: sculpted parts, planked hulls, sculpted detail
+
+Side-by-side critique against the references in round 3 produced one conclusion: the parts that read
+as "procedural model" were exactly the ones built from a loft or an extruded panel, and the hulls were
+the biggest single tell. What changed, per ship:
+
+**Shark (Saw-Jaw Brig).**
+- Skull and lower jaw are SDF sculpts (`def.sculpts.skull`, `sculpts.jaw`): a cranium and snout
+  blended with smooth unions, a ridge brow, cheek plates, a spiked crest, swept horns with a red
+  painted tip, forged-looking plating (`plating`) plus `hammered` pitting, dark socket cuts and a
+  mouth cavity. Teeth are `k.teeth` on points found by `S.probe`'s rim search on each jaw.
+- Bolts are `probe`d out of the plating grid and instanced with `k.studs`.
+- Hull: 8 lapped strakes, sheer rising 0.6 m aft and 0.3 m forward, tumblehome 0.1.
+- Oars: `k.fin` scimitar blades with rowlock collars instead of flat slabs.
+
+**Wyrm Corsair.**
+- Skull and jaw are sculpts: narrow snout, brow spikes, eight crest spikes, cheek spikes, a swept
+  horn pair that continues into the deck, ember sockets; the jaw is `rotate`d about its hinge, and a
+  beard of bone tusks hangs off its underside (probed points).
+- Hull: 7 strakes, heavy sheer aft (1.2 m), tumblehome 0.12; a belt of riveted `platesOn` armour,
+  an iron wale carrying swept barbs, red trim strakes, deck cargo and carved spiked ribs.
+- Sails: `shred` leeches (7–8 wedge tongues) plus holes, and the black cloth was lightened and given
+  inverted stitching so it stops reading as a flat cutout.
+
+**Trident's Wake.**
+- Prow is a sculpt: three tapering tines with swept barbs, ribbed ochre collar and ochre volute
+  scrolls each side. Crest blades and the long under-fins are `k.fin` airfoils.
+- Hull and waterline band: 6 and 3 lapped strakes with offset sheer, painted teal band kept.
+
+**Kestrel Manta.**
+- Head is a sculpt: wooden skull with scalloped feather plating (`plating({ round: true })`), a red
+  mask band drawn with `paint`, laterally pinched ivory beak (a pinch operator scales x inside the
+  SDF), open lower mandible, cut eye sockets with the glow sitting proud of the socket.
+- Crest is 11 solid tapered feather `fin`s instead of extruded triangles; hull has 7 strakes.
+
+**Ash Dhow.**
+- Prow is a sculpt: a swan neck curling into a volute, with a spine ridge and carved face notches.
+- Hull: 6 strakes with strong sheer at both ends (0.6 / 1.4 m), tumblehome 0.08.
+
+**Dauntless and Crimson Raider.** Lapped strakes with sheer and tumblehome (7 and 5); the raider's
+spike fins are now solid tapered airfoils.
+
+**Render polish.** A contact-shadow pass over the GTAO depth buffer makes plank laps and rivets read
+at close range, and a DOF toggle gives the shots a camera feel. Both are cheap: three ships' worth of
+frames at 120 fps with them on.
+
+**Frame spikes.** The round-2 spikes (raider 119 ms, manta 67 ms) did not reproduce with a longer
+measurement window and per-frame attribution (`__perf`): frames over 25 ms had small sim and render
+times, so they came from load-time shader compilation and GC, not from the cloth or the post stack.
+`fps.mjs` now prints `[gap, sim, render]` for the three worst frames so this is attributable next time.

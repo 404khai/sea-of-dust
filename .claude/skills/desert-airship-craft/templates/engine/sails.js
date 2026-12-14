@@ -8,8 +8,16 @@ import { smoothNoise1, hashNoise } from './textures.js';
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 // Ragged mask: tattered leech/foot, scalloped edges between battens, and round holes.
-export function tatter({ seed = 1, leech = 0, foot = 0, head = 0, freq = 9, holes = [], scallop = 0, battens = 0, crescent = 0, alpha = 1 } = {}) {
+// shred: { n, depth, gap } cuts the leech into n hanging strips up to `depth` deep (shredded cloth).
+export function tatter({ seed = 1, leech = 0, foot = 0, head = 0, freq = 9, holes = [], scallop = 0, battens = 0, crescent = 0, alpha = 1, shred = null } = {}) {
   return (u, v) => {
+    if (shred) {
+      // wedge-shaped rips: each strip's gap widens toward the edge, so the leech hangs in tapering tongues
+      const f = v * shred.n + 0.6 * smoothNoise1(u * 5, seed + 5), k = Math.floor(f), fr = f - k;
+      const dep = shred.depth * (0.3 + 0.7 * hashNoise(k, seed + 17)), into = (u - (1 - dep)) / dep;
+      const g = (shred.gap ?? 0.35) * (0.5 + hashNoise(k, seed + 29)) * into;
+      if (into > 0 && (fr < g * 0.5 || fr > 1 - g * 0.5)) return 0;
+    }
     if (crescent > 0) { u = u / Math.max(0.05, 1 - crescent * Math.sin(Math.PI * v)); if (u > 1) return 0; }
     if (leech > 0 && u > 1 - leech * (0.25 + 0.75 * smoothNoise1(v * freq, seed)) * (0.6 + 0.4 * hashNoise(Math.floor(v * freq * 3), seed + 3))) return 0;
     if (foot > 0 && v < foot * smoothNoise1(u * freq, seed + 7)) return 0;
@@ -53,6 +61,13 @@ function build(kit, opts, shape) {
     if (stride) for (let j = stride; j < nv + (opts.headSpar ? 0 : 1); j += stride) if (j !== 0 && !(j === nv && opts.headSpar)) lines.push({ j, r0: r * 0.55, r1: r * 0.3, to: opts.battenTo ?? nu });
     for (const L of opts.extraSpars || []) lines.push(L);
     if (lines.length) m.spars = kit.sparsOn(m, lines, sparMat);
+  }
+  // bolt ropes: sewn rope along the named edges, riding the cloth particles (only on edges the mask keeps)
+  if (opts.boltRope?.length) {
+    const r = opts.boltR ?? 0.055, lines = [];
+    for (const e of opts.boltRope) lines.push(e === 'foot' ? { j: 0, r0: r, r1: r } : e === 'head' ? { j: nv, r0: r, r1: r } : e === 'luff' ? { i: 0, r0: r, r1: r } : { i: nu, r0: r, r1: r });
+    kit._boltMat ??= kit.matte(opts.boltColor ?? 0x7a6046, 0.92);
+    m.boltRopes = kit.sparsOn(m, lines, kit._boltMat);
   }
   return m;
 }

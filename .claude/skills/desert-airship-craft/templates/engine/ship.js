@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ShipKit } from './kit.js';
 import { HullBody } from './hullbody.js';
+import { BAKES } from './bakes.js';
 
 // Ship: builds a ship definition into a scene and runs the coupled wind -> cloth -> hull loop.
 // Frame order (do not reorder): sample apparent wind -> aero forces -> hull integrates ->
@@ -13,7 +14,7 @@ export class Ship {
     this.root.name = def.id;
     this.root.position.set(0, def.altitude ?? 0, 0);
     scene.add(this.root);
-    this.kit = new ShipKit(this.root);
+    this.kit = new ShipKit(this.root, { def, baked: BAKES.get(def.id) });
     def.build(this.kit, THREE);
     this.com = def.com ?? [0, 0, 0];
     this.body = new HullBody(this.root, { com: this.com });

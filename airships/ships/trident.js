@@ -1,4 +1,5 @@
 import { quadSail, tatter } from '../engine/sails.js';
+import * as S from '../engine/sculpt.js';
 
 // Magipunk lugger after the "Trident's Wake" banner art.
 // Read: long low tarred hull with a three-tined iron prow and a crest of back-swept spikes,
@@ -22,6 +23,26 @@ export default {
   length: 28,
   com: [0, 0, -1],
   view: { az: 68, el: 9, dist: 82, target: [0, 2, -2] },
+  sculpts: {
+    // forged trident prow: tapering tines with swept barbs, a ribbed collar and ochre scroll volutes
+    trident: () => {
+      const iron = 0x2c2826, ochre = 0xb2802e;
+      const tine = (pts, r0) => S.strand(pts, [r0, r0 * 0.82, r0 * 0.6, 0.02], undefined, 0.12);
+      const barb = (p, d, L, r) => S.strand([p, [p[0] + d[0] * L * 0.5, p[1] + d[1] * L * 0.5 + 0.05, p[2] + d[2] * L * 0.5], [p[0] + d[0] * L, p[1] + d[1] * L, p[2] + d[2] * L]], [r, r * 0.5, 0.01]);
+      let f = S.unionAll([
+        tine([[0, 1.05, 13.6], [0, 1.0, 17.0], [0, 1.15, 20.2], [0, 1.35, 22.6]], 0.38),
+        S.mirrorX(tine([[0.35, 0.95, 13.6], [1.2, 0.4, 16.0], [2.2, 0.35, 18.0], [2.85, 0.55, 20.4]], 0.3)),
+        S.mirrorX(barb([0.15, 1.25, 21.2], [0.7, -0.1, -0.7], 1.2, 0.2)),
+        S.mirrorX(barb([2.75, 0.5, 19.6], [0.55, 0.1, -0.85], 1.1, 0.17)), S.mirrorX(barb([2.6, 0.5, 19.6], [-0.65, 0.05, -0.75], 1.0, 0.15)),
+        S.cone([0, 1.15, 13.0], [0, 1.0, 14.4], 0.72, 0.48),
+      ], 0.18);
+      f = S.displace(S.recolor(f, iron), S.hammered(0.012, 2.5, 2));
+      const rings = S.unionAll([13.25, 13.75, 14.25].map((z) => S.cone([0, 1.12 - (z - 13) * 0.1, z - 0.06], [0, 1.12 - (z - 13) * 0.1, z + 0.06], 0.76 - (z - 13) * 0.17, 0.76 - (z - 13) * 0.17, ochre)));
+      const scroll = S.mirrorX(S.volute([0.62, 1.15, 14.0], [0, 1, 0], [0, 0, 1], { r0: 0.55, turns: 1.4, r1: 0.1, t0: 0.12, t1: 0.05, color: ochre }));
+      f = S.union(f, S.union(rings, scroll), 0.05);
+      return { sdf: f, bounds: [[-3.5, -0.4, 12.2], [3.5, 2.2, 23.0]], cell: 0.045 };
+    },
+  },
   build(k, THREE) {
     const hullWood = k.wood(0x3e2a1e, { seed: 21, planks: 9, tar: 0.15 });
     const deck = k.wood(0x6b4a30, { seed: 22, planks: 14 });
@@ -30,7 +51,7 @@ export default {
     const ochre = k.matte(0xb2802e, 0.6, { metalness: 0.3 });
 
     k.hull({
-      mat: hullWood, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6, keel: iron,
+      mat: hullWood, deckMat: deck, plank: 4, rail: iron, railHeight: 0.6, keel: iron, strakes: 6, lap: 0.07, crown: 0.04, tumble: 0.1, sheer: [0.7, 0.5], seed: 3,
       wales: [{ s: 0.12, r: 0.1, mat: ochre }, { s: 0.28, r: 0.06, mat: iron }],
       stations: [
         { z: -13, hw: 0.6, top: 2.6, bot: 1.4 },
@@ -45,7 +66,7 @@ export default {
     // painted teal band with ochre edging over the waterline, like the banner art
     const teal = k.wood(0x2f5864, { seed: 24, planks: 6 });
     k.hull({
-      mat: teal, plank: 4, obstacle: false,
+      mat: teal, plank: 4, obstacle: false, strakes: 3, lap: 0.06, seed: 4,
       wales: [{ s: 0.2, r: 0.07, mat: ochre, t0: 0.08, t1: 0.92 }, { s: 0.33, r: 0.07, mat: ochre, t0: 0.12, t1: 0.88 }],
       stations: [
         { z: -10.6, hw: 2.06, top: 0.6, bot: -0.6, vee: 1.1 },
@@ -62,19 +83,14 @@ export default {
     k.tube([[-1.95, 4.0, -7.6], [-1.95, 4.3, -11.5], [-1.7, 4.15, -13.3], [1.7, 4.15, -13.3], [1.95, 4.3, -11.5], [1.95, 4.0, -7.6]], 0.07, ochre, { segs: 40 });
     k.both((s) => { for (const z of [-8.4, -9.8, -11.2]) k.pane([s * 1.98, 2.7, z], [s, 0, 0], 0.7, 0.9, 0xffb547, ochre); });
     k.pane([0, 3.0, -13.0], [0, 0.25, -1], 1.6, 0.8, 0xffb547, ochre);
-    k.panel([[0, 0], [-1.6, 0.2], [-2.2, -2.6], [-0.4, -3.2]], 0.25, iron, { origin: [0, 1.2, -12.6], xAxis: [0, 0, 1], yAxis: [0, 1, 0] });
 
-    // trident prow: three barbed tines on a collar
-    k.tube([[0, 1.1, 13.2], [0, 1.0, 17], [0, 1.3, 21.5]], 0.18, iron);
-    k.both((s) => k.tube([[s * 0.3, 0.9, 12.5], [s * 1.2, 0.3, 16], [s * 2.6, 0.5, 19.2]], 0.13, iron));
-    k.lathe([[0, 0], [0.5, 0], [0.62, 0.4], [0.5, 1], [0, 1]], [0, 1.0, 13.0], [0, 1.0, 14.6], ochre, 16);
-    for (const tip of [[0, 1.3, 21.5, 0, 0.1, 1], [2.6, 0.5, 19.2, 0.8, 0.1, 0.6], [-2.6, 0.5, 19.2, -0.8, 0.1, 0.6]]) {
-      k.cone(0.26, 1.8, tip.slice(0, 3), tip.slice(3), iron, 6);
-      k.both((s) => k.cone(0.12, 0.9, [tip[0], tip[1], tip[2] - 0.6], [s * 0.7, 0.2, -0.7], iron, 5));
-    }
-    // swept crest blades along both gunwales and long dark fore-fins under the bow
-    for (let z = -9; z <= 11; z += 1.6) k.both((s) => k.panel([[0, 0], [1.1, 0], [-1.9, 2.2 + 0.6 * Math.sin(z * 1.7)]], 0.08, iron, { origin: [s * 2.05, 1.35, z], xAxis: [0, 0, 1], yAxis: [s * 0.55, 0.83, 0] }));
-    k.both((s) => k.panel([[0, 0], [7.5, -0.6], [8.5, -1.4], [1.0, -1.2]], 0.12, iron, { origin: [s * 1.9, -0.5, 7.5], xAxis: [s * 0.25, -0.15, 1], yAxis: [s * 0.8, 0.6, 0] }));
+    // trident prow (baked SDF sculpt) and its socket
+    k.sculpt('trident', k.sculptMat(0.45, 0.7));
+    k.lathe([[0, 0], [0.5, 0], [0.62, 0.4], [0.5, 1], [0, 1]], [0, 1.0, 12.4], [0, 1.05, 13.3], ochre, 16);
+    // swept crest blades along both gunwales and long dark fore-fins under the bow: solid tapered fins
+    for (let z = -9; z <= 11; z += 1.6) k.both((s) => k.fin({ root: [s * 1.95, 1.25, z + 0.4], tip: [s * 3.0, 3.4 + 0.6 * Math.sin(z * 1.7), z - 1.9], dir: [0, -0.3, -1], chord: [1.2, 0.12], thick: 0.1, camber: 0.04, bend: [s * 0.15, 0, 0.25], tipRound: 0.15, nu: 12, nv: 10, mat: iron }));
+    k.both((s) => k.fin({ root: [s * 1.6, -0.7, 7.0], tip: [s * 3.6, -1.3, 16.6], dir: [0, -1, -0.2], chord: (v) => 1.6 * (1 - v) + 0.2 + 0.6 * Math.sin(Math.PI * v), thick: 0.09, camber: 0.05, bend: [s * 0.5, 0.4, 0], sweep: 0.05, twist: s * -0.2, tipRound: 0.2, mat: iron }));
+    k.fin({ root: [0, 1.0, -12.3], tip: [0, -2.1, -13.9], dir: [0, 0.1, -1], chord: [2.2, 1.1], thick: 0.12, camber: 0, tipRound: 0.2, nu: 14, nv: 10, mat: iron });
 
     // deck clutter: barrels, crates, coiled line
     const hoop = k.matte(0x2a2420, 0.5, { metalness: 0.6 });

@@ -76,26 +76,68 @@ export function metalPlates({ base = 0x5a5550, seed = 5, w = 512, h = 512, cells
   return tex(c, { repeat });
 }
 
-// Sail cloth: weave, panel seams, stains, optional stripes/patches/stencil, and an alpha mask that
-// must be the SAME function passed to the Membrane so holes are both invisible and aero-free.
-export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams = 6, seamAxis = 'v', stains = 0.35, patches = [], stencil = null, mask = null, edge = 0x3a2a1c, stripes = null } = {}) {
+// Sail cloth: per-panel tone, weave, double-stitched seams, sewn hems on every edge that survives
+// the mask, corner reinforcement patches, reef points, sun-fade toward the head, mottling, drip
+// streaks under battens/seams, stains, patches, stencil, frayed darkened tears, and an alpha mask
+// that must be the SAME function passed to the Membrane so holes are both invisible and aero-free.
+export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams = 6, seamAxis = 'v', stains = 0.35, patches = [], stencil = null, mask = null, edge = 0x3a2a1c, stripes = null, hem = 0.028, corners = true, reef = 0, fade = 0.12, mottle = 0.08, streaks = 0.5, wear = 2, stitch = null } = {}) {
   const [c, g] = canvas(w, h);
   const r = rng(seed);
   const col = new THREE.Color(color);
+  const lum = col.r * 0.3 + col.g * 0.55 + col.b * 0.15;
+  const ink = lum > 0.35 ? '40,25,15' : '8,8,8';
+  const stitchCol = stitch ?? (lum > 0.35 ? 'rgba(60,40,25,0.55)' : 'rgba(10,10,10,0.45)');
   g.fillStyle = css(col); g.fillRect(0, 0, w, h);
+  const nP = Math.max(1, seams);
+  for (let p = 0; p < nP; p++) {
+    const k = 1 + (r() - 0.5) * 0.12;
+    g.fillStyle = css(col.clone().multiplyScalar(k));
+    if (seamAxis === 'v') g.fillRect(0, (p * h) / nP, w, h / nP + 1); else g.fillRect((p * w) / nP, 0, w / nP + 1, h);
+  }
   if (stripes) for (const s of stripes) { g.fillStyle = css(s.color); g.fillRect(0, (1 - s.v1) * h, w, (s.v1 - s.v0) * h); }
+  for (let i = 0; i < 26 * mottle * 10; i++) {
+    const x = r() * w, y = r() * h, rad = 30 + r() * 110, lighter = r() < 0.5;
+    const gr = g.createRadialGradient(x, y, 2, x, y, rad);
+    gr.addColorStop(0, lighter ? `rgba(255,245,225,${mottle * (lum > 0.35 ? 0.9 : 0.35)})` : `rgba(20,12,6,${mottle})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  if (fade > 0) { const fg = g.createLinearGradient(0, 0, 0, h * 0.7); fg.addColorStop(0, `rgba(255,240,215,${fade})`); fg.addColorStop(1, 'rgba(255,240,215,0)'); g.fillStyle = fg; g.fillRect(0, 0, w, h); }
   for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(0,0,0,${0.03 + r() * 0.03})`; g.fillRect(0, y, w, 1); }
   for (let x = 0; x < w; x += 3) { g.fillStyle = `rgba(255,255,255,${r() * 0.03})`; g.fillRect(x, 0, 1, h); }
-  g.strokeStyle = 'rgba(40,25,15,0.35)'; g.lineWidth = 2;
+  // drip streaks running down from seams/battens and the head
+  const lines = [0]; for (let s = 1; s < seams; s++) if (seamAxis === 'v') lines.push((s * h) / seams);
+  for (let i = 0; i < 40 * streaks; i++) {
+    const x = r() * w, y0 = lines[Math.floor(r() * lines.length)] + 3, len = 20 + r() * 90;
+    const gr = g.createLinearGradient(0, y0, 0, y0 + len);
+    gr.addColorStop(0, `rgba(${ink},${0.1 + r() * 0.12})`); gr.addColorStop(1, `rgba(${ink},0)`);
+    g.fillStyle = gr; g.fillRect(x, y0, 1.5 + r() * 3, len);
+  }
+  // double-stitched seams with a shadowed overlap
   for (let s = 1; s < seams; s++) {
-    g.beginPath();
-    if (seamAxis === 'v') { g.moveTo(0, (s * h) / seams); g.lineTo(w, (s * h) / seams); } else { g.moveTo((s * w) / seams, 0); g.lineTo((s * w) / seams, h); }
-    g.stroke();
+    const t = (s * (seamAxis === 'v' ? h : w)) / seams;
+    g.fillStyle = `rgba(${ink},0.18)`;
+    if (seamAxis === 'v') g.fillRect(0, t - 3, w, 6); else g.fillRect(t - 3, 0, 6, h);
+    g.strokeStyle = stitchCol; g.lineWidth = 1; g.setLineDash([3, 2]);
+    for (const o of [-2.5, 2.5]) { g.beginPath(); if (seamAxis === 'v') { g.moveTo(0, t + o); g.lineTo(w, t + o); } else { g.moveTo(t + o, 0); g.lineTo(t + o, h); } g.stroke(); }
+    g.setLineDash([]);
+  }
+  if (reef > 0) for (let k = 1; k <= reef; k++) {
+    const y = h * (1 - 0.12 * k);
+    g.fillStyle = `rgba(${ink},0.25)`; g.fillRect(0, y - 1, w, 2);
+    for (let x = 10; x < w; x += 22) { g.fillStyle = 'rgba(40,28,18,0.7)'; g.fillRect(x, y - 5, 2, 10); }
   }
   for (const p of patches) {
     g.fillStyle = css(p.color);
     g.fillRect(p.u * w, (1 - p.v - p.h) * h, p.w * w, p.h * h);
     g.strokeStyle = 'rgba(30,20,10,0.6)'; g.setLineDash([4, 3]); g.strokeRect(p.u * w, (1 - p.v - p.h) * h, p.w * w, p.h * h); g.setLineDash([]);
+  }
+  for (let i = 0; i < wear; i++) {
+    const pw = 0.05 + r() * 0.08, ph = 0.04 + r() * 0.07, u = 0.1 + r() * 0.75, v = 0.1 + r() * 0.75;
+    g.fillStyle = css(col.clone().multiplyScalar(0.8 + r() * 0.35).offsetHSL((r() - 0.5) * 0.03, 0, 0));
+    g.save(); g.translate(u * w, (1 - v) * h); g.rotate((r() - 0.5) * 0.3);
+    g.fillRect(0, 0, pw * w, ph * h);
+    g.strokeStyle = stitchCol; g.setLineDash([3, 2]); g.strokeRect(2, 2, pw * w - 4, ph * h - 4); g.setLineDash([]);
+    g.restore();
   }
   if (stencil) { g.save(); stencil(g, w, h); g.restore(); }
   for (let s = 0; s < 14 * stains; s++) {
@@ -107,15 +149,36 @@ export function sailCloth({ color = 0xe8dcc0, seed = 7, w = 512, h = 512, seams 
   const dg = g.createLinearGradient(0, h, 0, h * 0.55);
   dg.addColorStop(0, 'rgba(160,120,70,0.22)'); dg.addColorStop(1, 'rgba(160,120,70,0)');
   g.fillStyle = dg; g.fillRect(0, 0, w, h);
-  g.strokeStyle = css(edge); g.lineWidth = 6; g.globalAlpha = 0.6; g.strokeRect(0, 0, w, h); g.globalAlpha = 1;
+  // hems: a folded double band on each edge, stitched, plus triangular corner reinforcements
+  const hp = Math.max(4, hem * w);
+  g.fillStyle = css(new THREE.Color(edge).lerp(col, 0.45)); g.globalAlpha = 0.85;
+  g.fillRect(0, 0, w, hp); g.fillRect(0, h - hp, w, hp); g.fillRect(0, 0, hp, h); g.fillRect(w - hp, 0, hp, h);
+  g.globalAlpha = 1; g.strokeStyle = stitchCol; g.lineWidth = 1; g.setLineDash([3, 2]); g.strokeRect(hp - 3, hp - 3, w - 2 * hp + 6, h - 2 * hp + 6); g.setLineDash([]);
+  if (corners) {
+    const cs = w * 0.11;
+    for (const [x, y, sx, sy] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]) {
+      g.fillStyle = css(col.clone().multiplyScalar(0.86)); g.beginPath(); g.moveTo(x, y); g.lineTo(x + sx * cs, y); g.lineTo(x, y + sy * cs); g.closePath(); g.fill();
+      g.strokeStyle = stitchCol; g.setLineDash([3, 2]);
+      for (const f of [0.55, 0.8, 1]) { g.beginPath(); g.moveTo(x + sx * cs * f, y); g.lineTo(x, y + sy * cs * f); g.stroke(); }
+      g.setLineDash([]);
+      g.fillStyle = 'rgba(70,60,45,0.9)'; g.beginPath(); g.arc(x + sx * cs * 0.22, y + sy * cs * 0.22, 3.5, 0, 7); g.fill();
+    }
+  }
+  g.strokeStyle = css(edge); g.lineWidth = 3; g.globalAlpha = 0.7; g.strokeRect(0, 0, w, h); g.globalAlpha = 1;
   if (mask) {
+    // tears: transparent beyond the mask, a charred/frayed darkened band just inside it
     const img = g.getImageData(0, 0, w, h);
-    const d = img.data;
+    const d = img.data, inside = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) inside[y * w + x] = mask(x / (w - 1), 1 - y / (h - 1)) >= 0.5 ? 1 : 0;
+    const R = 6, dist = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) dist[i] = inside[i] ? 255 : 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!dist[i]) continue; let v = dist[i]; if (x) v = Math.min(v, dist[i - 1] + 1); if (y) v = Math.min(v, dist[i - w] + 1); dist[i] = v; }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (!dist[i]) continue; let v = dist[i]; if (x < w - 1) v = Math.min(v, dist[i + 1] + 1); if (y < h - 1) v = Math.min(v, dist[i + w] + 1); dist[i] = v; }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const m = mask(x / (w - 1), 1 - y / (h - 1));
-      const o = (y * w + x) * 4;
-      if (m < 0.5) d[o + 3] = 0;
-      else if (m < 0.6) { d[o] *= 0.55; d[o + 1] *= 0.5; d[o + 2] *= 0.45; }
+      const i = y * w + x, o = i * 4;
+      if (!inside[i]) { d[o + 3] = 0; continue; }
+      const near = dist[i];
+      if (near <= R) { const k = 0.4 + 0.6 * (near / R); const n = 0.8 + 0.4 * hashNoise(x * 0.37 + y * 0.11, seed); d[o] *= k * n; d[o + 1] *= k * n * 0.95; d[o + 2] *= k * n * 0.9; }
     }
     g.putImageData(img, 0, 0);
   }
