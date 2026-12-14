@@ -297,3 +297,32 @@ and jointed; the Trident's under-fins are lighter, longer and carry rib bands an
 **Deck density.** Shark and Wyrm Corsair doubled: nine to twelve cargo pieces, four coils, barrels, and
 two guns each. Props are now sampled from the deck top and slid inboard (at the gunwale they sat behind
 the bulwark and were invisible).
+
+---
+
+## Round 6: close-up quality, grain variation, braided line, manta plan
+
+**Fangs and eyes.** `k.fangs` builds curved, tapered, unevenly sized teeth (quadratic arc, root bulge,
+tip taper, gum collar, per-tooth roll) from points probed on the sculpt; `k.eyeball` builds a clearcoat
+sphere with an emissive iris disc and a dark pupil, ringed by the metal socket rim. Shark and Wyrm
+Corsair use both; the shack's cone teeth and glow-sphere eye are gone.
+
+**Sculpt resolution.** Cells at 0.042–0.06 m with one Taubin pass. The shark skull bake went from 893 KB
+to 2.8 MB, the manta head to 4.1 MB; the "welded sausage" seams on blended unions disappeared.
+
+**Hardware variation.** `studs()` and `rivetsOn()` jitter scale (0.7–1.3) and tilt per instance, so a
+plate field no longer reads as a regular polka-dot pattern.
+
+**Wood grain.** Each strake gets its own texture row (already), plus a random UV phase and a 35% chance
+of axis swap. The repeating normal/roughness stripe down the hull is gone.
+
+**Braided rope.** `k.rope` now draws three helices (one turn per 0.55 m) around the catenary between its
+anchors; the sag maths is unchanged, so rigging tension still reads.
+
+**Manta plan.** Wing root moved forward, tip swept from (−17, −1.5, −30) to (−19.5, −2.2, −24) so the
+planform is long and shallow like the reference rather than swept back, trailing edge straightened, and
+the fuselage lengthened at the stern with a flatter top wall.
+
+**Hero captures.** `capture.mjs --hero` renders a 1440² 3/4 close-up per ship via `__hero()`, which
+frames the ship's bounding box at 1.35× its largest dimension. The round-6 hero set is in
+`renders/SEAO-2/round6/hero/`.

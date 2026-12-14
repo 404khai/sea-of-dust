@@ -31,7 +31,8 @@ export default {
       f = S.union(f, S.mirrorX(S.strand([[1.2, 2.9, 12.2], [2.05, 3.95, 10.6], [2.55, 4.55, 8.3], [2.35, 4.35, 6.3], [2.0, 3.8, 5.6]], [0.48, 0.38, 0.26, 0.12, 0.02], horn)), 0.3);
       f = S.subtract(f, S.mirrorX(S.sphere([1.72, 2.3, 13.7], 0.46, ember)), 0.12);
       f = S.subtract(f, S.mirrorX(S.ellipsoid([0.42, 1.75, 23.3], [0.16, 0.12, 0.3], ember)), 0.05);
-      return { sdf: f, bounds: [[-3.7, 0.2, 5.2], [3.7, 5.2, 24.6]], cell: 0.075 };
+      f = S.union(f, S.mirrorX(S.cone([1.66, 2.3, 13.7], [1.98, 2.34, 13.5], 0.52, 0.42, horn)), 0.1);
+      return { sdf: f, bounds: [[-3.7, 0.2, 5.2], [3.7, 5.2, 24.6]], cell: 0.056, smooth: 1 };
     },
     jaw: () => {
       const iron = 0x353437, dark = 0x2a0805;
@@ -41,7 +42,7 @@ export default {
       f = S.displace(S.recolor(f, iron), S.hammered(0.03, 3.1, 6));
       f = S.subtract(f, S.ellipsoid([0, 0.45, 16.0], [1.05, 0.45, 4.6], dark), 0.15);
       f = S.rotate(f, [0, 0.6, 11.0], [0.17, 0, 0]);
-      return { sdf: f, bounds: [[-2.5, -3.6, 9.8], [2.5, 1.2, 22.4]], cell: 0.075 };
+      return { sdf: f, bounds: [[-2.5, -3.6, 9.8], [2.5, 1.2, 22.4]], cell: 0.056, smooth: 1 };
     },
   },
   build(k, THREE) {
@@ -131,10 +132,10 @@ export default {
     for (let z = 12.2; z < 23.5; z += 0.7) k.both((sd) => { const p = rim(skullF, z, sd, 1.8, -1); if (p) up.push(p); });
     for (let z = 12.0; z < 20.8; z += 0.75) k.both((sd) => { const p = rim(jawF, z, sd, -1.0, 1); if (p) lo.push(p); });
     for (let z = 12.5; z < 19.5; z += 0.9) k.both((sd) => { const h = S.probe(jawF, [0, -0.6, z], [sd * 0.55, -1, 0.1], 4); if (h) beard.push(new THREE.Vector3(...h.p)); });
-    k.teeth(up, [0, -1, 0.25], 1.4, 0.22, bone);
-    k.teeth(lo, [0, 1, 0.3], 1.8, 0.28, bone);
-    beard.forEach((p, i) => k.cone(0.3 + (i % 3) * 0.05, 1.6 + ((i * 7) % 4) * 0.35, p.clone().add(new THREE.Vector3(0, 0.3, 0)), [p.x * 0.25, -1, 0.75], bone, 6));
-    k.both((s) => k.sphere(0.36, [s * 1.6, 2.32, 13.75], k.glow(0xff5a2a, 2.6), [1, 0.65, 1.25], 12));
+    k.fangs(up, up.map(() => [0, -1, 0.3]), { len: 1.45, r: 0.24, bend: 0.45, spread: 0.55, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 21 });
+    k.fangs(lo, lo.map(() => [0, 1, 0.34]), { len: 1.85, r: 0.3, bend: 0.4, spread: 0.5, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 22 });
+    k.fangs(beard, beard.map((p) => [p.x * 0.25, -1, 0.75]), { len: 1.7, r: 0.3, bend: 0.3, spread: 0.6, mat: bone, gumMat: k.matte(0x4a1e18, 0.9), seed: 23 });
+    k.both((s) => k.eyeball([s * 1.62, 2.32, 13.75], [s, 0.1, 0.35], 0.4, 0xff5a2a, { rim: horn, glow: 1.6 }));
     k.spar([0, 1.25, 23.8], [0, 1.9, 31], 0.12, 0.04, iron);
 
     // deck clutter: plated crates, coils, two deck guns

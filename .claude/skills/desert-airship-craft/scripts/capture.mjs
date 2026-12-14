@@ -5,7 +5,7 @@
 //
 //   node capture.mjs --base http://127.0.0.1:5317/airships/ --out ./renders --ships dauntless,shark
 //   node capture.mjs --base ... --out ... --jobs jobs.json      # [{ name, query, eval }]
-//   options: --chrome <path> --size 1440x900 --leak (also run window.__leakCheck)
+//   options: --chrome <path> --size 1440x900 --leak (also run window.__leakCheck) --hero (1440p 3/4 close-up per ship)
 //            --stress (35 m/s full gust, 180° reversal + gust front, 600 ticks; must stay NaN-free)
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, mkdtempSync } from 'node:fs';
@@ -21,11 +21,13 @@ const chrome = chromePaths.find((p) => existsSync(p));
 if (!chrome) { console.error('No Chrome found; pass --chrome'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
+const HERO = !!args.hero;
 let jobs;
 if (args.jobs) jobs = JSON.parse(readFileSync(args.jobs, 'utf8'));
 else {
   const ships = String(args.ships || '').split(',').filter(Boolean);
   jobs = ships.flatMap((s) => [
+    ...(HERO ? [{ name: `${s}-hero`, query: `ship=${s}&manual=1&wind=1&speed=12&gust=0.3&warm=320&flow=1&hud=0&dof=1&hero=1`, size: [1440, 1440], eval: `__hero()` }] : []),
     { name: `${s}-wind-off`, query: `ship=${s}&manual=1&wind=0&warm=240&flow=0` },
     { name: `${s}-wind-on`, query: `ship=${s}&manual=1&wind=1&speed=16&gust=0.35&warm=420&flow=1` },
     ...(args.stress ? [{ name: `${s}-stress`, query: `ship=${s}&manual=1&wind=1&speed=35&gust=1&warm=300&flow=0`,
@@ -68,6 +70,8 @@ const host = new URL(base).host;
 const report = { base, jobs: [], ok: true };
 for (const job of jobs) {
   events.length = 0;
+  const [jw, jh] = job.size || [W, H];
+  await send('Emulation.setDeviceMetricsOverride', { width: jw, height: jh, deviceScaleFactor: 1, mobile: false });
   const url = `${base}?${job.query || ''}`;
   await send('Page.navigate', { url });
   let ready = false;
