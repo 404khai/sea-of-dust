@@ -83,3 +83,19 @@ Query: `S.probe(f, from, dir, maxDist)` returns `{ p, n }` or `null`.
 Mesh spec: `cell` 0.03–0.09 m and `smooth` 0–6 (Taubin passes). Keep displacement detail at least 5 cells wide.
 
 **Bake invalidation:** the bake hash covers the factory source and `SCULPT_VERSION`. When a change to `engine/sculpt.js` alters the output for an *existing* factory, bump `SCULPT_VERSION` and rebake. Otherwise `bake.mjs --check` passes against stale geometry.
+
+## Placement and contact (round 13)
+
+| Call | Does |
+| --- | --- |
+| `k.onSurface(p, dir, max = 1)` | point on the static surface along `dir` from `p` (`p` when nothing is within `max`) |
+| `k.surfaceHit(p, dir, { max, back, skip, double })` | `{ d, point, object }` of the nearest static triangle (grid-marched) or null |
+| `k.record(fn)` | meshes added while `fn` runs |
+| `k.seat(parts, dir = [0, -1, 0], { max, embed })` | after build: drop parts onto structure, or back buried parts out |
+| `k.later(fn)` / `k.settle()` | defer placement until after `def.build` (`Ship` calls `settle`) |
+| `k.footOn(a, b, r, mat)` | extends a spar or mast foot onto what it stands on (used by `spar`/`mast`) |
+| `mesh.userData.free = true` | exempts a deliberately loose part from the detached-part gate |
+| `window.__detached({ tol })` | `{ parts, groups, detached: [{ parts, gapM, center, size, kinds, src }] }`; `src` needs `?attach=1` |
+| `capture.mjs --attach [--tol 0.02]` | fails any ship with a detached part or a rope end belayed to air |
+| `k.feather(pts, { width, taper })` | `taper > 0`: lanceolate vane |
+| `k.porthole(p, n, r, c, { glass, glow })`, `k.lantern(p, mat, c, s, hook, glow)` | glow intensity (keep it under the bloom threshold) |

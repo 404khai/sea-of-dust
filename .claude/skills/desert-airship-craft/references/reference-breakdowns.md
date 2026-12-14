@@ -462,3 +462,41 @@ horn-dark tip gradient and irregular growth lines.
 **Helms.** Kept only on the shark, on its poop roof. The helms on the Trident, Wyrm and Dhow were
 removed, because the hero framing never shows them.
 
+
+## Round 13: floating parts, long low raider, soft scales, throat
+
+**Detached-part gate.** `capture.mjs --attach` (`engine/attach.js`) found about 170 floating groups
+across the seven ships, and every ship now reports `detached=0`. Most of the fixes are generic
+placement in the kit: seated crates, coils, barrels, cannon, portholes and panes; hanging lanterns;
+flag staffs under pennants; mast and spar feet run onto the deck; fan-fin batten roots; belayed rope
+ends; rivets ray-cast onto the shell. The remaining fixes are per ship:
+
+- Ash Dhow rail posts follow the rail's curve.
+- Wyrm horn spikes are rooted on the rail tube.
+- Trident crest blades and under-sail spars come off the hull surface.
+- Manta brow tubes and whiskers are laid on the head.
+
+**Crimson Split-Raider.** The reference is long, low and spiky, so both hulls were redrawn:
+
+- The fore-hull runs z −0.5 to 27 with a knife stem (`hw` 0.08), a 0.7 m bow sheer and 0.18
+  tumblehome.
+- The aft-hull runs z −35 to −2 into a needle tail, with jagged keel teeth and raked gunwale spikes.
+- The ship is now 62 m long, up from 46 m.
+
+The boxy cabins became raked, low `cabin` profiles: a long wedge deckhouse with a stepped wheelhouse,
+and a flat casemate aft, all 1–1.2 m tall with slit windows. The lanterns are caged lamps hung from
+long bow booms, with an amber 0xc8721e core at glow 1.2. The portholes are glazed at glow 1.4, so
+none of them blooms to a white disc. The sail patches are muted mustard and oxblood sewn cloth (see
+`sailPatch`).
+
+**Kestrel Manta.**
+
+- The grey disc beside the beak was the rigging block of the forestay, hung 0.3 m off a belay
+  point in the air. Blocks now ride only at sail corners, and the forestay is made fast on the beak
+  ridge.
+- Scales: `lift` 0.028/0.016, `groove` 0.011/0.008, `flat` 0.55, `rim` 0, `smooth: 2`.
+- Crest feathers: width 0.3 (undercoat 0.22) with `taper: 1.4`, in 0x7d8a4e, 0xb39a5c and 0x7e3328.
+
+**Saw-Jaw Brig.** The near-black liner and the black throat disc became wet dark-red flesh with a
+baked z-falloff, ribbed palate rugae and a hollow gullet ringed with cartilage that fades to near
+black.

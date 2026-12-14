@@ -179,21 +179,66 @@ export class ShipKit {
   later(fn) { if (this._later) this._later.push(fn); else fn(); }
   settle() {
     const q = this._later || []; this._later = null; for (const fn of q) fn();
+    this._grid = null;
   }
   // Point on the static surface along `dir` from p (p itself when nothing lies within `max`).
   onSurface(p, dir, max = 1) { const h = this.surfaceHit(p, dir, { max }); return h ? h.point.clone() : V(p); }
   // Nearest static surface along `dir` from a world point (ignores `skip`, membranes, instanced and
   // free parts): { d, point } or null within `max`.
   surfaceHit(origin, dir, { max = 1, back = 0.3, skip = [], double = false } = {}) {
+    // ray march through a lazily built triangle grid of the static parts (root-local space): placement
+    // queries run hundreds of times per ship, so brute-force raycasts over 100k-tri sculpts are too slow
+    const G = this._surfGrid();
+    const D = V(dir).normalize(), O = V(origin).addScaledVector(D, -back), L = max + back, sk = new Set(skip);
+    const ray = new THREE.Ray(O, D), seen = new Set(), hitP = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    let best = null, bestT = Infinity;
+    const steps = Math.ceil(L / (G.cell * 0.5));
+    for (let i = 0; i <= steps; i++) {
+      const t0 = (L * i) / steps; if (t0 > bestT + G.cell) break;
+      _v.copy(O).addScaledVector(D, t0);
+      const l = G.cells.get(G.key(_v)); if (!l) continue;
+      for (let n = 0; n < l.length; n += 2) {
+        const rec = l[n], t = l[n + 1], id = rec.id * 1e7 + t;
+        if (seen.has(id)) continue; seen.add(id);
+        if (!rec.alive || sk.has(rec.mesh) || !rec.mesh.visible || rec.mesh.userData.free) continue;
+        const v = rec.verts, ia = rec.tris[t] * 3, ib = rec.tris[t + 1] * 3, ic = rec.tris[t + 2] * 3;
+        a.set(v[ia], v[ia + 1], v[ia + 2]); b.set(v[ib], v[ib + 1], v[ib + 2]); c.set(v[ic], v[ic + 1], v[ic + 2]);
+        const cull = !double && rec.mesh.material.side === THREE.FrontSide;
+        if (!ray.intersectTriangle(a, b, c, cull, hitP)) continue;
+        const d = hitP.distanceTo(O);
+        if (d <= L && d < bestT) { bestT = d; best = { d: d - back, point: hitP.clone(), object: rec.mesh }; }
+      }
+    }
+    return best;
+  }
+  // root-local triangle grid over static meshes; new meshes are indexed on the next query and moved
+  // ones (seated fittings) are re-indexed, their old entries retired
+  _surfGrid() {
+    const G = (this._grid ??= { cell: 0.5, cells: new Map(), recs: new Map(), n: 0, key: (p) => (Math.floor(p.x / 0.5) + 2048) * 16777216 + (Math.floor(p.y / 0.5) + 2048) * 4096 + (Math.floor(p.z / 0.5) + 2048) });
     this.root.updateMatrixWorld(true);
-    const D = V(dir).transformDirection(this.root.matrixWorld), O = this.root.localToWorld(V(origin)).addScaledVector(D, -back), sk = new Set(skip);
-    const ray = new THREE.Ray(O, D), box = new THREE.Box3(), cand = [];
-    this.root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.userData.free && !o.userData.membrane && !sk.has(o) && o.visible) { box.setFromObject(o); if (ray.distanceToPoint(box.getCenter(_v)) < box.getSize(_v2).length() / 2 + 0.1) cand.push(o); } });
-    const rc = new THREE.Raycaster(O, D, 0, max + back), sides = cand.map((o) => o.material.side);
-    if (double) cand.forEach((o) => { if (!Array.isArray(o.material)) o.material.side = THREE.DoubleSide; });
-    const hit = rc.intersectObjects(cand, false)[0];
-    cand.forEach((o, i) => { if (!Array.isArray(o.material)) o.material.side = sides[i]; });
-    return hit ? { d: hit.distance - back, point: this.root.worldToLocal(hit.point.clone()), object: hit.object } : null;
+    const inv = new THREE.Matrix4().copy(this.root.matrixWorld).invert(), M = new THREE.Matrix4(), p = new THREE.Vector3();
+    this.root.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || o.userData.membrane || !o.geometry?.attributes?.position) return;
+      M.multiplyMatrices(inv, o.matrixWorld);
+      const old = G.recs.get(o);
+      if (old && old.alive && old.m.equals(M)) return;
+      if (old) old.alive = false;
+      const pos = o.geometry.attributes.position, verts = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(M); verts[i * 3] = p.x; verts[i * 3 + 1] = p.y; verts[i * 3 + 2] = p.z; }
+      const tris = o.geometry.index ? o.geometry.index.array : Uint32Array.from({ length: pos.count }, (_, i) => i);
+      const rec = { id: G.n++, mesh: o, verts, tris, m: M.clone(), alive: true }; G.recs.set(o, rec);
+      const pad = G.cell * 0.3, C = (x) => Math.floor(x / G.cell);
+      for (let t = 0; t + 2 < tris.length; t += 3) {
+        const ia = tris[t] * 3, ib = tris[t + 1] * 3, ic = tris[t + 2] * 3;
+        const x0 = C(Math.min(verts[ia], verts[ib], verts[ic]) - pad), x1 = C(Math.max(verts[ia], verts[ib], verts[ic]) + pad);
+        const y0 = C(Math.min(verts[ia + 1], verts[ib + 1], verts[ic + 1]) - pad), y1 = C(Math.max(verts[ia + 1], verts[ib + 1], verts[ic + 1]) + pad);
+        const z0 = C(Math.min(verts[ia + 2], verts[ib + 2], verts[ic + 2]) - pad), z1 = C(Math.max(verts[ia + 2], verts[ib + 2], verts[ic + 2]) + pad);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+          const k = (x + 2048) * 16777216 + (y + 2048) * 4096 + (z + 2048); let l = G.cells.get(k); if (!l) G.cells.set(k, (l = [])); l.push(rec, t);
+        }
+      }
+    });
+    return G;
   }
   // Seat placed parts on whatever lies along `dir` (deck below a crate, hull behind a porthole):
   // closes any gap up to `max` (or backs a part out that was buried up to 25 cm) and sinks `embed` in, so nothing floats or hides. Parts already touching or

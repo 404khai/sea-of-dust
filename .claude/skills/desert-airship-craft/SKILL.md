@@ -306,8 +306,12 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
     edges at a fine scale. Keep `leech` low (≤0.05) on a shredded sail: its notches are stepped
     per band and read as rectangular bites next to the tongues.
 - **Tears must fray.** `sailCloth` draws loose threads crossing every tear edge: short strokes on a
-  separate layer just outside the mask, and they are the only pixels that keep alpha outside it, and a stitched repair is a `patches` entry with a darker
-  cloth colour: the dashed stitch outline is already drawn. A hole with a clean edge reads as a
+  separate layer just outside the mask, and they are the only pixels that keep alpha outside it, and a stitched repair is a `patches` entry
+  (`{ u, v, w, h, color, blend, rot }`). Each patch is drawn as sewn cloth, not a decal: a skewed,
+  slightly rotated quad of its own weathered cloth, tinted toward the sail by `blend` (default 0.3),
+  with weave, mottle, grime toward its hem, a raised-layer shadow, a double row of stitches and
+  tacked corners. Keep patch colours muted (mustard 0xa88a3c, not 0xc49a3a). A flat saturated fill
+  reads as a UI rectangle at any distance. A hole with a clean edge reads as a
   punched hole.
 - **Canvas is sewn, not a decal.** `sailCloth` paints panel tone variation, double-stitched seams,
   sewn hems on every surviving edge, triangular corner reinforcement patches with stitching, reef
@@ -373,7 +377,7 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 | Paint, bone, cordage | `k.matte(hex, rough)` / `k.cordage()` | roughness ≥ 0.55 (cordage 0.9), grit normal |
 | Glass canopy | `k.glass(hex)` | physical clearcoat, opacity 0.55, env 1.6 |
 | Glazed ports | `k.porthole(pos, n, r, color, { rim, glass: true })` | dark backing plus a shared physical pane (clearcoat, opacity 0.62) and a highlight streak in a brass frame. A flat dark disc reads as a hole; the pane catches the sky |
-| Ports, lanterns, eyes | `k.glow(hex)` / `k.porthole(..., { light })` | emissive only; at most 4 real point lights per ship |
+| Ports, lanterns, eyes | `k.glow(hex, intensity)` / `k.porthole(..., { light, glass, glow })` / `k.lantern(pos, mat, color, s, hook, glow)` | emissive only; at most 4 real point lights per ship. Keep glows **under the bloom threshold** (0.95). Use a deep amber (0xc8721e) at `glow` 1.2–1.4 behind `glass: true`, so each light reads as a warm glint. A pale 0xffc455 at 2.2+ saturates to a white disc and blooms into a blown-out blob. |
 | Whiskers, tendrils, fangs | `k.tendril(points, r0, r1, mat, { taper, colorStain })` | a tapered curved tube; `colorStain` darkens the root (enamel staining where a fang meets the gum) |
 
 - **Jitter every material.** `k.wood`, `k.metal`, `k.brass` and `k.matte` apply a seeded value
@@ -471,7 +475,7 @@ Run every gate after each ship change:
 node .claude/skills/desert-airship-craft/scripts/bake.mjs airships --check   # every sculpt baked and fresh
 node .claude/skills/desert-airship-craft/scripts/check.mjs airships
 node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:$PORT/airships/ \
-     --out renders --ships dauntless,trident --stress --leak
+     --out renders --ships dauntless,trident --stress --attach --leak
 ```
 
 The `-stress` heel reads −40.1° on every ship. That is the hull body's roll limit at 35 m/s with a
@@ -486,6 +490,57 @@ of the following:
 - any request to a host other than the server's
 - `clothNaN > 0`
 - with `--leak`, any growth in geometries or textures after cycling through every ship 6 times
+- with `--attach`, any detached part (below)
+
+**Detached-part gate (`--attach`, `engine/attach.js`).** On each wind-off job the page loads with
+`&attach=1`, which makes the kit record the ship-file line that built every mesh, and then runs
+`window.__detached({ tol: 0.02 })`. That call builds a contact graph over every static mesh. A part
+touches another when one of its vertices lies within 2 cm of the other's triangles, or when one of
+its edges pierces the other's triangles (a post sunk into a deck). Each instance of an
+InstancedMesh counts as its own part (sail spars, studs, battens). Membranes count too, so a sail
+lashed to its spar is joined to it. The call then reports every connected group that is not joined
+to the main body:
+
+```
+detached 2 part(s) gap≈0.17m at [1.65,5.3,5.2] size [0.06,0.4,0.71] PlaneGeometry/ExtrudeGeometry raider.js:80:47
+detached 0 part(s) gap≈0.325m at [0,1.6,20.5] size [0,0,0] rope end trident.js:128:7
+```
+
+Rope ends made fast to a fixed point must land within 12 cm of the body. Ratline rungs, which hang
+on their shrouds, are exempt. Rigging blocks are free by construction. Mark anything that is
+deliberately loose with `mesh.userData.free = true`. A lantern hung on a rope is one example; justify
+each one in the ship file. The gate must report `detached=0` on every ship.
+
+The round-13 audit found about 170 floating groups across the seven ships before this gate existed:
+
+- rail posts 5–58 cm off a curved gunwale
+- portholes and panes in front of the hull, or buried 12 cm inside a bevelled cabin
+- crates placed at gunwale height, hovering over a deck that sits lower
+- coil tori stacked with gaps between them
+- rivets riding 2–3 cm proud of lapped strakes
+- fan fins whose battens began 1.7 m from their hub
+- pennants pinned in the air beside a masthead
+- a stern lantern with nothing to hang from
+- rope ends belayed to thin air, whose rigging block read as a grey disc beside the manta's beak
+
+**Placement helpers that make the gate pass by construction (use them instead of hand-tuned
+coordinates):**
+
+- `k.onSurface(p, dir, max)` returns the point on the static surface along `dir` from `p`. Root fins,
+  spars, ropes and tendrils on it: `k.spar(k.onSurface([s * 2.6, -0.6, 10], [-s, 0, 0], 2), tip, ...)`.
+- `k.seat(k.record(() => { ...build a fitting... }), dir)` drops a fitting along `dir` onto structure,
+  or backs it out if it is buried. `record` collects the meshes built inside the callback. Seating
+  ignores other loose fittings, so a barrel never perches on a crate.
+- `crate`, `coil`, `barrel` and `cannon` seat down. `porthole` and `pane` seat along −normal.
+  `lantern` hangs from whatever is overhead, else from a bracket in toward the centreline, else it
+  stands on what is below. `pennant` raises a flag staff down to its masthead. `mast` and `spar` run
+  their foot onto the surface they stand on. `fanFin` adds static batten roots back to the pivot.
+  Fixed rope ends are carried on to the nearest surface (up to 0.8 m away). Rivets and plate studs
+  are ray-cast onto the built shell rather than the analytic surface.
+- All of these run after `def.build`, through `k.settle()` (called by `Ship`), so a fitting can be
+  placed before the hull it rests on is built. Queries march through a triangle grid of the static
+  parts, which costs about 10–270 ms per ship. Brute-force `Raycaster` calls over the sculpts cost
+  9 s on the dragon, and the leak cycle went from 40 s to 3 min.
 
 Then measure frame rate in a real, visible Chrome window (headless numbers are meaningless):
 
@@ -518,7 +573,7 @@ re-run `--stress` to prove it stays at 0 NaN. Add `--stress` to `capture.mjs` to
 full gusts, then a 180° reversal plus a gust front, for 600 ticks; `clothNaN` must stay 0.
 
 **Device drops.** On a flaky machine, run the gates in chunks that each finish in under ~40 s:
-two or three ships per `capture.mjs --stress` call, `--leak` on its own chunk, and `fps.mjs` two or
+two or three ships per `capture.mjs --stress --attach` call, `--leak` on its own chunk, and `fps.mjs` two or
 three ships at a time. Push the branch before you start gating, so a drop costs nothing. If `fps.mjs`
 hangs with no output, the dev server has died: check that port 5317 answers before you retry.
 
@@ -692,7 +747,22 @@ Typical moves that closed the gap on the reference ships:
   budget it.
 - **A mouth as a dark plate.** A jaw painted black inside reads as a hole. Build a cavity: a lofted
   mouth volume, a tongue, a continuous gum ridge (a tube through the rim points), a throat that recedes
-  into shadow, and a worked fang row on top of it.
+  into shadow, and a worked fang row on top of it. Also avoid a near-black liner and a dark disc for
+  the throat: that combination reads as a flat black rectangle behind the teeth. Use wet dark-red
+  flesh (`vertexColors`, DoubleSide) with a z-falloff baked into vertex colours, squared on the liner
+  so the gloom closes in fast. Lay ribbed palate rugae on the roof: tubes through
+  `k.surfaceHit(..., [0, 1, 0])` points, filtered to `object === lining`. Finish with a hollow
+  tapering gullet lathe ringed with cartilage tori, fading to about 3% brightness.
+- **Stubby pods for a long, low reference.** Hull stations that end bluntly at ±2 m of the deck make
+  pods. A long, spiky sketch needs stations drawn out to a point (`hw` 0.1 at the stem and the tail),
+  `sheer` sweeping the ends up, `tumble` 0.15–0.2 so the topsides lean in, and superstructure as
+  raked, low `cabin` profiles (sloped front and back, 1–1.2 m tall, stepped) instead of boxes.
+- **Scales that read as pyramids.** `S.plating` with `lift` ≥ 0.05 and `flat` ≤ 0.3 gives faceted
+  pyramids at close range. For feathered or scaled skin, use `lift` 0.016–0.03, `groove` ≤ 0.011,
+  `flat` 0.55, `rim` 0 and `smooth: 2`.
+- **Feathers as ribbons.** `k.feather` at width 0.5+ in saturated colours reads as party streamers.
+  Use width 0.2–0.35 with `taper: 1.4` (a lanceolate vane, widest a fifth of the way up and drawn out
+  to a fine tip) in dusty olive, straw and oxblood.
 - **Contact shadows on glowing parts.** A naive SSAO-style contact pass darkens emissive ports and
   lanterns until they read as dim discs. Gate the darkening on the sun dot the surface normal.
 - **Corduroy decks.** Deck UVs derived from the hull's plank spacing tile the plank texture dozens of
