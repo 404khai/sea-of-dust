@@ -15,6 +15,34 @@ const crest = (g, w, h) => {
   g.moveTo(0, -w * 0.12); g.lineTo(0, w * 0.12); g.moveTo(-w * 0.09, w * 0.1); g.lineTo(w * 0.09, -w * 0.1); g.stroke();
 };
 
+// tooth sockets along a jaw rim: drop (or rise) to the mouth face at station z, walk outward to the
+// edge, then step back inboard. The sculpt cuts a socket at each point and build() roots a fang in it.
+const rimSockets = (f, z0, z1, dz, from, dirY, inX, dy) => {
+  const out = [];
+  for (let z = z0; z < z1; z += dz) for (const sd of [1, -1]) {
+    const face = S.probe(f, [0, from, z], [0, dirY, 0], 6);
+    if (!face) continue;
+    const h = S.probe(f, [0, face.p[1] - dirY * 0.18, z], [sd, 0, 0], 5);
+    if (h) out.push([(h.p[0] - sd * 0.2) * inX, face.p[1] + dy, z]);
+  }
+  return out;
+};
+// socket field: a gum-lined ellipsoidal pit at each point, elongated along the tooth axis
+const sockets = (pts, r, color) => {
+  const f = (x, y, z) => {
+    let d = 1e9;
+    for (const p of pts) { const dz = z - p[2]; if (dz > r * 2 || dz < -r * 2) continue; const dx = (x - p[0]) / r, dy = (y - p[1]) / (r * 1.5), dd = (dx * dx + dy * dy + (dz / r) * (dz / r)); if (dd < d) d = dd; }
+    return (Math.sqrt(d) - 1) * r;
+  };
+  return S.recolor(f, color);
+};
+// gum collar: a raised torus around each socket mouth so the pit reads at a glance
+const collars = (pts, R, t, color) => S.recolor((x, y, z) => {
+  let d = 1e9;
+  for (const p of pts) { const dz = z - p[2]; if (dz > R * 2 || dz < -R * 2) continue; const q = Math.hypot(x - p[0], dz) - R, dd = Math.hypot(q, y - p[1]) - t; if (dd < d) d = dd; }
+  return d;
+}, color);
+
 export default {
   id: 'shark',
   name: 'Saw-Jaw Brig',
@@ -41,7 +69,10 @@ export default {
       for (const z of [9.6, 10.15, 10.7]) f = S.subtract(f, S.mirrorX(S.box([3.05, 2.1, z], [0.5, 0.75, 0.06], 0.03, [0, 0, 0], dark)), 0.04);
       const horn = S.strand([[0, 3.1, 17.4], [0, 3.8, 19.4], [0, 4.6, 21.0], [0, 5.5, 22.3]], [0.6, 0.38, 0.2, 0.03], red);
       f = S.union(f, S.paint(horn, (x, y, z) => (19.9 - z) * 0.9, iron), 0.3);
-      return { sdf: f, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.058, smooth: 1 };
+      const pts = rimSockets(f, 11.2, 19.6, 0.6, 2.6, -1, 0.84, 0.02);
+      f = S.union(f, collars(pts, 0.27, 0.06, 0x7a3a30), 0.12);
+      f = S.subtract(f, sockets(pts, 0.25, 0x2a0c08), 0.06);
+      return { sdf: f, sockets: pts, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.058, smooth: 1 };
     },
     jaw: () => {
       const iron = 0x7e6a5e, dark = 0x24160f;
@@ -51,7 +82,10 @@ export default {
       f = S.displace(S.recolor(f, iron), S.hammered(0.025, 2.4, 5));
       f = S.subtract(f, S.ellipsoid([0, 0.35, 14.5], [1.6, 0.55, 4.4], dark), 0.2);
       f = S.rotate(f, [0, 0.4, 9.2], [0.14, 0, 0]);
-      return { sdf: f, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.058, smooth: 1 };
+      const pts = rimSockets(f, 11.4, 18.6, 0.64, -1.0, 1, 0.8, -0.02);
+      f = S.union(f, collars(pts, 0.26, 0.07, 0x7a3a30), 0.12);
+      f = S.subtract(f, sockets(pts, 0.24, 0x2a0c08), 0.06);
+      return { sdf: f, sockets: pts, bounds: [[-3.6, -3.4, 8.0], [3.6, 1.6, 19.8]], cell: 0.058, smooth: 1 };
     },
   },
   build(k, THREE) {
@@ -106,30 +140,17 @@ export default {
     const skullF = this.sculpts.skull().sdf, jawF = this.sculpts.jaw().sdf;
     k.loft({ mat: k.matte(0x1c100c, 0.95), stations: [
       { z: 9.5, hw: 2.4, top: 1.5, bot: -1.0 }, { z: 13.5, hw: 1.9, top: 1.3, bot: -0.6 }, { z: 17, hw: 1.1, top: 1.3, bot: -0.2 }, { z: 18.6, hw: 0.3, top: 1.2, bot: 0.2 }] });
-    const upT = [], loT = [];
-    // rim of a jaw at station z: drop (or rise) to its mouth face, then walk outward to the edge
-    const rim = (f, z, sd, from, dirY) => {
-      const face = S.probe(f, [0, from, z], [0, dirY, 0], 6);
-      if (!face) return null;
-      const h = S.probe(f, [0, face.p[1] - dirY * 0.18, z], [sd, 0, 0], 5);
-      return h && new THREE.Vector3(h.p[0] - sd * 0.2, face.p[1], z);
-    };
-    for (let z = 11.2; z < 19.6; z += 0.6) k.both((sd) => { const p = rim(skullF, z, sd, 2.6, -1); if (p) upT.push(p); });
-    for (let z = 11.4; z < 18.6; z += 0.64) k.both((sd) => { const p = rim(jawF, z, sd, -1.0, 1); if (p) loT.push(p); });
-    // worked fang rows: tapered curved teeth with enamel staining at the root, slight inward roll,
-    // and a continuous gum ridge behind them rather than separate blocks
-    const gum = k.matte(0x6d3a33, 0.78);
-    const tooth = (p0, dir, len, rad, seed) => {
+    // fangs rooted in the sockets the sculpt cut: tapered curved teeth with enamel staining at the
+    // root and a slight inward roll, each sunk 0.12 m into its pit
+    const tooth = (p0, dir, len, rad) => {
       const D = new THREE.Vector3(...dir).normalize(), side = new THREE.Vector3().crossVectors(D, new THREE.Vector3(0, 0, 1)).normalize();
-      const a = p0.clone(), b = p0.clone().addScaledVector(D, len * 0.55).addScaledVector(side, len * 0.1 * Math.sign(p0.x || 1));
+      const a = p0.clone().addScaledVector(D, -0.12), b = p0.clone().addScaledVector(D, len * 0.5).addScaledVector(side, len * 0.1 * Math.sign(p0.x || 1));
       const c = p0.clone().addScaledVector(D, len).addScaledVector(side, len * 0.26 * Math.sign(p0.x || 1));
       k.tendril([a, b, c], rad, rad * 0.02, bone, { segs: 8, radial: 7, taper: 0.75, colorStain: 0x7a6a4a });
     };
     const R3 = rng(77);
-    upT.map((p0) => new THREE.Vector3(p0.x * 0.84, p0.y - 0.05, p0.z)).forEach((p0) => tooth(p0, [p0.x * 0.1, -1, 0.16], 0.95 + R3() * 0.5, 0.2 + R3() * 0.07, 1));
-    loT.map((p0) => new THREE.Vector3(p0.x * 0.8, p0.y + 0.06, p0.z)).forEach((p0) => tooth(p0, [p0.x * 0.1, 1, 0.2], 0.85 + R3() * 0.45, 0.19 + R3() * 0.06, 2));
-    const gumLine = (pts, up2) => k.tube(pts.map((p) => p.clone().add(new THREE.Vector3(0, up2 * 0.16, 0.05))), 0.15, gum, { segs: 40, radial: 7 });
-    gumLine(upT, -1); gumLine(loT, 1);
+    this.sculpts.skull().sockets.forEach((p) => { const p0 = new THREE.Vector3(...p); tooth(p0, [p0.x * 0.1, -1, 0.16], 0.95 + R3() * 0.5, 0.2 + R3() * 0.05); });
+    this.sculpts.jaw().sockets.forEach((p) => { const p0 = new THREE.Vector3(...p); tooth(p0, [p0.x * 0.1, 1, 0.2], 0.85 + R3() * 0.45, 0.19 + R3() * 0.045); });
     // cavity: tongue, floor and a throat that recedes into shadow
     const mouth = k.matte(0x4a1a16, 0.55);
     k.loft({ mat: mouth, closeTop: true, stations: [
