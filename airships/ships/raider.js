@@ -6,7 +6,7 @@ import { quadSail, tatter } from '../engine/sails.js';
 // triangular sail with a white skull and ochre patches running from the masthead to the aft
 // tail; a narrow fore sail; lantern booms over the bow; spiky fins everywhere; a long red streamer.
 const skull = (g, w, h) => {
-  g.fillStyle = 'rgba(238,232,222,0.92)';
+  g.fillStyle = 'rgba(226,214,198,0.82)';
   g.translate(w * 0.42, h * 0.55); g.rotate(-0.35);
   g.beginPath(); g.ellipse(0, 0, w * 0.2, h * 0.12, 0, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.moveTo(w * 0.12, h * 0.02); g.lineTo(w * 0.34, h * 0.1); g.lineTo(w * 0.28, -h * 0.04); g.lineTo(w * 0.36, -h * 0.12); g.lineTo(w * 0.14, -h * 0.08); g.fill();
@@ -14,6 +14,9 @@ const skull = (g, w, h) => {
   g.beginPath(); g.ellipse(-w * 0.07, -h * 0.01, w * 0.045, h * 0.035, 0, 0, Math.PI * 2); g.fill();
   g.beginPath(); g.ellipse(w * 0.05, h * 0.0, w * 0.04, h * 0.03, 0, 0, Math.PI * 2); g.fill();
   for (let i = 0; i < 5; i++) g.fillRect(w * (0.14 + i * 0.035), h * 0.03, w * 0.015, h * 0.05);
+  // weathered paint: flaked and stained so the skull reads as an old daub, not a fresh decal
+  let r = 7; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${rnd() < 0.6 ? '116,26,20' : '70,40,24'},${0.25 + rnd() * 0.5})`; g.beginPath(); g.arc((rnd() - 0.45) * w * 0.5, (rnd() - 0.5) * h * 0.3, 1 + rnd() * w * 0.012, 0, 7); g.fill(); }
 };
 
 export default {
@@ -29,7 +32,9 @@ export default {
     const rust = k.metal(0x7a3a28, { plates: true, cells: [5, 3], rust: 0.6, roughness: 0.62, metalness: 0.45, weather: false });
     const deck = k.wood(0x6a4a34, { seed: 141, planks: 12 });
     const timber = k.wood(0x5a3a22, { seed: 142 });
-    const fin = k.matte(0x8a2a1e, 0.7);
+    const fin = k.metal(0x5a1610, { roughness: 0.6, metalness: 0.35, rust: 0.5 });
+    const frameRed = k.metal(0x5c1812, { roughness: 0.55, metalness: 0.5, rust: 0.4 });
+    const frameBlack = k.metal(0x1c1a19, { roughness: 0.5, metalness: 0.7 });
     const iron = k.metal(0x3a3430, { roughness: 0.5, metalness: 0.7 });
     const brass = k.brass(0xc49a50);
 
@@ -70,14 +75,22 @@ export default {
       for (let z = -21; z <= -3; z += 1.3) k.box([0.1, 1.0, 0.1], [s * 2.2, 1.1, z], iron);
     });
 
-    // lattice truss joining the two hulls
+    // lattice truss joining the two hulls: black iron chords, dark-red diagonals, riveted gussets
+    const bolts = [], boltN = [];
     k.both((s) => {
       const x = s * 1.7;
       const top = (z) => [x, 2.6 + (z + 4) * 0.25, z], bot = (z) => [x, -1.6 + (z + 4) * 0.25, z];
-      k.spar(top(-4.5), top(3.5), 0.2, 0.2, timber); k.spar(bot(-4.5), bot(3.5), 0.2, 0.2, timber);
-      for (let z = -4.5; z < 3.5; z += 2) { k.spar(top(z), bot(z + 2), 0.14, 0.14, timber); k.spar(bot(z), top(z + 2), 0.14, 0.14, timber); k.spar(top(z), bot(z), 0.14, 0.14, timber); }
+      k.spar(top(-4.5), top(3.5), 0.22, 0.22, frameBlack); k.spar(bot(-4.5), bot(3.5), 0.22, 0.22, frameBlack);
+      for (let z = -4.5; z < 3.5; z += 2) { k.spar(top(z), bot(z + 2), 0.15, 0.15, frameRed); k.spar(bot(z), top(z + 2), 0.15, 0.15, frameRed); k.spar(top(z), bot(z), 0.16, 0.16, frameBlack); }
+      // gusset plates and bolts at every node, so the frame reads as riveted iron rather than timber
+      for (let z = -4.5; z <= 3.5; z += 2) for (const p of [top(z), bot(z)]) {
+        k.box([0.12, 0.6, 0.6], [p[0] + s * 0.05, p[1], p[2]], frameRed, [0, 0, 0], 0.1);
+        for (const [dy, dz] of [[0.18, 0.18], [-0.18, 0.18], [0.18, -0.18], [-0.18, -0.18]]) { bolts.push([p[0] + s * 0.12, p[1] + dy, p[2] + dz]); boltN.push([s, 0, 0]); }
+      }
     });
-    for (let z = -4.5; z <= 3.5; z += 2) k.spar([-1.7, 2.6 + (z + 4) * 0.25, z], [1.7, 2.6 + (z + 4) * 0.25, z], 0.12, 0.12, timber);
+    for (let z = -4.5; z <= 3.5; z += 2) { k.spar([-1.7, 2.6 + (z + 4) * 0.25, z], [1.7, 2.6 + (z + 4) * 0.25, z], 0.13, 0.13, frameBlack); k.spar([-1.7, -1.6 + (z + 4) * 0.25, z], [1.7, 2.6 + (z + 4) * 0.25, z], 0.1, 0.1, frameRed); }
+
+    k.studs(bolts, boltN, 0.07, frameBlack);
 
     for (const [t, s, w] of [[0.34, 0.12, 0.6], [0.40, 0.14, 0.5], [0.62, 0.88, 0.7]])
       k.crate([H.at(t, s).x, H.at(t, s).y + w * 0.5, H.at(t, s).z], [w, w * 0.75, w], timber, iron, [0, (t * 7) % 0.4 - 0.2, 0]);
@@ -105,12 +118,14 @@ export default {
     // mast, colossal crimson triangle, narrow fore sail
     const top = [0, 26, -1.5];
     k.spar([0, -1.5, 0], top, 0.38, 0.16, timber);
-    const crimson = { color: 0x9a2a20, seed: 151, seams: 7, seamAxis: 'u', stains: 0.55, stencil: skull, edge: 0x4a120c,
+    // grimy, sun-rotted crimson: dark albedo, heavy staining and mottle, low translucency so the
+    // backlight does not lift it to orange
+    const crimson = { color: 0x741a14, seed: 151, seams: 7, seamAxis: 'u', stains: 0.85, mottle: 0.3, streaks: 1.2, wear: 4, fade: 0.06, translucency: 0.16, stencil: skull, edge: 0x3a0e0a,
       patches: [{ u: 0.12, v: 0.78, w: 0.1, h: 0.1, color: 0xc49a3a }, { u: 0.55, v: 0.25, w: 0.12, h: 0.08, color: 0xb88a32 }, { u: 0.3, v: 0.12, w: 0.08, h: 0.12, color: 0x6e1a14 }] };
     const main = quadSail(k, {
       name: 'great sail', tack: [0, 3.4, -0.6], head: [0, 25.2, -1.4], peak: [0, 24.6, -2.6], clew: [0, -0.4, -26.5],
       camber: 0.05, bellyDir: [1, 0, 0], nu: 14, nv: 14, pins: { luff: 1, foot: 0.35 }, slack: 1.025,
-      mask: tatter({ seed: 155, foot: 0.06, freq: 10, holes: [[0.7, 0.3, 0.03]] }), cloth: crimson, sparMat: timber, sparR: 0.14, footSpar: true,
+      mask: tatter({ seed: 155, foot: 0.13, freq: 16, leech: 0.035, holes: [[0.7, 0.3, 0.03], [0.82, 0.14, 0.025], [0.45, 0.62, 0.02]] }), cloth: crimson, sparMat: timber, sparR: 0.14, footSpar: true,
     });
     k.spar([0, 6.6, 18.4], [0, 22, 1.5], 0.14, 0.08, timber);
     quadSail(k, {
