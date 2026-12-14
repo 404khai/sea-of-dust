@@ -170,7 +170,6 @@ export default {
       cloth: { ...black(94), patches: [{ u: 0.5, v: 0.5, w: 0.3, h: 0.22, color: 0x3b3d35 }, { u: 0.14, v: 0.72, w: 0.16, h: 0.14, color: 0x33352e }] }, sparMat: spar, sparR: 0.13, headSpar: true,
     });
     
-    k.helm([0, 3.3, -9.6], { r: 0.7, mat: spar, trim: iron, post: 1.0 });
 
     // ventral fin-masts
     k.spar([0, -2.0, 1], [0, -15, -9], 0.2, 0.08, spar);

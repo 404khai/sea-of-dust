@@ -46,20 +46,34 @@ export default {
       });
       f = S.paint(S.recolor(f, wood), (x, y, z) => (0.55 - Math.abs(z - 11.9 + (y - 2.6) * 0.35)) * 6 * (y > 1.4 ? 1 : 0), red);
       // cere: the fleshy waxed band at the base of the upper bill, with slit nostrils cut through it
-      const upper = S.paint(pinch(S.strand([[0, 2.6, 12.8], [0, 2.6, 14.4], [0, 2.15, 15.7], [0, 1.25, 16.45], [0, 0.35, 16.5], [0, -0.25, 16.05]], [1.0, 0.78, 0.52, 0.32, 0.16, 0.03], ivory, 0.15), 1.6), (x, y, z) => (z - 15.5) * 1.4 + (1.2 - y) * 0.4, horn);
-      // culmen: the raised ridge along the top of the bill, running into the hook
-      const culmen = pinch(S.strand([[0, 3.5, 13.1], [0, 3.32, 14.4], [0, 2.68, 15.65], [0, 1.6, 16.4]], [0.15, 0.12, 0.09, 0.04], ivory), 1.6);
-      const lower = pinch(S.strand([[0, 0.6, 12.7], [0, 0.45, 14.2], [0, 0.6, 15.2], [0, 0.8, 15.6]], [0.8, 0.55, 0.25, 0.04], ivory, 0.12), 1.5);
-      f = S.union(f, S.union(S.union(upper, culmen, 0.18), lower, 0.1), 0.35);
       f = S.union(f, pinch(S.ellipsoid([0, 2.45, 12.85], [1.3, 1.18, 0.42], cere), 1.3), 0.16);
       f = S.subtract(f, S.mirrorX(S.ellipsoid([0.4, 2.78, 13.25], [0.07, 0.11, 0.24], dark)), 0.04);
-      f = S.subtract(f, S.ellipsoid([0, 1.35, 14.6], [0.42, 0.3, 1.4], dark), 0.1);
       // gape: the dark commissure line running back from the bill corner toward the eye
       const gape = [[13.2, 1.3], [12.7, 1.5], [12.25, 1.75], [11.85, 2.0]].map(([z, y]) => { const h = S.probe(f, [3.5, y, z], [-1, 0, 0], 4); return h ? h.p : [1.4, y, z]; });
       f = S.subtract(f, S.mirrorX(S.strand(gape, [0.11, 0.09, 0.07, 0.03], dark)), 0.05);
       f = S.subtract(f, S.mirrorX(S.sphere(eye, 0.5, dark)), 0.12);
       f = S.displace(f, S.hammered(0.02, 3, 8));
       return { sdf: f, bounds: [[-2.8, -1.2, 7.6], [2.8, 4.4, 18.4]], cell: 0.042, smooth: 1 };
+    },
+    // the bill is its own sculpt so it can take a keratin material: laterally pinched upper bill with
+    // a culmen ridge and a hooked tip, an open lower mandible, slit nostrils, fine growth ridges
+    // running parallel to the base, and a tip that darkens from ivory to old horn
+    beak: () => {
+      const ivory = 0xd9c9a0, horn = 0x4a3a26, dark = 0x1e140c;
+      const pinch = (f, k) => (x, y, z) => f(x * k, y, z) / k;
+      const upper = pinch(S.strand([[0, 2.6, 12.8], [0, 2.6, 14.4], [0, 2.15, 15.7], [0, 1.25, 16.45], [0, 0.35, 16.5], [0, -0.25, 16.05]], [1.0, 0.78, 0.52, 0.32, 0.16, 0.03], ivory, 0.15), 1.6);
+      const culmen = pinch(S.strand([[0, 3.5, 13.1], [0, 3.32, 14.4], [0, 2.68, 15.65], [0, 1.6, 16.4]], [0.15, 0.12, 0.09, 0.04], ivory), 1.6);
+      const lower = pinch(S.strand([[0, 0.6, 12.7], [0, 0.45, 14.2], [0, 0.6, 15.2], [0, 0.8, 15.6]], [0.8, 0.55, 0.25, 0.04], ivory, 0.12), 1.5);
+      let f = S.union(S.union(upper, culmen, 0.18), lower, 0.1);
+      // growth lines: faint, irregularly spaced, strongest near the base and worn smooth toward the tip
+      f = S.displace(f, (x, y, z) => {
+        const t = (z - 12.8) + 0.3 * (y - 1.5), ph = t / 0.16 + 0.6 * Math.sin(t * 7.3) + 0.4 * Math.sin(t * 19.1 + y * 3);
+        return 0.005 * Math.sin(2 * Math.PI * ph) * Math.min(1, Math.max(0, (z - 12.9) * 2)) * Math.max(0, 1 - (z - 14.6) / 1.4);
+      });
+      f = S.paint(f, (x, y, z) => (z - 15.3) * 1.5 + (1.4 - y) * 0.35, horn);
+      f = S.subtract(f, S.mirrorX(S.ellipsoid([0.4, 2.78, 13.25], [0.07, 0.11, 0.24], dark)), 0.04);
+      f = S.subtract(f, S.ellipsoid([0, 1.35, 14.6], [0.42, 0.3, 1.4], dark), 0.1);
+      return { sdf: f, bounds: [[-0.9, -0.6, 12.3], [0.9, 3.9, 16.9]], cell: 0.03, smooth: 1 };
     },
   },
   build(k, THREE) {
@@ -116,6 +130,7 @@ export default {
 
     // carved bird head (baked SDF sculpt), gold-ringed eyes, and a crest of solid tapered feathers
     k.sculpt('head', k.sculptMat(0.62, 0.05));
+    k.sculpt('beak', k.hornMat());
     k.both((s) => {
       const n = new THREE.Vector3(s, 0.15, 0.35).normalize(), P = new THREE.Vector3(s * 1.6, 2.55, 12.05);
       k.eyeball(P, n, 0.36, 0xffc24a, { rim: gold, glow: 0.8 });

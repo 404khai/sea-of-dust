@@ -70,8 +70,8 @@ export default {
       const horn = S.strand([[0, 3.1, 17.4], [0, 3.8, 19.4], [0, 4.6, 21.0], [0, 5.5, 22.3]], [0.6, 0.38, 0.2, 0.03], red);
       f = S.union(f, S.paint(horn, (x, y, z) => (19.9 - z) * 0.9, iron), 0.3);
       const pts = rimSockets(f, 11.2, 19.6, 0.6, 2.6, -1, 0.84, 0.02);
-      f = S.union(f, collars(pts, 0.27, 0.06, 0x7a3a30), 0.12);
-      f = S.subtract(f, sockets(pts, 0.25, 0x2a0c08), 0.06);
+      f = S.union(f, collars(pts, 0.34, 0.07, 0x7a3a30), 0.12);
+      f = S.subtract(f, sockets(pts, 0.31, 0x2a0c08), 0.06);
       return { sdf: f, sockets: pts, bounds: [[-3.8, 0.4, 7.6], [3.8, 6.0, 22.8]], cell: 0.058, smooth: 1 };
     },
     jaw: () => {
@@ -149,7 +149,7 @@ export default {
       k.tendril([a, b, c], rad, rad * 0.02, bone, { segs: 8, radial: 7, taper: 0.75, colorStain: 0x7a6a4a });
     };
     const R3 = rng(77);
-    this.sculpts.skull().sockets.forEach((p) => { const p0 = new THREE.Vector3(...p); tooth(p0, [p0.x * 0.1, -1, 0.16], 0.95 + R3() * 0.5, 0.2 + R3() * 0.05); });
+    this.sculpts.skull().sockets.forEach((p) => { const p0 = new THREE.Vector3(...p); tooth(p0, [p0.x * 0.1, -1, 0.16], 1.4 + R3() * 0.55, 0.27 + R3() * 0.06); });
     this.sculpts.jaw().sockets.forEach((p) => { const p0 = new THREE.Vector3(...p); tooth(p0, [p0.x * 0.1, 1, 0.2], 0.85 + R3() * 0.45, 0.19 + R3() * 0.045); });
     // cavity: tongue, floor and a throat that recedes into shadow
     const mouth = k.matte(0x4a1a16, 0.55);
@@ -172,11 +172,12 @@ export default {
       k.lathe([[0, 0], [1.3, 0], [1.38, 0.25], [1.2, 0.75], [0.6, 1]], [s * 2.75, 0.55, 9.5], [s * 3.35, 0.55, 9.5], iron, 28);
       k.lathe([[0, 0], [0.55, 0], [0.58, 0.4], [0.4, 0.8], [0, 1]], [s * 3.3, 0.55, 9.5], [s * 3.62, 0.55, 9.5], gold, 18);
     });
-    k.both((s) => k.lathe([[0, 0], [0.34, 0], [0.33, 0.85], [0.42, 0.88], [0.42, 1], [0.2, 1]], [s * 0.42, 0.45, 12.6], [s * 0.42, 0.45, 19.4], gun, 16));
-    k.lathe([[0, 0], [0.9, 0], [0.95, 0.3], [0.8, 0.7], [0.5, 1]], [0, 0.45, 11.6], [0, 0.45, 13.4], gun, 18);
-    k.both((s) => k.mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 16), gold, { pos: [s * 0.42, 0.45, 19.3] }));
+    // twin cannon seated low on the tongue and run out just short of the front fangs, so the upper fang row reads
+    k.both((s) => k.lathe([[0, 0], [0.3, 0], [0.29, 0.85], [0.37, 0.88], [0.37, 1], [0.18, 1]], [s * 0.4, 0.0, 11.8], [s * 0.4, 0.0, 17.9], gun, 16));
+    k.lathe([[0, 0], [0.85, 0], [0.9, 0.3], [0.76, 0.7], [0.48, 1]], [0, 0.0, 10.9], [0, 0.0, 12.6], gun, 18);
+    k.both((s) => k.mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 16), gold, { pos: [s * 0.4, 0.0, 17.8] }));
 
-    k.helm([0, 3.4, -6.6], { r: 0.7, mat: spar, trim: gold, post: 1.0 });
+    k.helm([0, 6.37, -9.4], { r: 0.7, mat: spar, trim: gold, post: 1.0 }); // on the poop roof, where the hero framing sees it
 
     // deck clutter: cargo, hawser coils, a bow swivel gun, hatch grating
     const deckAt = (t, s, dy = 0) => { const p = H.at(t, Math.min(0.14, s)); const q = H.at(t, 1 - Math.min(0.14, s)); const top = H.at(t, 0.0); return [((s < 0.5 ? p.x : q.x) * 0.68), top.y + dy, p.z]; };
