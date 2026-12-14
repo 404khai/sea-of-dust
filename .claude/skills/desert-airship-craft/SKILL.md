@@ -844,6 +844,30 @@ Typical moves that closed the gap on the reference ships:
   a vertex-coloured iris dome and shell-cap lids. On a skull with a sculpted socket boss, hollow the
   boss end with a sphere subtract, put the eye centre on the boss axis and pass `lidMat: false` so
   the bezel is the lid; free-standing lid caps on a side-facing eye read as a hat brim.
+- **Woven-basket feathers.** `plating({ round: true })` on a head lays scales on a regular (z, arc)
+  lattice, which reads as a woven basket or quilt. Use `S.featherScales({ size, lift, center, radius,
+  origin, seed, dir })`: each scale is its own teardrop of random size, tilt, aspect and lift, larger
+  than its jittered cell so neighbours overlap, rising from a buried root to a lifted free edge; the
+  max over neighbours shingles them along the surface. Blend a coarse layer (crown, nape) into a
+  fine one (face), and paint each scale darker at the root and lighter at the tip from the same
+  displacement value (`S.paint(f, (p) => 0.6 * (1 + plumage(p) / lift), dark)`), or the overlap only
+  shows as thin cracks.
+- **Ring-stack eyelids.** Shell caps plus tori read as cartoon lids. Sculpt the lids into the head
+  SDF: a thin `S.shell` of a sphere round the eyeball, intersected above (upper, hooded) and below
+  (lower) an almond opening and with the eye's forward half-space, smooth-unioned (k ≈ 0.14) into
+  the cheek; then `organicEye(..., { lidMat: false, sink: 0.35 })` with the globe centre on the
+  shell centre. Paint a dark lid margin and the bare facial skin as one soft-edged ellipsoid patch
+  (`(1 − e) · 3`, mottled), never a band clipped by a `y >` test (it bleeds as a smear).
+- **Plush envelopes.** A dome of matte cloth with a single tone reads as a cushion. Lacquer it
+  (`clearcoat ≈ 0.55`, roughness 0.55, translucency ≈ 0.05, `shadowSide: BackSide`), make the ribs
+  brass or lacquered bone, and displace the shell between ribs: a sag of ~0.12·sin(πu) plus tension
+  wrinkles that fan out from each rib (`sin(φ·16 ± u·6)·√sin(πu)`). Raise the dome's `ring`/`segs`
+  (120/200) first, or the wrinkles alias into facets. Never hang cloth pennants on a closed
+  envelope: with no wind they lie on it and z-fight into dark streaks; hang them off a rope.
+- **Porthole glints.** A full-strength glowing highlight pill on every glazed port reads as a toy
+  glint; the pane's clearcoat already catches the sky. Keep the catch-light small and dim (now the
+  default), and pass `glow ≤ 0.6` for lamplit glass. Glowing coloured ports (teal) read as LEDs:
+  use brass bodies and dim amber glass.
 - **Polka-dot skull insignia.** A skull built from filled circles reads as a cartoon mask at hero
   scale. Paint it on an OffscreenCanvas layer: ragged base coat, directional brush strokes, ragged
   dark sockets and a nasal notch, a broken tooth row, chips cut with `destination-out`, hairline

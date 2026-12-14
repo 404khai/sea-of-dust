@@ -600,7 +600,8 @@ export class ShipKit {
       const pane = this._paneMat;
       const g = this.mesh(new THREE.CircleGeometry(r * 0.86, 32), pane);
       g.position.copy(V(pos)).addScaledVector(n, 0.05); g.quaternion.copy(q); g.castShadow = false;
-      const hl = this.mesh(new THREE.PlaneGeometry(r * 0.5, r * 0.22), this._glowMat(0xdfeaf2));
+      // a faint, small catch-light (a full-strength glowing pill read as a toy glint at hero scale)
+      const hl = this.mesh(new THREE.PlaneGeometry(r * 0.34, r * 0.1), this._glowMat(0x8e9aa2, 0.3));
       hl.position.copy(V(pos)).addScaledVector(n, 0.058).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(q), r * 0.34); hl.quaternion.copy(q); hl.castShadow = false;
     }
     if (light && this.lights.length < 4) {

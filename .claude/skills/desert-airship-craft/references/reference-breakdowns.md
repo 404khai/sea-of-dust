@@ -540,3 +540,23 @@ each stanchion's mid point. One transom spike rooted at y 0 then floated 8 cm of
 7. Manta: the blue cushion body with yellow ribs still reads plush.
 8. Trident and Saw-Jaw portholes: bright pearl glints.
 9. Dauntless: teal glowing engine pods.
+
+## Round 15: manta head and envelope, Dhow outriggers, glints and pods
+
+**Kestrel Manta head.**
+- The scales were `plating({ round: true })` and read as a woven basket. They are now two `S.featherScales` layers: coarse (size 0.5, lift 0.095) on the crown and nape blending into fine (0.27, 0.055) at the face. Tips rake aft, and each scale is painted darker at its root.
+- The lids were stacked caps and tori. They are now sculpted into the head: a 0.055 m shell of a 0.535 m sphere round the eye, cut to an almond opening, smooth-unioned with k 0.14, with a dark margin. The red brow tube was removed.
+- The red band (clipped at `y > 1.4`) became a mottled bare-skin patch, 0x7c3a2a, round the eye and forward to the gape.
+
+**Kestrel Manta envelope.**
+- Lacquered tapestry: clearcoat 0.55, shadowSide BackSide, near-zero translucency.
+- Ribs alternate brass and lacquered bone.
+- The canvas sags 0.12 m between ribs, with tension wrinkles fanning out from each rib, at ring 120 and segs 200.
+- The streaks that made it look plush were the 32 fringe pennants lying on the dome in still air, z-fighting with the canvas. The fringe now hangs off the red waist rope.
+
+**Ash Dhow.** The outrigger floats read as sled runners and are not in the reference, so they were dropped together with their booms and end spikes.
+
+**Glints and pods.**
+- The default porthole catch-light is now r·0.34 × r·0.1 at glow 0.3, down from r·0.5 × r·0.22 at 2.2.
+- Trident ports use glow 0.5.
+- The Dauntless pods are brass with dim amber glazed ports (glow 0.45) instead of dark teal LEDs.

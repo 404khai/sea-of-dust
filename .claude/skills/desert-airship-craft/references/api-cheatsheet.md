@@ -77,7 +77,7 @@ Primitives: `S.sphere(c, r, color)`, `S.ellipsoid(c, [rx, ry, rz], color)`, `S.c
 
 Operators: `S.union(a, b, k)`, `S.unionAll(list, k)`, `S.subtract(a, b, k)`, `S.intersect(a, b, k)`, `S.mirrorX(f)`, `S.rotate(f, pivot, [rx, ry, rz])`, `S.displace(f, g)`, `S.shell(f, t)`, `S.recolor(f, color)`, `S.paint(f, mask, color)`.
 
-Detail: `S.hammered(amp, freq, seed)`, `S.ridges(amp, freq, axis)`, `S.plating({ len, arc, lift, groove, gw, center: [x, y], origin, seed, round, jitter, rim, flat, hard })` (`hard: true`: flat riveted sheet with chamfered proud edges), `S.wornMetal(f, { patina, scratch, seed, amount })` (paint pass: patina in recesses, scratches on edges).
+Detail: `S.hammered(amp, freq, seed)`, `S.ridges(amp, freq, axis)`, `S.plating({ len, arc, lift, groove, gw, center: [x, y], origin, seed, round, jitter, rim, flat, hard })` (`hard: true`: flat riveted sheet with chamfered proud edges), `S.wornMetal(f, { patina, scratch, seed, amount })` (paint pass: patina in recesses, scratches on edges). `S.featherScales({ size, lift, center, radius, origin, seed, jitter, dir, overlap, barbs })` (overlapping teardrop feather-scales of random size/tilt/lift; negative = raised).
 
 Query: `S.probe(f, from, dir, maxDist)` returns `{ p, n }` or `null`.
 

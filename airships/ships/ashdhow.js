@@ -60,15 +60,6 @@ export default {
         k.tendril([[s * 0.45, y, z], [s * (0.45 + ex * 0.45), y + ey * 0.4, z + ez * 0.5], [s * (0.45 + ex), y + ey, z + ez]], 0.16, 0.02, bone, { segs: 14, radial: 7, taper: 1.2 });
     });
     k.tendril([[0, -2.0, -26], [0, -2.4, -27.6], [0, -2.0, -29.4]], 0.13, 0.015, bone, { segs: 12, radial: 7 });
-    // outriggers: a long, low float each side on three curved booms, both ends sweeping up into spikes
-    k.both((s) => {
-      k.loft({ mat: hull, offset: [s * 3.4, -3.3, 0], ring: 14, segs: 44, stations: [
-        { z: -21, hw: 0.08, top: 1.3, bot: 0.95 }, { z: -16, hw: 0.4, top: 0.4, bot: -0.3 }, { z: 0, hw: 0.5, top: 0.4, bot: -0.45 },
-        { z: 10, hw: 0.42, top: 0.4, bot: -0.35 }, { z: 14, hw: 0.08, top: 1.2, bot: 0.85 }] });
-      k.tendril([[s * 3.4, -2.1, 13.9], [s * 3.4, -1.0, 15.6], [s * 3.3, 0.4, 16.6]], 0.1, 0.012, bone, { segs: 12, radial: 6 });
-      k.tendril([[s * 3.4, -2.0, -20.9], [s * 3.4, -0.9, -22.9], [s * 3.3, 0.5, -24.0]], 0.1, 0.012, bone, { segs: 12, radial: 6 });
-      for (const z of [-11, 0, 9]) k.tube([[s * 1.8, 0.2, z], [s * 2.9, -1.2, z], [s * 3.4, -2.95, z]], 0.12, spar, { segs: 12, radial: 6 });
-    });
     k.both((s) => {
       // spiked rail: raked stanchions rise off the gunwale, lean aft and run on past the rail as thorns;
       // the rail is threaded through each stanchion at the same rake, so it climbs with the sheer
