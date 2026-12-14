@@ -216,6 +216,18 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 - Eyes: `k.eyeball(pos, normal, r, iris, { rim, glow })` — a glossy clearcoat sphere, an emissive iris
   disc and a dark pupil, set proud of a socket you cut in the SDF and ringed with a metal rim. A glowing
   dot (porthole, sphere) is the primitive tell up close; a wet eyeball is not.
+- **Nothing in a mouth may hide the teeth.** Hardware in a mouth (the shark's twin cannon) sits low,
+  on the tongue, and stops just short of the front fangs, so it shows between them, not in front of
+  them. Make the upper row larger than the lower (shark: len 1.4–1.95, r 0.27–0.33, against
+  0.85–1.3 and 0.19–0.24 below); the upper row is the one a viewer reads first.
+- **Keratin is its own sculpt and material.** A bill, horn or claw that shares the head's matte
+  sculpt material reads as unglazed clay. Split it into its own sculpt (`beak`) and give it
+  `k.hornMat()`: vertex colours, a thin clearcoat (0.45, roughness 0.32) and a fine grit normal.
+  - In the SDF, paint a dark-horn gradient toward the tip.
+  - Add faint growth lines parallel to the base: a sin displacement of 0.005 m with a 0.16 m
+    period, irregular in phase, fading to nothing toward the worn tip.
+  - Keep the line period at least 5 cells wide. A 0.075 m period on a 0.03 m grid aliases into a
+    knitted, cable-like pattern.
 - Tooth sockets are cut into the sculpt, not faked with a gum tube. Have the factory probe its own
   rim (`S.probe`), cut a gum-dark pit at each point, union a gum collar (a torus field) around it
   with a 0.12 blend so it reads as a swollen gum rather than an O-ring, and return those points
@@ -291,11 +303,15 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   below, a martingale, taut back ropes and an optional bobstay to `stem`. It returns the jib-boom
   end; lead the forestay to it. At reference distance a lone thin spar disappears, and this
   assembly is what reads as a bowsprit.
-- **Put a helm on every open deck.** `k.helm(pos, { axis, r, spokes, mat, trim, post })` builds a
-  merged wheel (rim, inner ring, hub, and turned spokes that run past the rim as handles) on a
-  binnacle post. Set `pos` (the hub) at deck height + `post` + 0.07. Put it just forward of the
-  stern castle, with clear deck around it, and check it in a close-up from forward of the
-  cabin; from astern the cabin hides it.
+- **A helm only where the hero shot sees it.** `k.helm(pos, { axis, r, spokes, mat, trim, post })`
+  builds a merged wheel (rim, inner ring, hub, and turned spokes that run past the rim as handles)
+  on a binnacle post. Set `pos` (the hub) at deck height + `post` + 0.07. Fit it only if it reads
+  at the hero framing:
+  - On a stern castle, put it on the poop roof (the shark), not on the main deck in front of the
+    cabin, where the cabin hides it.
+  - Where a sail hides it at the hero framing (the Wyrm), or the ship is too small in frame to
+    resolve it (the Dhow), or the hero crop cuts the stern off (the Trident), leave it off: an
+    unseen wheel costs draw calls and adds nothing.
 - **Brace sails to show their face.** `quadSail({ brace })` swings a sail about its own luff, the
   mast it hangs on, like bracing a yard. Concept art almost always shows sails partly face-on;
   a centre-plane sail seen from three-quarters reads as a sliver.
@@ -443,6 +459,11 @@ node .claude/skills/desert-airship-craft/scripts/fps.mjs --ships dauntless,tride
 node .claude/skills/desert-airship-craft/scripts/capture.mjs --hero --ships dauntless,shark --out renders/hero
 ```
 
+A ship whose identifying feature sits at the edge of its bounding box (a prow beyond long stern spars,
+or a sail plan wider than the hull) can set `hero: { k, shift }` on its definition. `k` replaces the
+1.32× framing distance (1.5–1.6 shows the whole ship), and `shift` moves the target in metres. The
+gallery card *is* the hero render, so a cropped prow is a gallery defect.
+
 `--hero` adds a 1440² 3/4 close-up per ship. `__hero()` starts from the ship's own reference framing
 (its `view.az`/`view.el`) lifted six degrees and framed on the ship's bounding box at 1.32× its largest
 dimension, so a hero shot compares fairly against the reference rather than against a made-up angle. Keep a hero set in every round's renders: it is the only view that shows faceting,
@@ -566,6 +587,14 @@ Typical moves that closed the gap on the reference ships:
   r 21 to r 29 and were raked aft, and the side wings went from 21 to 27.5 m with more sweep). When
   the fins grow, check the wind-on heel again: big dorsal and ventral fins cancel each other's heel
   moment, so `calibration: { heelRad }` may need raising to stay at 7–15°.
+- Crab-claw crescent sails (round 11, Ash Dhow): the yard leaves the mast at about 3/4 height and
+  rakes steeply up-aft to a tall pointed peak (`head = L(0.74)`, `peak = head + [0, 0.62h, -0.55ch]`),
+  the clew sits on a long boom (`-1.5ch`), and `tatter({ crescent: 0.62, scallop: 0.2, battens: 6 })`
+  scoops the leech. The peak corner stays sharp because crescent is zero at the head edge. With
+  `headSpar: true` the yard rides the cloth.
+- Replacing hard fins with cloth where the reference shows cloth (round 11, Trident's Wake): the grey
+  forged under-fins became white quad-sails with red marks, hung from spars swept down and out from
+  the bow. If the art shows sigils, it is cloth.
 - Taking a dark cloth to near-black albedo (0x2b2e28) with translucency ≤0.1. Above that, the sun
   through the cloth lifts it to olive at the reference framing. Keep the mottle and patches so it
   still reads as woven cloth.

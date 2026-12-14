@@ -33,6 +33,7 @@ export default {
   length: 28,
   com: [0, 0, -1],
   view: { az: 108, el: 2, dist: 84, target: [0, 1, 1] },
+  hero: { k: 1.6, shift: [0, 2, 0] },
   sculpts: {
     // forged trident prow: tapering tines with swept barbs, a ribbed collar and ochre scroll volutes
     trident: () => {

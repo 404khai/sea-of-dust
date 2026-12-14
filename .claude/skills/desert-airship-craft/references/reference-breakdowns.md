@@ -428,3 +428,37 @@ old gum tube is gone.
 wings run out to 27.5 m. Silhouette IoU went from 0.469 to 0.511, measured double-sided both times,
 and wind-on heel was recalibrated to 7.2°.
 
+---
+
+## Round 11: Trident sail plan, crab-claw dhow, mouth readability, keratin, helm placement
+
+**Trident's Wake.**
+- The main lug is much bigger. Its yard is peaked steeply, from y 16.3 at the mast to y 25.6 aft.
+- The grey forged under-fins are replaced by two white cloth under-sails with red marks (a stencil
+  of a broken ring and brush slashes), hung from spars swept down and out from the bow.
+- The fore sail carries the same marks.
+- The trident's centre tine is now a curved forged blade, flattened sideways and sweeping up to
+  y 4.7, and the side tines are thicker.
+- The view moved to az 108, el 2, with `hero: { k: 1.6 }`.
+- IoU went from 0.500 to 0.528, though its 300 px reference makes that number noisy.
+
+**Ash Dhow.**
+- The sails are crab-claw crescents: the yard rakes up to a tall pointed peak and the leech is a
+  deep scalloped crescent.
+- The fore masts are larger (h 16 and 22).
+- The swan-neck prow is scaled 1.45× about its base.
+- `hero: { k: 1.5, shift: [0, -2, 7] }` keeps the prow in the gallery frame.
+- IoU fell from 0.547 to 0.526. The best-fit camera for this reference is a meaningless
+  front-quarter (az 30), and by eye the new plan matches the reference's crescent sails and tall
+  peaks far better than the old straight-edged junks.
+
+**Saw-Jaw Brig.** The twin cannon is lowered to y 0 and runs out only to z 17.9, so the muzzles show
+between the front fangs. The upper fangs are now 1.4–1.95 m long and 0.27–0.33 m in radius, and the
+sockets and collars were enlarged to match.
+
+**Kestrel Manta.** The bill is now its own `beak` sculpt with `k.hornMat()`: a clearcoat, a
+horn-dark tip gradient and irregular growth lines.
+
+**Helms.** Kept only on the shark, on its poop roof. The helms on the Trident, Wyrm and Dhow were
+removed, because the hero framing never shows them.
+
