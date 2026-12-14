@@ -101,6 +101,9 @@ if (FX) {
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   gtao = new GTAOPass(scene, camera, 1, 1);
+  // GTAO's depth/normal prepass uses one override material; single-sided, it drops every sail seen
+  // from its back face, and the occlusion of whatever is behind (ports, rivets) ghosts through the cloth
+  gtao.normalMaterial.side = THREE.DoubleSide;
   gtao.updateGtaoMaterial({ radius: 1.8, distanceExponent: 1.6, thickness: 1.5, scale: 1.15, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
   gtao.blendIntensity = 0.85;

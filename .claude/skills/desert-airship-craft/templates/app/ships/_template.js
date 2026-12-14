@@ -18,7 +18,7 @@ export default {
   com: [0, 0, 0],                      // centre of mass in ship-local metres
   // Camera matching the reference: az 90 = camera on starboard, bow LEFT; az -90 = bow RIGHT;
   // az 0 = looking at the bow. el = degrees above the horizon.
-  view: { az: 70, el: 12, dist: 80, target: [0, 3, 0] },
+  view: { az: 90, el: 12, dist: 80, target: [0, 3, 0] },
   // Carved / organic parts: self-contained SDF factories, baked by scripts/bake.mjs into
   // ships/baked/<id>.<name>.bin and placed with k.sculpt(name, k.sculptMat(rough, metal)).
   sculpts: {

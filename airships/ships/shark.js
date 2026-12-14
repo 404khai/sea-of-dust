@@ -9,7 +9,7 @@ import { rng } from '../engine/textures.js';
 // around a stern propeller housing.
 const crest = (g, w, h) => {
   g.translate(w * 0.42, h * 0.38); g.rotate(-0.2);
-  g.strokeStyle = 'rgba(214,196,168,0.82)'; g.lineWidth = w * 0.03; g.lineCap = 'square';
+  g.strokeStyle = 'rgba(158,136,108,0.86)'; g.lineWidth = w * 0.03; g.lineCap = 'square';
   g.strokeRect(-w * 0.13, -w * 0.13, w * 0.26, w * 0.26);
   g.beginPath(); g.moveTo(-w * 0.1, -w * 0.05); g.lineTo(w * 0.1, -w * 0.05); g.moveTo(-w * 0.08, w * 0.03); g.lineTo(w * 0.08, w * 0.03);
   g.moveTo(0, -w * 0.12); g.lineTo(0, w * 0.12); g.moveTo(-w * 0.09, w * 0.1); g.lineTo(w * 0.09, -w * 0.1); g.stroke();
@@ -248,7 +248,9 @@ export default {
     k.rope([0, 18, 6], { m: sails[0], i: sails[0].nu, j: sails[0].nv });
 
     // teal membrane oars: leading-edge spar, ribs fanning aft, scalloped trailing edge, slight camber
-    const oarCloth = { color: 0x46b7a6, seed: 141, seams: 3, seamAxis: 'u', stains: 0.28, edge: 0x20564f, fade: 0.16, mottle: 0.14, hem: 0.02 };
+    // sun-faded, stained canvas (saturated teal at low mottle read as plastic)
+    const oarCloth = { color: 0x5a988c, seed: 141, seams: 3, seamAxis: 'u', stains: 0.6, edge: 0x2a4a44, fade: 0.4, mottle: 0.34, streaks: 0.9, wear: 3, hem: 0.02, translucency: 0.2, sheen: 0x9aa89a };
+    const oarRib = k.matte(0x50786f, 0.82);
     k.both((s) => {
       for (let n = 0; n < 4; n++) {
         const z0 = 4.5 - n * 3.6;
@@ -258,7 +260,7 @@ export default {
           name: `oar ${n}`, pivot, lead: [s * 0.32, -1, -0.1], trail: [s * 0.2, -0.55, -1], battens: 4, nv: 7, nu: 7,
           radius: (v) => 7.2 - 1.6 * v, camber: 0.05, bellyDir: [0, 0.2, -1],
           mask: tatter({ seed: 150 + n, scallop: 0.22, battens: 4, leech: 0.05 }),
-          cloth: { ...oarCloth, seed: 151 + n }, sparMat: teal, sparR: 0.1, battenK: 0.62, interiorK: 0.05,
+          cloth: { ...oarCloth, seed: 151 + n }, sparMat: oarRib, sparR: 0.1, battenK: 0.62, interiorK: 0.05,
         });
       }
     });

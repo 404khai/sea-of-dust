@@ -41,8 +41,9 @@ for (const s of ships) {
   r.long = await ev(`(() => { const F = window.__perf?.frames; if (!F) return []; const out = []; for (let k = 0; k < F.length; k += 4) if (F[k + 1] > 25) out.push([F[k + 1], F[k + 2], F[k + 3]].map((v) => +v.toFixed(1))); return out.sort((a, b) => b[0] - a[0]).slice(0, 3); })()`);
   r.simMs = await ev(`(() => { const t = performance.now(); for (let i = 0; i < 60; i++) window.__hub.ship.step(1 / 60, window.__hub.wind); return (performance.now() - t) / 60; })()`);
   rows.push({ ship: s, ...r });
-  if (r.fps < min) ok = false;
-  console.log(`${r.fps >= min ? 'ok  ' : 'FAIL'} ${s.padEnd(10)} ${r.fps.toFixed(1)} fps  worst ${r.worstMs.toFixed(1)} ms  physics ${r.simMs?.toFixed(2)} ms/step  dpr ${r.dpr}${r.long?.length ? `  long frames [gap, sim, render] ${JSON.stringify(r.long)}` : ''}`);
+  const pass = r.fps >= min - 0.5; // a 60 Hz vsync cap measures 59.9–60.0
+  if (!pass) ok = false;
+  console.log(`${pass ? 'ok  ' : 'FAIL'} ${s.padEnd(10)} ${r.fps.toFixed(1)} fps  worst ${r.worstMs.toFixed(1)} ms  physics ${r.simMs?.toFixed(2)} ms/step  dpr ${r.dpr}${r.long?.length ? `  long frames [gap, sim, render] ${JSON.stringify(r.long)}` : ''}`);
 }
 ws.close(); proc.kill();
 process.exit(ok ? 0 : 1);

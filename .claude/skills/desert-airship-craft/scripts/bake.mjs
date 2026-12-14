@@ -8,6 +8,7 @@ import { resolve, join } from 'node:path';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 
 const argv = process.argv.slice(2);
+if (argv.includes('--help') || argv.includes('-h')) { console.log('usage: node bake.mjs [app=airships] [--ships a,b] [--check] [--force]'); process.exit(0); }
 const app = resolve(argv.find((a) => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--ships') || 'airships');
 const only = argv.includes('--ships') ? argv[argv.indexOf('--ships') + 1].split(',') : null;
 const check = argv.includes('--check');
