@@ -104,10 +104,20 @@ export default {
     for (let a = 0; a < 7; a++) {
       const t = (a / 6 - 0.5) * 1.8, L = 2.6 + 1.1 * Math.cos(t * 0.9);
       const root = [Math.sin(t) * 1.1, 3.5 + Math.cos(t) * 0.3, 10.4 + Math.cos(t) * 0.5];
-      k.fin({ root, tip: [root[0] + Math.sin(t) * L * 0.55, root[1] + L * 0.75, root[2] - L * 0.55], dir: [Math.cos(t), 0, -Math.sin(t) * 0.3], chord: [0.55, 0.05], thick: 0.14, camber: 0.08, bend: [Math.sin(t) * 0.2, 0, -0.5], tipRound: 0.35, nu: 10, nv: 10, mat: a % 2 ? gold : green });
+      // modelled feather: two offset blades with camber, a raised quill and a notched tip
+      const tip = [root[0] + Math.sin(t) * L * 0.55, root[1] + L * 0.75, root[2] - L * 0.55];
+      const dir = [Math.cos(t), 0, -Math.sin(t) * 0.3];
+      k.fin({ root, tip, dir, chord: [0.62, 0.06], thick: 0.1, camber: 0.12, bend: [Math.sin(t) * 0.25, 0, -0.55], tipRound: 0.4, nu: 12, nv: 12, mat: a % 2 ? gold : green });
+      k.fin({ root: [root[0], root[1] - 0.05, root[2] + 0.12], tip: [tip[0] - Math.sin(t) * 0.3, tip[1] - 0.25, tip[2] + 0.2], dir, chord: [0.4, 0.04], thick: 0.07, camber: -0.06, bend: [0, -0.1, -0.3], tipRound: 0.4, nu: 10, nv: 10, mat: a % 2 ? green : gold });
+      k.tendril([[root[0], root[1] + 0.02, root[2] - 0.05], [root[0] + (tip[0] - root[0]) * 0.5, root[1] + (tip[1] - root[1]) * 0.55, root[2] + (tip[2] - root[2]) * 0.5], tip], 0.055, 0.012, bone, { segs: 12, radial: 5 });
     }
-    k.tube([[0.8, -1.8, 9], [1.4, -3.2, 13], [1.0, -3.0, 18], [0.4, -1.8, 21.5]], 0.28, bone, { segs: 24 });
-    k.tube([[-0.8, -1.8, 9], [-1.2, -3.4, 12], [-0.9, -3.4, 15.5]], 0.22, bone, { segs: 16 });
+    // tapered curved whiskers instead of bent cylinders
+    k.tendril([[0.9, -1.6, 9.2], [1.9, -3.0, 12.5], [1.7, -3.4, 17.5], [0.7, -2.4, 21.8]], 0.26, 0.03, bone, { segs: 30, radial: 8, taper: 1.3 });
+    k.tendril([[-0.9, -1.7, 9.0], [-1.6, -3.2, 12.0], [-1.3, -3.6, 15.8], [-0.6, -3.0, 18.4]], 0.22, 0.025, bone, { segs: 26, radial: 8, taper: 1.3 });
+
+    // body/wing fairing: a shoulder fillet so the dome blends into the wing root instead of perching on it
+    k.loft({ mat: tap, closeTop: true, ring: 24, segs: 24, stations: [
+      { z: 3.2, hw: 2.6, top: 1.4, bot: -1.6, wall: 0.6 }, { z: 0.5, hw: 3.6, top: 2.2, bot: -2.4, wall: 0.65 }, { z: -3.0, hw: 3.2, top: 1.8, bot: -2.0, wall: 0.7 }, { z: -7.5, hw: 1.6, top: 0.9, bot: -1.0, wall: 0.8 }] });
 
     // the great swept port wing and the smaller dark starboard wing
     const cream = { color: 0xe6e0d0, seed: 45, seams: 9, seamAxis: 'u', stains: 0.3, edge: 0x3d3324,

@@ -326,3 +326,28 @@ the fuselage lengthened at the stern with a flatter top wall.
 **Hero captures.** `capture.mjs --hero` renders a 1440² 3/4 close-up per ship via `__hero()`, which
 frames the ship's bounding box at 1.35× its largest dimension. The round-6 hero set is in
 `renders/SEAO-2/round6/hero/`.
+
+---
+
+## Round 7: value, cloth read, mouth cavities, warm materials
+
+**Wyrm Corsair (the weakest ship, fixed first).** The hull was near-black, so it read as one mass:
+albedo went from `0x2b2622` to `0x453b30`, plate armour to `0x6a6660`/`0x4a4642`, red trim to `0x8f3a2b`.
+Sails went from flat `0x353d3b` to a woven `0x565a4e` with eight seams, reef points, mottled tone,
+inverted stitch ink and 7–8 battens per sail plus bolt ropes. The two big triangular working sails now
+carry five rope frames each, so they read as rigged cloth rather than silhouetted holes. A second
+riveted armour belt, two red trim strakes and a spiked wale add the density the reference has.
+
+**Shark mouth.** A lofted mouth volume, a red tongue, a throat cone receding aft, a continuous gum
+ridge built as a tube through the probed rim points, and a tooth row built from `k.tendril` (curved,
+tapered, stained at the root, slight inward roll) instead of cone teeth sitting on the lip.
+
+**Manta.** Whiskers are tapered curved tendrils, the crest is two-blade modelled feathers with a quill
+and a notch, and a shoulder fairing loft blends the dome into the wing root instead of perching it.
+
+**Portholes.** Glazed: dark backing, shared physical pane (clearcoat, no transmission — the transmission
+path leaks a texture per material), highlight streak, brass frame.
+
+**Global value pass.** All wood, metal, brass and matte materials take a seeded per-instance value and
+saturation jitter (±15%), which breaks the "every accent fully saturated" toy look without touching the
+palette.

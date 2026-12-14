@@ -283,8 +283,14 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 | Brass and bronze | `k.brass(hex)` | roughness 0.42, metalness 0.9, grit normal |
 | Paint, bone, cordage | `k.matte(hex, rough)` / `k.cordage()` | roughness ≥ 0.55 (cordage 0.9), grit normal |
 | Glass canopy | `k.glass(hex)` | physical clearcoat, opacity 0.55, env 1.6 |
+| Glazed ports | `k.porthole(pos, n, r, color, { rim, glass: true })` | dark backing plus a shared physical pane (clearcoat, opacity 0.62) and a highlight streak in a brass frame. A flat dark disc reads as a hole; the pane catches the sky |
 | Ports, lanterns, eyes | `k.glow(hex)` / `k.porthole(..., { light })` | emissive only; at most 4 real point lights per ship |
+| Whiskers, tendrils, fangs | `k.tendril(points, r0, r1, mat, { taper, colorStain })` | a tapered curved tube; `colorStain` darkens the root (enamel staining where a fang meets the gum) |
 
+- **Jitter every material.** `k.wood`, `k.metal`, `k.brass` and `k.matte` apply a seeded value
+  (±15%) and saturation jitter per call, so two ships, or a hull and its fittings, never share an exact
+  albedo. A palette where every accent is fully saturated reads as a toy; let the jitter desaturate the
+  brightest accents. Pass `vary: false` when a material must match exactly (a painted stripe).
 - **No two planks may share a grain.** `hull({ strakes })` gives each strake its own texture row, a
   random UV phase (`R() * 9`) and a 35% chance of swapping the UV axes, so the albedo, normal and
   roughness stripe never repeats down the hull. If you still see a repeating band, the UV offset is
@@ -514,6 +520,13 @@ Typical moves that closed the gap on the reference ships:
   (`k.sculptMat()`); a tinted or textured material drops the baked albedo and occlusion.
 - **Deep sockets swallow the eye.** A subtracted socket is mostly in shadow; put the glow *outside*
   the deepest point and keep the outer rim proud of it.
+- **Translucent panes leak.** `MeshPhysicalMaterial` with `transmission > 0` allocates a transmission
+  render target per material, and the leak gate (`--leak`) fails with one extra texture. Use one
+  shared pane material with `transparent` + `clearcoat` and no transmission, or accept the target and
+  budget it.
+- **A mouth as a dark plate.** A jaw painted black inside reads as a hole. Build a cavity: a lofted
+  mouth volume, a tongue, a continuous gum ridge (a tube through the rim points), a throat that recedes
+  into shadow, and a worked fang row on top of it.
 - **Contact shadows on glowing parts.** A naive SSAO-style contact pass darkens emissive ports and
   lanterns until they read as dim discs. Gate the darkening on the sun dot the surface normal.
 - **Corduroy decks.** Deck UVs derived from the hull's plank spacing tile the plank texture dozens of
