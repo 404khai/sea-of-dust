@@ -36,8 +36,8 @@ export default {
       f = S.union(f, S.mirrorX(S.strand([[1.2, 3.2, 11.3], [1.72, 3.08, 12.05], [1.7, 2.92, 12.65]], [0.24, 0.2, 0.08])), 0.22);
       // feather scales graded by anatomy: small and tight at the face and around the eye, broad on
       // the crown and nape, fading out into bare skin at the eye ring and the cere
-      const coarse = S.plating({ len: 0.66, arc: 0.4, lift: 0.07, groove: 0.03, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.5, rim: 0.012 });
-      const fine = S.plating({ len: 0.34, arc: 0.21, lift: 0.04, groove: 0.022, center: [0, 1.8], origin: 8.1, seed: 43, round: true, jitter: 0.5, rim: 0.008 });
+      const coarse = S.plating({ len: 0.66, arc: 0.4, lift: 0.05, groove: 0.022, center: [0, 1.6], origin: 8.0, seed: 41, round: true, jitter: 0.5, rim: 0.006, flat: 0.28 });
+      const fine = S.plating({ len: 0.34, arc: 0.21, lift: 0.03, groove: 0.016, center: [0, 1.8], origin: 8.1, seed: 43, round: true, jitter: 0.5, rim: 0.004, flat: 0.28 });
       const sstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
       f = S.displace(f, (x, y, z) => {
         const t = sstep(10.2, 11.7, z), er = Math.hypot(Math.abs(x) - eye[0], y - eye[1], z - eye[2]);
@@ -67,8 +67,8 @@ export default {
       let f = S.union(S.union(upper, culmen, 0.18), lower, 0.1);
       // growth lines: faint, irregularly spaced, strongest near the base and worn smooth toward the tip
       f = S.displace(f, (x, y, z) => {
-        const t = (z - 12.8) + 0.3 * (y - 1.5), ph = t / 0.16 + 0.6 * Math.sin(t * 7.3) + 0.4 * Math.sin(t * 19.1 + y * 3);
-        return 0.005 * Math.sin(2 * Math.PI * ph) * Math.min(1, Math.max(0, (z - 12.9) * 2)) * Math.max(0, 1 - (z - 14.6) / 1.4);
+        const t = (z - 12.8) + 0.3 * (y - 1.5) + 0.07 * Math.sin(y * 5.1 + x * 9) + 0.04 * Math.sin(y * 13.7 - z * 3), ph = t / 0.17 + 0.7 * Math.sin(t * 6.1) + 0.3 * Math.sin(t * 15.3);
+        return 0.0025 * (0.6 + 0.4 * Math.sin(t * 23 + y * 4)) * Math.sin(2 * Math.PI * ph) * Math.min(1, Math.max(0, (z - 12.9) * 2)) * Math.max(0, 1 - (z - 14.6) / 1.4);
       });
       f = S.paint(f, (x, y, z) => (z - 15.3) * 1.5 + (1.4 - y) * 0.35, horn);
       f = S.subtract(f, S.mirrorX(S.ellipsoid([0.4, 2.78, 13.25], [0.07, 0.11, 0.24], dark)), 0.04);
@@ -136,15 +136,20 @@ export default {
       k.eyeball(P, n, 0.36, 0xffc24a, { rim: gold, glow: 0.8 });
       k.tube([P.clone().add(new THREE.Vector3(s * 0.4, 0.7, -0.5)), P.clone().add(new THREE.Vector3(s * 0.9, 1.3, -1.9)), P.clone().add(new THREE.Vector3(s * 1.1, 1.9, -3.2))], 0.09, red);
     });
-    for (let a = 0; a < 7; a++) {
-      const t = (a / 6 - 0.5) * 1.8, L = 2.6 + 1.1 * Math.cos(t * 0.9);
-      const root = [Math.sin(t) * 1.1, 3.5 + Math.cos(t) * 0.3, 10.4 + Math.cos(t) * 0.5];
-      // modelled feather: two offset blades with camber, a raised quill and a notched tip
-      const tip = [root[0] + Math.sin(t) * L * 0.55, root[1] + L * 0.75, root[2] - L * 0.55];
-      const dir = [Math.cos(t), 0, -Math.sin(t) * 0.3];
-      k.fin({ root, tip, dir, chord: [0.62, 0.06], thick: 0.1, camber: 0.12, bend: [Math.sin(t) * 0.25, 0, -0.55], tipRound: 0.4, nu: 12, nv: 12, mat: a % 2 ? gold : green });
-      k.fin({ root: [root[0], root[1] - 0.05, root[2] + 0.12], tip: [tip[0] - Math.sin(t) * 0.3, tip[1] - 0.25, tip[2] + 0.2], dir, chord: [0.4, 0.04], thick: 0.07, camber: -0.06, bend: [0, -0.1, -0.3], tipRound: 0.4, nu: 10, nv: 10, mat: a % 2 ? green : gold });
-      k.tendril([[root[0], root[1] + 0.02, root[2] - 0.05], [root[0] + (tip[0] - root[0]) * 0.5, root[1] + (tip[1] - root[1]) * 0.55, root[2] + (tip[2] - root[2]) * 0.5], tip], 0.055, 0.012, bone, { segs: 12, radial: 5 });
+    // crest: vane-and-quill feathers fanned over the crown, alternating green and gold, with a red
+    // undercoat of shorter feathers so the crest has depth
+    const featherMat = (c) => k.matte(c, 0.72, { vertexColors: true, side: THREE.DoubleSide });
+    const fGreen = featherMat(0x9ab53a), fGold = featherMat(0xd2b13a), fRed = featherMat(0xa3281e);
+    for (let a = 0; a < 9; a++) {
+      const t = (a / 8 - 0.5) * 1.9, L = 2.7 + 1.1 * Math.cos(t * 0.9);
+      const root = [Math.sin(t) * 1.05, 3.45 + Math.cos(t) * 0.3, 10.4 + Math.cos(t) * 0.5];
+      const tip = [root[0] + Math.sin(t) * L * 0.6, root[1] + L * 0.72, root[2] - L * 0.6];
+      const mid = [root[0] + (tip[0] - root[0]) * 0.45 + Math.sin(t) * 0.25, root[1] + (tip[1] - root[1]) * 0.6, root[2] + (tip[2] - root[2]) * 0.4];
+      k.feather([root, mid, tip], { width: 0.56 + 0.1 * Math.cos(t), mat: a % 2 ? fGold : fGreen, quillMat: bone, seed: 50 + a, splits: 2 });
+      if (a % 2 === 0) {
+        const tip2 = [root[0] + Math.sin(t) * L * 0.4, root[1] + L * 0.45, root[2] - L * 0.55];
+        k.feather([[root[0], root[1] - 0.1, root[2] + 0.1], [(root[0] + tip2[0]) / 2, (root[1] + tip2[1]) / 2 + 0.1, (root[2] + tip2[2]) / 2], tip2], { width: 0.4, mat: fRed, seed: 80 + a, splits: 1 });
+      }
     }
     // tapered curved whiskers instead of bent cylinders
     k.tendril([[0.9, -1.6, 9.2], [1.9, -3.0, 12.5], [1.7, -3.4, 17.5], [0.7, -2.4, 21.8]], 0.26, 0.03, bone, { segs: 30, radial: 8, taper: 1.3 });

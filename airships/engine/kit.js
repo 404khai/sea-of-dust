@@ -602,6 +602,39 @@ export class ShipKit {
     return this.mesh(g, mat);
   }
 
+  // Vane-and-quill feather: a tapered rachis (tendril) with two vanes that taper to a point, sweep
+  // their barbs toward the tip, droop slightly from the shaft, carry fine barb striping in vertex
+  // colour and a couple of splits in the vane edge. Use for crests and tassels instead of flat fins.
+  feather(points, { width = 0.5, mat, quillMat = null, seed = 1, droop = 0.18, splits = 2, segs = 24, across = 6 } = {}) {
+    const curve = new THREE.CatmullRomCurve3(points.map(V)), R = rng(seed * 131 + 7);
+    const cuts = Array.from({ length: splits }, () => ({ t: 0.3 + R() * 0.55, side: R() < 0.5 ? -1 : 1, w: 0.025 + R() * 0.03 }));
+    const T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), P = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const pos = [], col = [], idx = [], cols = across * 2 + 1;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs; curve.getPoint(t, P); curve.getTangent(t, T);
+      N.crossVectors(T, up); if (N.lengthSq() < 1e-6) N.set(1, 0, 0); N.normalize();
+      B.crossVectors(N, T).normalize();
+      const w0 = width * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)), 0.75) * (t < 0.06 ? t / 0.06 : 1);
+      for (let j = -across; j <= across; j++) {
+        const f = j / across, side = Math.sign(f) || 1;
+        let w = w0;
+        for (const c of cuts) if (c.side === side && Math.abs(t - c.t) < c.w && Math.abs(f) > 0.35) w *= 0.45 + Math.abs(t - c.t) / c.w * 0.55;
+        const a = Math.abs(f) * w;
+        pos.push(P.x + N.x * f * w - B.x * a * droop + T.x * a * 0.45, P.y + N.y * f * w - B.y * a * droop + T.y * a * 0.45, P.z + N.z * f * w - B.z * a * droop + T.z * a * 0.45);
+        const stripe = Math.sin((t * 46 - Math.abs(f) * 5) * Math.PI) > 0.55 ? 0.82 : 1, edge = 1 - Math.abs(f) * 0.22, tipC = 1 - Math.max(0, t - 0.75) * 0.6;
+        const v = stripe * edge * tipC; col.push(v, v, v);
+      }
+    }
+    for (let i = 0; i < segs; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const m = this.mesh(g, mat);
+    if (quillMat) this.tendril(points, width * 0.09, width * 0.015, quillMat, { segs: 16, radial: 6, taper: 1.0 });
+    return m;
+  }
+
   // row of cone teeth hanging from points along a jaw line
   teeth(points, dir, length, radius, mat) {
     points.forEach((p, i) => this.cone(radius * (0.8 + 0.4 * ((i * 7) % 3) / 2), length * (0.75 + 0.5 * ((i * 5) % 4) / 3), p, dir, mat, 6));
