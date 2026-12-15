@@ -249,7 +249,7 @@ function autopilot() {
   }
   const e = new THREE.Euler().setFromQuaternion(player.quat, 'YXZ');
   const bankT = Math.max(-0.9, Math.min(0.9, -dh * 2.2));
-  const steer = Math.max(-1, Math.min(1, (e.z - bankT) * 2.2));
+  const steer = Math.max(-1, Math.min(1, (bankT - e.z) * 2.2));
   let g = terrain.heightAt(player.pos.x, player.pos.z);
   for (let k = 40; k <= 240; k += 40) { const c = courseAt(near.p.s + k); g = Math.max(g, terrain.heightAt(c.x, c.z)); }
   const tY = gd < 400 ? Math.max(gt.pos.y, g + 25) : g + Math.max(35, ahead.alt);
@@ -402,7 +402,7 @@ function updateCamera(dt) {
   shake *= Math.exp(-dt * 5);
   camera.lookAt(camLook);
   const roll = new THREE.Euler().setFromQuaternion(c.quat, 'YXZ').z;
-  camera.rotateZ(roll * 0.25);
+  camera.rotateZ(-roll * 0.25);
   const fov = 60 + Math.min(16, c.speed * 0.12) + c.boostLevel * 6;
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
@@ -510,7 +510,7 @@ function simulate(sec) {
   camSnap = true;
   return performance.now() - t0;
 }
-window.__game = { simulate, get state() { return state; }, get player() { return player; }, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, perf };
+window.__game = { simulate, get state() { return state; }, get player() { return player; }, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, stick, perf };
 await selectShip(selected);
 loading.classList.add('hidden');
 menu.show(true);

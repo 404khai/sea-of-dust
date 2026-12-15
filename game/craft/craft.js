@@ -76,6 +76,7 @@ export class Craft {
     // playable envelope: cruise speed and control authority come from the stats
     this.vCruise = 44 + 14 * S.speed;
     this.vTakeoff = this.vCruise * (0.6 + 0.08 * (1 - S.lift));
+    this.vSurfMax = this.vTakeoff * 1.6;
     this.rollRate = 0.85 + 0.55 * S.handling;
     this.pitchRate = 0.55 + 0.35 * S.handling;
     this.tau = 0.45 + 0.35 * (1 - S.handling);
@@ -178,6 +179,12 @@ export class Craft {
     const slip = Math.atan2(_v.x, Math.max(1, Math.abs(_v.z)));
     this.tel.aoa = aoa; this.tel.slip = slip; this.tel.speed = sp;
 
+    // --- side force in the air: the horizontal flight path follows the nose's heading instead of skidding
+    if (this.mode === 'flight') {
+      const hr = _t.set(-fwd.z, 0, fwd.x); const hl = hr.length();
+      if (hl > 0.2) { hr.divideScalar(hl); F.addScaledVector(hr, -this.vel.dot(hr) * m * 1.6 * deploy); }
+    }
+
     // --- thrust: wing pumping, boost stacks, sand pumping
     const strokeV = rig ? rig.strokeVel : 0;
     if (this.mode !== 'surf' && I.flap > 0) {
@@ -219,12 +226,18 @@ export class Craft {
       // sand friction: low along the hull, high across it (carving), plus speed-squared plough drag
       const vf = this.vel.dot(fwd), vr = this.vel.dot(right);
       const load = Math.min(1, this.contact / 3);
-      const grip = (2.2 + 2.0 * this.stats.grip) * load;
+      const grip = 3.6 + 2.4 * this.stats.grip;
       F.addScaledVector(right, -vr * m * grip);
-      F.addScaledVector(fwd, -Math.sign(vf) * m * G * (0.035 + 0.25 * I.brake) * load - vf * Math.abs(vf) * m * 0.00035);
+      // carving turns most of the energy scrubbed off sideways into speed along the hull
+      if (surfing && vf > 2) F.addScaledVector(fwd, Math.min(vr * vr / vf, Math.abs(vr)) * m * grip * 0.7);
+      F.addScaledVector(fwd, -Math.sign(vf) * m * G * (0.018 + 0.3 * I.brake) * load - vf * Math.abs(vf) * m * 0.00012);
       if (surfing || this.mode === 'launch') {
-        const pumpA = (6.5 + 2.5 * this.stats.speed) * Math.max(I.pump, this.mode === 'launch' ? I.flap : 0) * Math.max(0, 1 - sp / (this.vTakeoff * 1.6));
-        F.addScaledVector(fwd, m * pumpA * load);
+        const r = Math.min(1, Math.max(0, sp / this.vSurfMax));
+        const pumpA = (12.5 + 3.5 * this.stats.speed) * Math.max(I.pump, this.mode === 'launch' ? I.flap : 0) * (1 - r * r);
+        F.addScaledVector(fwd, m * pumpA);
+        // dunes: running downhill adds speed on top of the slope's own pull, uphill costs a little less
+        if (vf > 0) F.addScaledVector(fwd, -m * G * fwd.y * (fwd.y < 0 ? 0.9 : -0.25));
+        if (vf > this.vSurfMax * 1.2) F.addScaledVector(fwd, -(vf - this.vSurfMax * 1.2) * m * 0.5 * load);
       }
     }
 
@@ -236,11 +249,11 @@ export class Craft {
     const om = this.omega, In = this.inertia, tgt = new THREE.Vector3();
     const stormNoise = this.storm;
     if (surfing) {
-      tgt.y = -I.steer * (0.35 + 0.5 * this.stats.handling) * Math.min(1, sp / 12 + 0.25);
+      tgt.y = -I.steer * (0.85 + 0.6 * this.stats.handling) * Math.min(1, sp / 10 + 0.3);
       // roll and pitch follow the sand: damp toward the contact attitude, lean into carves
       T.x += -om.x * In.x * 2.5;
       T.z += (-om.z * In.z * 2.5) + In.z * I.steer * 0.25 * Math.min(1, sp / 25);
-      T.y += (tgt.y - om.y) * In.y / 0.35;
+      T.y += (tgt.y - om.y) * In.y / 0.16;
       // keep the hull upright when airborne off a dune lip
       if (!grounded) { const e = new THREE.Euler().setFromQuaternion(this.quat, 'YXZ'); T.z += -e.z * In.z * 3; T.x += -e.x * In.x * 1.5; }
     } else {
@@ -250,12 +263,12 @@ export class Craft {
       this.tel.stall = stall;
       const auth = 1 - 0.45 * stormNoise;
       // roll: stick commands roll rate, released stick levels the wings
-      tgt.z = I.steer !== 0 ? -I.steer * this.rollRate * auth : -bank * 1.2;
-      if (Math.abs(bank) > 1.25 && Math.sign(-I.steer) === Math.sign(bank)) tgt.z = 0;
+      tgt.z = I.steer !== 0 ? I.steer * this.rollRate * auth : -bank * 1.2;
+      if (Math.abs(bank) > 1.05 && Math.sign(I.steer) === Math.sign(bank)) tgt.z = 0;
       // pitch: stick commands pitch rate; aerodynamic stability pulls AoA back to trim; stall drops the nose
       tgt.x = I.pitch * this.pitchRate * auth + (aoa - this.aoaTrim) * 2.2 * (I.pitch === 0 ? 1 : 0.4) + stall * 0.9;
-      // yaw: coordinated turn from bank, weathervane kills sideslip
-      tgt.y = (G * Math.tan(Math.max(-1.2, Math.min(1.2, -bank))) / Math.max(sp, 15)) * 1.0;
+      // yaw: coordinated turn from bank plus a little rudder from the stick, weathervane kills sideslip
+      tgt.y = -(G * Math.tan(Math.max(-1.2, Math.min(1.2, bank))) / Math.max(sp, 15)) * 1.3 - I.steer * 0.3 * auth;
       T.y += -slip * In.y * 1.6;
       if (stormNoise > 0) {
         const t = this.time;

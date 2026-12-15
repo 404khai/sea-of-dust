@@ -24,7 +24,7 @@ Esc pauses. Click the canvas to capture the mouse. Gamepad: left stick, A flap/t
   The sand shader adds two scales of wind ripples, sun glints, slope/lee colouring, stratified red rock
   and drifting sand sheets; `world/atmosphere.js` patches three's fog chunks with an analytic height fog.
 - `craft/craft.js` — the player's rigid body. Surf: hull contact springs, low longitudinal / high lateral
-  sand friction, sail pull. Flight: every membrane's `computeAero` in the per-particle apparent wind gives
+  sand friction (carving keeps most of the speed), sail pull, W pumps, downhill dunes add speed. Flight: every membrane's `computeAero` in the per-particle apparent wind gives
   lift, drag and stall; the lift is scaled per ship so its hull mass flies at its cruise speed.
 - `craft/wingrig.js` — articulated wings (shoulder, elbow, wrist, finger ribs, hydraulic brace) written
   into the membrane rest shapes each frame; sails furl and set.
@@ -32,6 +32,9 @@ Esc pauses. Click the canvas to capture the mouse. Gamepad: left stick, A flap/t
 - `ai.js` — rivals follow the course with a speed/energy model and run cloth when near the camera.
 - `audio.js` — procedural WebAudio (wind, sand hiss, storm, flaps, sail snaps, chimes, fanfare).
 - `dev/*.html` — test benches for terrain, landmarks, the wing rig and the audio engine.
+- `test/controls.mjs` — regression test: headless Chrome drives keyboard, arrows, mouse and a fake gamepad for
+  every ship and asserts right input turns right (as seen from the chase camera) in surf and flight, and that
+  surfing reaches take-off speed within 5 s. Run `node game/test/controls.mjs [shipId ...]` (`CHROME=` to override).
 
 URL flags: `?ship=<id>` preselect, `?autostart=1`, `?laps=N`, `?fps=1` overlay, `?dpr=1` fixed resolution,
 `?autopilot=1` the player flies itself (testing / captures).
