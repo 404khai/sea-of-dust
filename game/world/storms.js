@@ -52,7 +52,7 @@ export class Storms {
     this.group = new THREE.Group(); scene.add(this.group);
     const geo = new THREE.CylinderGeometry(1, 1.25, 1, 64, 12, true).translate(0, 0.5, 0);
     // start them on the course legs so a racer meets one each lap
-    const starts = [[900, 1300], [-500, -1700], [-1600, 300], [1700, -300]];
+    const starts = [[300, -600], [-900, -1900], [-2300, 600], [1500, 300]];
     for (let i = 0; i < count; i++) {
       const R = 360 + rnd() * 160, H = 520 + rnd() * 160;
       const mat = new THREE.ShaderMaterial({
@@ -100,10 +100,10 @@ export class Storms {
       if (d > c.R * 1.15) continue;
       const s = Math.max(0, 1 - Math.max(0, (d - c.R * 0.4) / (c.R * 0.75)));
       const k = 1 / 45;
-      const sw = 26 * s * c.spin / Math.max(d, 30) * Math.min(d, c.R) * 0.9;
-      out[0] += (-dz / Math.max(d, 1)) * sw + 30 * s * valueNoise3(x * k + t * 0.6, y * k, z * k + c.seed);
-      out[1] += 14 * s * valueNoise3(x * k + 17.1, y * k - t * 0.5, z * k - 3.3 + c.seed);
-      out[2] += (dx / Math.max(d, 1)) * sw + 30 * s * valueNoise3(x * k - 9.4, y * k + t * 0.4, z * k + 21.7 + c.seed);
+      const sw = 16 * s * c.spin / Math.max(d, 30) * Math.min(d, c.R) * 0.9;
+      out[0] += (-dz / Math.max(d, 1)) * sw + 16 * s * valueNoise3(x * k + t * 0.6, y * k, z * k + c.seed);
+      out[1] += 8 * s * valueNoise3(x * k + 17.1, y * k - t * 0.5, z * k - 3.3 + c.seed);
+      out[2] += (dx / Math.max(d, 1)) * sw + 16 * s * valueNoise3(x * k - 9.4, y * k + t * 0.4, z * k + 21.7 + c.seed);
     }
     return out;
   }

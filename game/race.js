@@ -53,7 +53,7 @@ export class Gates {
     this.time = t;
     for (const g of this.list) {
       const on = g.i === next;
-      g.beam.visible = on;
+      g.beam.visible = on && (!this.cam || g.pos.distanceTo(this.cam) > 260);
       g.ribbon.material.color.setHex(on ? 0xffd27a : g.start ? 0xff6a4a : 0x9a7a5a);
       g.ribbon.material.opacity = on ? 0.95 : 0.35;
       g.disc.material.uniforms.uOn.value = on ? 1 : 0.05;
@@ -88,7 +88,7 @@ export class Pickups {
         const g = terrain.heightAt(x, z);
         const ya = a.pos.y, yb = b.pos.y, f = (j + 0.5) / 5 * 0.2 + 0.4;
         const y = c.alt < 5 ? g + 7 : Math.max(g + 14, ya + (yb - ya) * f);
-        items.push({ p: new THREE.Vector3(x, y, z), active: true, t: 0, phase: Math.random() * 6 });
+        items.push({ p: new THREE.Vector3(x, y, z), active: true, t: 0, phase: Math.random() * 6, taken: new Map() });
       }
     }
     this.items = items;
@@ -110,7 +110,8 @@ export class Pickups {
   update(dt, t) {
     const hp = this.halo.geometry.attributes.position.array;
     this.items.forEach((it, i) => {
-      if (!it.active) { it.t -= dt; if (it.t <= 0) it.active = true; }
+      for (const [k, v] of it.taken) { if (v - dt <= 0) it.taken.delete(k); else it.taken.set(k, v - dt); }
+      it.active = !it.taken.has('player');
       const sc = it.active ? 1 : 0.0001;
       this._q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * 1.5 + it.phase);
       const p = it.p.clone(); p.y += Math.sin(t * 2 + it.phase) * 1.2;
@@ -121,11 +122,13 @@ export class Pickups {
     this.mesh.instanceMatrix.needsUpdate = true; this.halo.geometry.attributes.position.needsUpdate = true;
   }
 
-  collect(pos, radius) {
+  // each racer has its own respawn timers, so rivals ahead never strip the line bare for the player
+  collect(pos, radius, who = 'player') {
     let n = 0;
-    for (const it of this.items) if (it.active && it.p.distanceToSquared(pos) < radius * radius) { it.active = false; it.t = 14; n++; }
+    for (const it of this.items) if (!it.taken.has(who) && it.p.distanceToSquared(pos) < radius * radius) { it.taken.set(who, 12); n++; }
     return n;
   }
+  reset() { for (const it of this.items) it.taken.clear(); }
 }
 
 // Boost stacks: +1 per crystal (max 8); after 3.5 s without a pickup one stack drains every 1.6 s.

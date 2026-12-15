@@ -144,7 +144,8 @@ function setupRace(laps) {
   }
   racers = [{ isPlayer: true, name: me.def.name, color: COLORS[0], craft: player, get pos() { return player.pos; } }, ...rivals.map((r) => ({ isPlayer: false, name: r.name, color: r.color, rival: r, get pos() { return r.pos; } }))];
   race = { laps, time: 0, countdown: 3.999, started: false, gatesPassed: 0, nextGate: 0, finished: false, finishTime: 0, boost: new BoostStacks(), lastGate: null, missT: 0, order: [], sHint: -1 };
-  for (const it of pickups.items) it.active = true;
+  pickups.reset();
+  setTimeout(() => hud.card.classList.add('hidden'), 14000);
   hud.show(true); results.classList.add('hidden');
   state = 'race'; camSnap = true;
   lastCount = 4;
@@ -228,7 +229,7 @@ function autopilot() {
   let dh = want - player.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const surf = player.mode === 'surf' || (player.mode === 'launch' && player.contact > 0);
   if (surf) {
-    if (player.speed > player.vTakeoff && CONTROL[near.p.seg][3] !== 'surf') player.takeoff();
+    if (player.speed > player.vTakeoff * 0.88 && CONTROL[near.p.seg][3] !== 'surf') player.takeoff();
     return { steer: Math.max(-1, Math.min(1, -dh * 2.5)), pitch: 0, pump: 1, brake: 0, flap: 0 };
   }
   const e = new THREE.Euler().setFromQuaternion(player.quat, 'YXZ');
@@ -321,7 +322,7 @@ function raceTick(dt) {
     const rub = Math.max(-0.08, Math.min(0.1, (pTotal - r.total) / 2500 * 0.08));
     r.step(dt, { started: race.started && !(r.finished), rubber: rub, cloth: d2 < 380 * 380 && byDist.indexOf(byDist.find((x) => x[0] === r)) < 2 && (frameNo + rivals.indexOf(r)) % 2 === 0 });
     r.ship.root.visible = d2 < 2600 * 2600;
-    const n = pickups.collect(r.pos, r.M.radius * 0.6 + 10); if (n) r.boost.add(n);
+    const n = pickups.collect(r.pos, r.M.radius * 0.6 + 10, r.name); if (n) r.boost.add(n);
     if (!r.finished && r.total >= race.laps * COURSE.length) { r.finished = true; r.finishTime = race.time; }
     if (r.finished) r.speed *= 0.995;
   }
@@ -386,9 +387,10 @@ function updateCamera(dt) {
 function menuCamera(dt) {
   if (!preview) return;
   previewAz += dt * 0.12;
-  const p = preview.ship.root.position, L = preview.M.L, d = L * 1.55 + 40;
-  camera.position.set(p.x + Math.sin(previewAz) * d, p.y + L * 0.32 + 6, p.z + Math.cos(previewAz) * d);
-  camera.lookAt(p.x, p.y + L * 0.05, p.z);
+  const p = preview.ship.root.position, L = preview.M.L, sz = preview.M.size, d = Math.max(sz.x, sz.y, sz.z) * 1.7 + 30;
+  camera.position.set(p.x + Math.sin(previewAz) * d, p.y + d * 0.22, p.z + Math.cos(previewAz) * d);
+  const cy = (preview.M.box.min.y + preview.M.box.max.y) / 2;
+  camera.lookAt(p.x - Math.cos(previewAz) * d * 0.12, p.y + cy, p.z + Math.sin(previewAz) * d * 0.12);
   if (camera.fov !== 42) { camera.fov = 42; camera.updateProjectionMatrix(); }
   // the preview ship rides the breeze: rig animation plus cloth in the real wind
   const e = preview;
@@ -437,7 +439,7 @@ function loop(now) {
     while (acc >= DT && n < 3) { raceTick(DT); acc -= DT; n++; }
     if (n === 3) acc = 0;
     updateCamera(dtR);
-    gates.highlight(race.nextGate, U.time.value);
+    gates.cam = camera.position; gates.highlight(race.nextGate, U.time.value);
     const st = updateAtmos(dtR);
     spray.update(dtR, player, terrain);
     const hd = player.heading, fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(player.quat);
@@ -477,7 +479,12 @@ function loop(now) {
 }
 
 // ---------- boot
-window.__game = { get state() { return state; }, get player() { return player; }, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, perf };
+function simulate(sec) {
+  const t0 = performance.now();
+  for (let t = 0; t < sec; t += DT) { wind.step(DT); storms.step(DT, (x, z) => terrain.heightAt(x, z)); raceTick(DT); }
+  return performance.now() - t0;
+}
+window.__game = { simulate, get state() { return state; }, get player() { return player; }, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, perf };
 await selectShip(selected);
 loading.classList.add('hidden');
 menu.show(true);

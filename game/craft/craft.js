@@ -46,7 +46,10 @@ export function shipMetrics(ship, rig) {
     for (let i = 0; i < p.count; i += step) { pos.fromBufferAttribute(p, i).applyMatrix4(m); if (Math.abs(pos.x) < size.x * 0.18 + 1 && Math.abs(pos.z) < L * 0.4 && pos.y < lowest) lowest = pos.y; }
   });
   if (lowest < Infinity) keel = lowest;
-  return { box, size, L, mass, sailArea, wingArea, keel, halfW: Math.max(3, size.x * 0.5), radius: Math.max(size.z, size.x) * 0.42 };
+  let frontal = 0;
+  for (const o of ship.kit.obstacles) frontal += Math.PI * o.radii.x * o.radii.y;
+  if (frontal < 5) frontal = size.x * size.y * 0.12;
+  return { frontal, box, size, L, mass, sailArea, wingArea, keel, halfW: Math.max(3, size.x * 0.5), radius: Math.max(size.z, size.x) * 0.42 };
 }
 
 // 0..1 stats from physics quantities, normalised over the roster's plausible range
@@ -79,7 +82,11 @@ export class Craft {
     this.aoaTrim = 0.11;
     // aero gain so the membranes' real lift carries this mass at cruise and trim AoA
     const CLt = 1.25 * Math.sin(2 * this.aoaTrim);
-    this.aeroGain = (M.mass * G) / (0.5 * RHO * this.vCruise ** 2 * Math.max(60, M.wingArea) * CLt * 0.85);
+    const wingSet = new Set(rig?.wingMembranes || []);
+    let liftArea = M.wingArea;
+    for (const mb of ship.kit.membranes) if (mb.kind !== 'pennant' && !wingSet.has(mb)) liftArea += mb.area * Math.abs(mb.telemetry.normal[1]);
+    this.liftArea = Math.max(40, liftArea);
+    this.aeroGain = (M.mass * G) / (0.5 * RHO * this.vCruise ** 2 * this.liftArea * CLt * 0.85);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.quat = new THREE.Quaternion(); this.omega = new THREE.Vector3();
     this.acc = new THREE.Vector3();
     this.mode = 'surf'; this.airTime = 0; this.contact = 0; this.contactPts = [];
@@ -149,16 +156,19 @@ export class Craft {
     }
     const deploy = rig ? rig.deploy : 1;
     const gain = this.aeroGain * (surfing ? 0.35 : 1);
-    Fa.multiplyScalar(gain).applyQuaternion(this.quat);
+    Fa.multiplyScalar(gain);
+    // cloth aero is noisy (flutter, storm gusts): cap the net load the hull feels at 2.6 g
+    const cap = m * G * 2.6; if (Fa.length() > cap) Fa.setLength(cap);
+    Fa.applyQuaternion(this.quat);
     F.add(Fa);
-    T.addScaledVector(Ta, gain * 0.04);
+    Ta.multiplyScalar(gain * 0.03); { const tc = m * G * M.L * 0.04; if (Ta.length() > tc) Ta.setLength(tc); } T.add(Ta);
     this.tel.lift = lift * gain; this.tel.drag = drag * gain;
     this.tel.sailLoad = Math.min(1, (lift + drag) * gain / (m * G * 0.6));
 
     // --- body (hull) drag
     const sp = this.vel.length();
     _v.copy(this.vel).applyQuaternion(this._qinv);
-    const hullCd = 0.5 * RHO * (M.size.x * M.size.y * 0.22) * 0.55;
+    const hullCd = 0.5 * RHO * M.frontal * 0.32;
     F.addScaledVector(this.vel, -hullCd * sp);
     const aoa = Math.atan2(-_v.y, Math.max(1, _v.z));
     const slip = Math.atan2(_v.x, Math.max(1, Math.abs(_v.z)));
