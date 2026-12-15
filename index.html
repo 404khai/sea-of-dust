@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sea of Dust — desert airship regatta</title>
+<meta name="description" content="A sand-surfing airship race and seven procedurally-built desert ships, all in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 10 L14 10 L11 13 L5 13Z' fill='%23b07a45'/%3E%3Cpath d='M8 2 L8 10 L13 9Z' fill='%23e8dcc0'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #2a170c; --sand: #f3dcb2; --sand-dim: #e4c795; --gold: #ffd27a; --rust: #b8482a;
+    --glass: rgba(42, 23, 12, 0.52); --line: rgba(255, 225, 180, 0.22);
+    --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+    --sans: 'Trebuchet MS', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: #6a3018; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--sand); font: 16px/1.6 var(--sans);
+    background:
+      radial-gradient(120% 80% at 78% 8%, rgba(255, 214, 150, 0.55), rgba(255, 214, 150, 0) 60%),
+      radial-gradient(90% 60% at 15% 0%, rgba(232, 105, 58, 0.5), rgba(232, 105, 58, 0) 65%),
+      linear-gradient(180deg, #7d3a1c 0%, #b8703f 34%, #d9a866 62%, #c98d52 82%, #8f4a24 100%);
+    background-attachment: fixed;
+  }
+  /* dune silhouette: three soft ridges drawn with layered gradients, no assets */
+  body::before {
+    content: ''; position: fixed; inset: auto 0 0 0; height: 42vh; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(60% 130% at 12% 118%, #d8a468 0 60%, transparent 61%),
+      radial-gradient(52% 120% at 54% 128%, #c78a4e 0 60%, transparent 61%),
+      radial-gradient(70% 140% at 92% 120%, #b07340 0 60%, transparent 61%);
+    opacity: 0.9; filter: blur(1px);
+  }
+  .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 0 28px 72px; }
+
+  /* top bar */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0 0; }
+  .mark { display: flex; align-items: center; gap: 10px; font: 700 15px/1 var(--sans); letter-spacing: 0.22em; text-transform: uppercase; color: #fff3dc; text-shadow: 0 1px 8px rgba(60, 25, 5, 0.6); }
+  .mark svg { width: 26px; height: 26px; opacity: 0.95; }
+  .bar nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bar nav a { color: #fff0d6; text-decoration: none; font-size: 14px; letter-spacing: 0.04em; padding: 7px 12px; border-radius: 999px; border: 1px solid transparent; }
+  .bar nav a:hover, .bar nav a:focus-visible { border-color: var(--line); background: rgba(42, 23, 12, 0.28); }
+
+  /* hero */
+  .hero { padding: 66px 0 26px; max-width: 720px; }
+  .kicker { font: 700 12px/1 var(--sans); letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); }
+  h1 { margin: 14px 0 0; font: 700 clamp(52px, 9vw, 96px)/0.94 var(--serif); letter-spacing: 0.03em; color: #fff3dc; text-shadow: 0 6px 34px rgba(90, 40, 10, 0.55); }
+  .lede { margin: 18px 0 0; font-size: 19px; max-width: 56ch; color: #fff0d6; text-shadow: 0 1px 10px rgba(60, 25, 5, 0.55); }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; border-radius: 11px; padding: 15px 26px; font: 700 18px/1 var(--serif); letter-spacing: 0.08em; }
+  .btn.primary { color: #fff; background: linear-gradient(180deg, #f07a45, #a83a1e); box-shadow: 0 10px 28px rgba(120, 30, 10, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28); }
+  .btn.primary:hover { background: linear-gradient(180deg, #ff8b52, #b8421f); }
+  .btn.ghost { color: #fff3dc; border: 1px solid var(--line); background: var(--glass); backdrop-filter: blur(6px); }
+  .btn.ghost:hover { border-color: var(--gold); }
+  .btn small { font: 400 13px/1 var(--sans); letter-spacing: 0.02em; opacity: 0.8; }
+
+  /* facts strip */
+  .facts { display: flex; flex-wrap: wrap; gap: 10px 34px; margin: 44px 0 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .facts div { font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: #ffe9c8; opacity: 0.85; }
+  .facts b { display: block; font: 700 26px/1.1 var(--serif); letter-spacing: 0.02em; color: var(--gold); opacity: 1; text-transform: none; }
+
+  /* section heads */
+  h2 { margin: 56px 0 6px; font: 700 30px/1.1 var(--serif); color: #fff3dc; letter-spacing: 0.02em; }
+  .sub { margin: 0 0 22px; color: #ffe9c8; opacity: 0.85; max-width: 68ch; }
+
+  /* roster */
+  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; }
+  .ship { display: flex; flex-direction: column; background: var(--card, #f6ebd6); border: 1px solid #c9b189; border-radius: 14px; overflow: hidden; color: var(--ink); text-decoration: none; box-shadow: 0 10px 26px rgba(60, 40, 20, 0.22); transition: transform 0.16s ease, box-shadow 0.16s ease; }
+  .ship:hover, .ship:focus-visible { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(50, 28, 10, 0.32); }
+  .ship img { display: block; width: 100%; height: auto; aspect-ratio: 1/1; object-fit: cover; background: #efe3cd; }
+  .ship .txt { padding: 11px 13px 13px; border-top: 1px solid #d9c49b; display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .ship b { display: block; font: 700 17px/1.25 var(--serif); }
+  .ship span { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #7a6347; }
+  .ship .go { display: block; margin-top: auto; padding-top: 8px; font-size: 13px; font-weight: 700; color: #8f3a2b; }
+
+  /* panels */
+  .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 6px; }
+  .panel { padding: 20px 22px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(8px); }
+  .panel h3 { margin: 0 0 8px; font: 700 20px/1.2 var(--serif); color: #fff3dc; }
+  .panel p { margin: 0 0 12px; font-size: 15px; color: #ffeacb; }
+  .panel a.more { color: var(--gold); text-decoration: none; font-weight: 700; font-size: 14px; border-bottom: 2px solid rgba(255, 210, 122, 0.3); }
+  .panel a.more:hover { border-bottom-color: var(--gold); }
+  kbd { display: inline-block; min-width: 1.7em; padding: 1px 0.4em; margin: 0 0.1em; border: 1px solid rgba(255, 230, 190, 0.55); border-bottom-width: 2px; border-radius: 4px; font: 600 0.85em/1.5 var(--sans); text-align: center; background: rgba(0, 0, 0, 0.25); color: #fff3dc; }
+  ul.keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 14px; color: #ffeacb; }
+  ul.keys li { display: flex; gap: 10px; align-items: baseline; }
+  ul.keys i { flex: 0 0 132px; font-style: normal; opacity: 0.85; }
+
+  footer { margin-top: 62px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: #ffe9c8; opacity: 0.75; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; }
+  footer a { color: #fff3dc; }
+  @media (prefers-reduced-motion: reduce) { .ship { transition: none; } .ship:hover { transform: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="mark">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 10 L14 10 L11 13 L5 13Z" fill="#e8dcc0"/><path d="M8 1.5 L8 10 L13.2 8.8Z" fill="#ffd27a"/></svg>
+      Sea of Dust
+    </div>
+    <nav>
+      <a href="game/">Race</a>
+      <a href="airships/">Wind tunnel</a>
+      <a href="airships/gallery.html">Gallery</a>
+    </nav>
+  </div>
+
+  <header class="hero">
+    <div class="kicker">Dune Regatta</div>
+    <h1>Sea of Dust</h1>
+    <p class="lede">Seven cloth-winged airships, one 11&nbsp;km course across a drowning desert. Surf the dunes, unfold the wings, and race the storms in the browser.</p>
+    <div class="cta">
+      <a class="btn primary" href="game/">Start the race</a>
+      <a class="btn ghost" href="airships/">Wind tunnel <small>inspect a ship</small></a>
+    </div>
+  </header>
+
+  <div class="facts">
+    <div><b>7</b> ships</div>
+    <div><b>11 km</b> course</div>
+    <div><b>21</b> gates</div>
+    <div><b>6</b> rivals</div>
+    <div><b>0</b> downloads</div>
+  </div>
+
+  <h2>The fleet</h2>
+  <p class="sub">Every ship is generated in code from baked hulls and real cloth membranes. Pick one to start the race with it, or open it in the wind tunnel to see the rig move.</p>
+  <div class="roster" id="roster"></div>
+
+  <h2>Rooms in the workshop</h2>
+  <div class="panels">
+    <div class="panel">
+      <h3>The regatta</h3>
+      <p>Choose a ship, pump the sand to take-off speed, deploy the wings and fly the gates through canyons, arches, a rock forest and a sandstorm. Wind crystals stack speed for the sprint home.</p>
+      <a class="more" href="game/">Play the race →</a>
+    </div>
+    <div class="panel">
+      <h3>Wind tunnel</h3>
+      <p>Fly a single ship with the cloth sails and wings running on the real wind field, with every membrane's loads on screen. The same physics the race runs.</p>
+      <a class="more" href="airships/">Open the tunnel →</a>
+    </div>
+    <div class="panel">
+      <h3>Gallery</h3>
+      <p>The seven ships beside the concept art they were modelled from, each rendered from its reference's own camera.</p>
+      <a class="more" href="airships/gallery.html">See the pairings →</a>
+    </div>
+  </div>
+
+  <h2>Controls</h2>
+  <div class="panels">
+    <div class="panel">
+      <ul class="keys">
+        <li><i><kbd>W</kbd>/<kbd>S</kbd></i> pump the sand, brake</li>
+        <li><i><kbd>A</kbd><kbd>D</kbd></i> steer — right turns right</li>
+        <li><i><kbd>Space</kbd></i> take off · hold to flap</li>
+        <li><i><kbd>C</kbd> <kbd>M</kbd> <kbd>I</kbd></i> camera · mute · invert mouse</li>
+        <li><i>Mouse / stick</i> full flight control</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Made to run offline</h3>
+      <p>No network assets, no build step: three.js is vendored, textures and dunes are generated or baked, and the ships are shipped as <code>.bin</code> sculpts. Serve the folder and it runs.</p>
+      <p style="margin:0"><a class="more" href="https://github.com/404khai/sea-of-dust">Source on GitHub →</a></p>
+    </div>
+  </div>
+
+  <footer>
+    <span>Built with three.js, vendored. Rendered live in your browser.</span>
+    <span><a href="game/">Race</a> · <a href="airships/">Wind tunnel</a> · <a href="airships/gallery.html">Gallery</a></span>
+  </footer>
+</div>
+
+<script>
+  // The roster is plain data: one card per ship, linking into the race with ?ship=<id>.
+  const SHIPS = [
+    ['dauntless', 'Dauntless', 'Flagship · wing rig'],
+    ['raider', 'Crimson Split-Raider', 'Harpooner · split hull'],
+    ['ashdhow', 'Ash Dhow', 'Junk-schooner · four masts'],
+    ['trident', 'Trident’s Wake', 'Lug-rigged · long keel'],
+    ['manta', 'Kestrel Manta', 'Wide wings · fast glide'],
+    ['dragon', 'Wyrm Corsair', 'Black sails · heavy'],
+    ['shark', 'Saw-Jaw Brig', 'Brig · low and quick'],
+  ];
+  const roster = document.getElementById('roster');
+  roster.innerHTML = SHIPS.map(([id, name, note]) => `
+    <a class="ship" href="game/?ship=${id}">
+      <img src="airships/gallery/thumbs/${id}.jpg" alt="${name}" width="440" height="440" loading="lazy" decoding="async">
+      <span class="txt"><b>${name}</b><span>${note}</span><span class="go">Race with it →</span></span>
+    </a>`).join('');
+</script>
+</body>
+</html>
