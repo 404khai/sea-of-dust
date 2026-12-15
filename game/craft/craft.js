@@ -156,10 +156,14 @@ export class Craft {
     }
     const deploy = rig ? rig.deploy : 1;
     const gain = this.mode === 'surf' ? Math.min(this.aeroGain, 1.2) * 0.4 : this.aeroGain;
-    Fa.multiplyScalar(gain);
+    // lift (across the apparent wind) carries the calibrated gain; drag along it only a third of it,
+    // so the scaled-up cloth keeps a glider-like lift/drag ratio instead of the raw luffing-canvas one
+    Fa.applyQuaternion(this.quat);
+    { const o = [0, 0, 0]; this.wind.sample(this.pos.x, this.pos.y, this.pos.z, o);
+      const u = new THREE.Vector3(o[0], o[1], o[2]).sub(this.vel); const ul = u.length();
+      if (ul > 1) { u.divideScalar(ul); const fd = Fa.dot(u); const Fd = u.multiplyScalar(fd); Fa.sub(Fd).multiplyScalar(gain).addScaledVector(Fd, gain * (this.mode === 'surf' ? 1 : 0.3)); } else Fa.multiplyScalar(gain); }
     // cloth aero is noisy (flutter, storm gusts): cap the net load the hull feels at 2.6 g
     const cap = m * G * 2.6; if (Fa.length() > cap) Fa.setLength(cap);
-    Fa.applyQuaternion(this.quat);
     F.add(Fa);
     Ta.multiplyScalar(gain * 0.03); { const tc = m * G * M.L * 0.04; if (Ta.length() > tc) Ta.setLength(tc); } T.add(Ta);
     this.tel.lift = lift * gain; this.tel.drag = drag * gain;
@@ -188,7 +192,7 @@ export class Craft {
 
     // --- ground contact on the heightfield
     this.contact = 0; this.contactPts.length = 0;
-    let pen = 0, impact = 0;
+    let pen = 0, impact = 0, steep = 0;
     const kS = (m * G) / (this.hullPts.length * 0.55), cS = 2 * Math.sqrt(kS * m / this.hullPts.length) * 0.55;
     const n = new THREE.Vector3();
     for (const hp of this.hullPts) {
@@ -206,10 +210,12 @@ export class Craft {
       F.add(fv);
       T.add(_r.clone().cross(fv).applyQuaternion(this._qinv));
       pen = Math.max(pen, d);
+      steep += n.y < 0.65 ? 1 : 0;
       this.contactPts.push(_p.clone());
     }
     const grounded = this.contact > 0;
-    if (grounded) {
+    this.onWall = steep > 0 && steep >= this.contact * 0.5;
+    if (grounded && !this.onWall) {
       // sand friction: low along the hull, high across it (carving), plus speed-squared plough drag
       const vf = this.vel.dot(fwd), vr = this.vel.dot(right);
       const load = Math.min(1, this.contact / 3);

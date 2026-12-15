@@ -36,7 +36,7 @@ export class Rival {
     let target;
     if (!started) target = 0;
     else if (this.mode === 'surf') target = this.vTakeoff * 1.35 * (0.95 + 0.05 * this.skill);
-    else target = this.vCruise * (0.8 + 0.12 * this.skill) * (1 + 0.045 * this.boost.n) * (1 - 0.3 * storm) * (1 + rubber);
+    else target = this.vCruise * (0.78 + 0.12 * this.skill) * (1 + 0.045 * this.boost.n) * (1 - 0.3 * storm) * (1 + rubber);
     const acc = this.mode === 'surf' ? 4.5 + 2 * st.speed : 3 + 2 * st.lift;
     this.speed += Math.max(-8, Math.min(acc, (target - this.speed) * 0.8)) * dt;
     if (started && this.mode === 'surf' && this.s > this.takeoffAt && this.s < COURSE.length * 0.5 && this.speed > this.vTakeoff * 0.9) { this.mode = 'flight'; this.rig && (this.rig.target = 1); }

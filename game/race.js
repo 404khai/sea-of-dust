@@ -69,13 +69,13 @@ export class Gates {
   }
 
   // did the segment a->b pass through gate g's disc (with slack for the ship's size)?
-  crossed(g, a, b, slack = 1.3) {
+  crossed(g, a, b, slack = 2.0) {
     const da = (a.x - g.pos.x) * g.normal.x + (a.z - g.pos.z) * g.normal.z, db = (b.x - g.pos.x) * g.normal.x + (b.z - g.pos.z) * g.normal.z;
     if (!(da < 0 && db >= 0)) return null;
     const t = da / (da - db);
     const px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t, pz = a.z + (b.z - a.z) * t;
     const r = Math.hypot(px - g.pos.x, py - g.pos.y, pz - g.pos.z);
-    return r < this.radius * slack ? 'hit' : 'miss';
+    return r < this.radius * slack ? 'hit' : r < this.radius * 5 ? 'miss' : null;
   }
 }
 

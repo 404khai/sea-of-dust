@@ -64,7 +64,13 @@ export async function placeLandmarks(scene, terrain, gates) {
       }
     }
     // skeleton straddling the course, ruins on the ruins leg, a low-poly arch on the open dunes
-    const find = (kind, f = 0.5) => { const P = COURSE.pts.filter((p) => CONTROL[p.seg][3] === kind); return P[Math.floor(P.length * f)]; };
+    // centre the big walk-through landmarks midway between two gates so a gate ring never sits inside them
+    const find = (kind, f = 0.5) => {
+      const P = COURSE.pts.filter((p) => CONTROL[p.seg][3] === kind), p0 = P[Math.floor(P.length * f)];
+      const G = gates.list, k = G.findIndex((g, i) => g.s <= p0.s && (G[i + 1]?.s ?? COURSE.length) > p0.s);
+      const s = (G[k].s + (G[k + 1]?.s ?? COURSE.length)) / 2, c = courseAt(s);
+      return { x: c.x, z: c.z, tx: c.tx, tz: c.tz };
+    };
     const sk = find('skeleton', 0.45); if (sk) add(L.buildSkeleton({ length: 340, seed: 2 }), sk.x, sk.z, Math.atan2(sk.tx, sk.tz), 10);
     const ru = find('ruins', 0.4); if (ru) add(L.buildRuins({ width: 190, depth: 260, seed: 4 }), ru.x, ru.z, Math.atan2(ru.tx, ru.tz), 2);
     const du = find('dune', 0.3); if (du) add(L.buildArch({ span: 240, height: 170, thickness: 36, seed: 9, style: 'lowpoly' }), du.x, du.z, Math.atan2(du.tx, du.tz), 6);

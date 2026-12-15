@@ -237,8 +237,10 @@ function readInput(dt) {
 // autopilot for capture/testing: ?autopilot=1 flies the player round the course
 function autopilot() {
   const near = nearestOnCourse(player.pos.x, player.pos.z, race.sHint, 40);
-  const ahead = courseAt(near.p.s + Math.max(160, player.speed * 3.2));
-  const want = Math.atan2(ahead.x - player.pos.x, ahead.z - player.pos.z);
+  const ahead = courseAt(near.p.s + Math.max(110, player.speed * 2.2));
+  const gt = gates.list[race.nextGate], gd = gt.pos.distanceTo(player.pos);
+  const aim = gd < 500 && gd > 30 ? gt.pos : ahead;
+  const want = Math.atan2(aim.x - player.pos.x, aim.z - player.pos.z);
   let dh = want - player.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
   const surf = player.mode === 'surf';
   if (surf) {
@@ -248,8 +250,9 @@ function autopilot() {
   const e = new THREE.Euler().setFromQuaternion(player.quat, 'YXZ');
   const bankT = Math.max(-0.9, Math.min(0.9, -dh * 2.2));
   const steer = Math.max(-1, Math.min(1, (e.z - bankT) * 2.2));
-  const g = terrain.heightAt(ahead.x, ahead.z), g0 = terrain.heightAt(player.pos.x, player.pos.z);
-  const tY = Math.max(g, g0) + Math.max(35, ahead.alt);
+  let g = terrain.heightAt(player.pos.x, player.pos.z);
+  for (let k = 40; k <= 240; k += 40) { const c = courseAt(near.p.s + k); g = Math.max(g, terrain.heightAt(c.x, c.z)); }
+  const tY = gd < 400 ? Math.max(gt.pos.y, g + 25) : g + Math.max(35, ahead.alt);
   const climb = Math.min(player.speed < player.vCruise * 0.8 ? 0 : 1, (tY - player.pos.y) * 0.03 - player.vel.y * 0.08);
   const pitch = Math.max(-1, Math.min(1, -climb * 1.2 + Math.max(0, player.tel.aoa - 0.24) * 5));
   return { steer, pitch, pump: 0, brake: 0, flap: player.speed < player.vCruise * 1.1 || tY > player.pos.y + 10 ? 1 : 0 };
@@ -322,12 +325,17 @@ function raceTick(dt) {
   const g = gates.list[race.nextGate];
   const res = gates.crossed(g, prevPos, player.pos);
   if (res === 'hit') {
+    race.gateT = 0;
     race.gatesPassed++; race.nextGate = (race.nextGate + 1) % gates.list.length; audio.checkpoint();
     const n = gates.list.length;
     if (race.gatesPassed === race.laps * n + 1) { race.finished = true; race.finishTime = race.time; audio.finish(placeOf(player)); hud.flash('FINISH!', 3); setTimeout(showResults, 2500); }
     else if (race.gatesPassed > 1 && (race.gatesPassed - 1) % n === 0) hud.flash(`Lap ${(race.gatesPassed - 1) / n + 1}`, 1.6);
   } else if (res === 'miss') { race.missT = 2.5; audio.wrongWay(); }
   race.missT -= dt;
+  // stuck against a canyon wall or stalled out on the sand away from the course: put the racer back
+  race.stuckT = (player.speed < 12 && player.mode !== 'surf') || player.onWall ? (race.stuckT || 0) + dt : 0;
+  race.gateT = (race.gateT || 0) + (race.started ? dt : 0);
+  if (race.started && !race.finished && (race.stuckT > 5 || race.gateT > 75)) { race.stuckT = 0; race.gateT = 0; resetToGate(); }
   // rivals: cloth on the two nearest
   const byDist = rivals.map((r) => [r, r.pos.distanceToSquared(camera.position)]).sort((a, b) => a[1] - b[1]);
   const pTotal = playerTotal();
@@ -442,7 +450,7 @@ const perf = { fps: 0, sim: 0, render: 0 }; window.__perf = perf;
 const fpsEl = Q.has('fps') ? Object.assign(document.createElement('div'), { className: 'fps' }) : null; if (fpsEl) ui.appendChild(fpsEl);
 function loop(now) {
   requestAnimationFrame(loop);
-  const dtR = Math.min(0.1, (now - last) / 1000); last = now; frameNo++;
+  const dtR = Q.has('capture') ? 1 / 30 : Math.min(0.1, (now - last) / 1000); last = now; frameNo++;
   const t0 = performance.now();
   U.time.value += dtR;
   wind.step(dtR); storms.step(dtR, (x, z) => terrain.heightAt(x, z));
