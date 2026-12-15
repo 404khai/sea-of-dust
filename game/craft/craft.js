@@ -86,7 +86,7 @@ export class Craft {
     let liftArea = M.wingArea;
     for (const mb of ship.kit.membranes) if (mb.kind !== 'pennant' && !wingSet.has(mb)) liftArea += mb.area * Math.abs(mb.telemetry.normal[1]);
     this.liftArea = Math.max(40, liftArea);
-    this.aeroGain = (M.mass * G) / (0.5 * RHO * this.vCruise ** 2 * this.liftArea * CLt * 0.85);
+    this.aeroGain = Math.min(3, (M.mass * G) / (0.5 * RHO * this.vCruise ** 2 * this.liftArea * CLt * 0.85));
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.quat = new THREE.Quaternion(); this.omega = new THREE.Vector3();
     this.acc = new THREE.Vector3();
     this.mode = 'surf'; this.airTime = 0; this.contact = 0; this.contactPts = [];
@@ -155,7 +155,7 @@ export class Craft {
       if (mb.kind !== 'pennant') { lift += t.lift; drag += t.drag; }
     }
     const deploy = rig ? rig.deploy : 1;
-    const gain = this.aeroGain * (surfing ? 0.35 : 1);
+    const gain = surfing ? Math.min(this.aeroGain, 1.2) * 0.4 : this.aeroGain;
     Fa.multiplyScalar(gain);
     // cloth aero is noisy (flutter, storm gusts): cap the net load the hull feels at 2.6 g
     const cap = m * G * 2.6; if (Fa.length() > cap) Fa.setLength(cap);
@@ -216,7 +216,7 @@ export class Craft {
       F.addScaledVector(right, -vr * m * grip);
       F.addScaledVector(fwd, -Math.sign(vf) * m * G * (0.035 + 0.25 * I.brake) * load - vf * Math.abs(vf) * m * 0.00035);
       if (surfing) {
-        const pumpA = (5.2 + 2 * this.stats.speed) * I.pump * Math.max(0, 1 - sp / (this.vTakeoff * 1.45));
+        const pumpA = (6.5 + 2.5 * this.stats.speed) * I.pump * Math.max(0, 1 - sp / (this.vTakeoff * 1.6));
         F.addScaledVector(fwd, m * pumpA * load);
       }
     }

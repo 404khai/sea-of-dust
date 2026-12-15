@@ -303,7 +303,7 @@ function raceTick(dt) {
   player.step(dt);
   collide(player);
   race.boost.step(dt);
-  const got = pickups.collect(player.pos, player.M.radius * 0.6 + 10);
+  const got = pickups.collect(player.pos, player.M.halfW + 14);
   if (got) { race.boost.add(got); audio.pickup(race.boost.n); if (race.boost.n >= 3) audio.boost(); hud.flash(`Wind crystal ×${race.boost.n}`, 0.9, 'boost'); }
   // gates
   const g = gates.list[race.nextGate];
@@ -322,7 +322,7 @@ function raceTick(dt) {
     const rub = Math.max(-0.08, Math.min(0.1, (pTotal - r.total) / 2500 * 0.08));
     r.step(dt, { started: race.started && !(r.finished), rubber: rub, cloth: d2 < 380 * 380 && byDist.indexOf(byDist.find((x) => x[0] === r)) < 2 && (frameNo + rivals.indexOf(r)) % 2 === 0 });
     r.ship.root.visible = d2 < 2600 * 2600;
-    const n = pickups.collect(r.pos, r.M.radius * 0.6 + 10, r.name); if (n) r.boost.add(n);
+    const n = pickups.collect(r.pos, r.M.halfW + 14, r.name); if (n) r.boost.add(n);
     if (!r.finished && r.total >= race.laps * COURSE.length) { r.finished = true; r.finishTime = race.time; }
     if (r.finished) r.speed *= 0.995;
   }
@@ -465,6 +465,7 @@ function loop(now) {
     if (preview) lights.follow(preview.ship.root.position);
     audio.update(dtR, { speed: 6, airspeed: 6, surfing: false, grounded: true, altitude: 0, storm: 0, boost: 0, stacks: 0, stall: 0, wingDeploy: 1, sailLoad: 0.2, paused: false });
   }
+  if (window.__freeCam) { const f = window.__freeCam; camera.position.set(f[0], f[1], f[2]); camera.lookAt(f[3], f[4], f[5]); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } }
   terrain.follow(camera);
   sky.position.copy(camera.position);
   const t1 = performance.now();

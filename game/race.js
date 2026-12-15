@@ -41,7 +41,8 @@ export class Gates {
             float v = (smoothstep(1.0, 0.75, r) * 0.25 + sw * 0.25 * smoothstep(1.0, 0.2, r)) * smoothstep(1.0, 0.92, r) + smoothstep(0.96, 1.0, r) * 0.0;
             gl_FragColor = vec4(uCol * v * (0.2 + uOn), 1.0); }`,
       }));
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(4, 10, 900, 12, 1, true).translate(0, 450 - radius, 0), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(4, 10, 900, 12, 1, true).translate(0, 450 - radius, 0), new THREE.MeshBasicMaterial({ color: 0xc07a30, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+      beam.visible = false;
       gate.add(ribbon, disc, beam);
       this.group.add(gate);
       this.list.push({ i, s, pos: gate.position.clone(), normal: new THREE.Vector3(c.tx, 0, c.tz), gate, ribbon, disc, beam, surf, start: i === 0 });
@@ -83,7 +84,7 @@ export class Pickups {
       const line = k % 3;
       for (let j = 0; j < 5; j++) {
         const s = sMid + (j - 2) * 34, c = courseAt(s);
-        const lat = (line === 0 ? 0 : line === 1 ? 26 : -26) + Math.sin(s * 0.01) * 8;
+        const lat = (line === 0 ? 0 : line === 1 ? 16 : -16) + Math.sin(s * 0.01) * 5;
         const x = c.x - c.tz * lat, z = c.z + c.tx * lat;
         const g = terrain.heightAt(x, z);
         const ya = a.pos.y, yb = b.pos.y, f = (j + 0.5) / 5 * 0.2 + 0.4;
