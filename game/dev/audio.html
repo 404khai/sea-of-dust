@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sea of Dust · audio bench</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root { --sand:#e2b77a; --rock:#b5532f; --deep:#3a1d12; --ink:#2a160d; --pale:#e8c9a0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:13px/1.4 system-ui,sans-serif; color:var(--ink); background:linear-gradient(170deg,#f1d6a8 0%,#e2b77a 45%,#c8754a 100%); min-height:100vh; }
+  header { padding:14px 20px; display:flex; gap:14px; align-items:center; background:linear-gradient(90deg,#8e3b22,#b5532f); color:#fbe8c8; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.08em; text-transform:uppercase; }
+  header .sp { flex:1; }
+  main { display:grid; grid-template-columns:330px 1fr; gap:14px; padding:14px; }
+  section { background:rgba(251,236,210,.78); border:1px solid rgba(142,59,34,.35); border-radius:10px; padding:10px 12px; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.12em; margin:0 0 8px; color:#8e3b22; }
+  label.r { display:grid; grid-template-columns:92px 1fr 44px; gap:6px; align-items:center; margin:3px 0; }
+  label.r output { text-align:right; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:#b5532f; }
+  .chk { display:inline-flex; gap:4px; margin-right:12px; align-items:center; }
+  button { font:inherit; border:1px solid #8e3b22; background:#f6e2bf; color:var(--ink); border-radius:6px; padding:5px 9px; margin:2px; cursor:pointer; }
+  button:hover { background:#fff1d8; } button.big { background:#b5532f; color:#fbe8c8; font-weight:600; }
+  .grid { display:flex; flex-wrap:wrap; }
+  canvas { width:100%; display:block; background:#2a160d; border-radius:6px; }
+  #stats, #offline { font:12px/1.5 ui-monospace,monospace; white-space:pre-wrap; }
+  .meter { height:14px; background:#2a160d; border-radius:4px; overflow:hidden; margin:6px 0; }
+  .meter i { display:block; height:100%; width:0; background:linear-gradient(90deg,#d9a066,#e2b77a 70%,#ffe2b0 85%,#b5532f); }
+</style>
+<script type="importmap">{ "imports": { "three": "../../airships/vendor/three/three.module.js", "three/addons/": "../../airships/vendor/three/addons/" } }</script>
+</head>
+<body>
+<header><h1>Sea of Dust · audio bench</h1><button class="big" id="start">▶ Start audio</button>
+  <span class="chk"><input type="checkbox" id="mute">mute</span>
+  <label class="chk">vol <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+  <span class="sp"></span><button class="big" id="demo">Race demo</button><button class="big" id="offbtn">Offline mix check</button></header>
+<main>
+  <div>
+    <section><h2>Player state → update()</h2><div id="sliders"></div>
+      <div style="margin-top:6px"><span class="chk"><input type="checkbox" id="surfing" checked>surfing</span><span class="chk"><input type="checkbox" id="grounded">grounded</span><span class="chk"><input type="checkbox" id="paused">paused</span><span class="chk"><input type="checkbox" id="link" checked>airspeed=speed</span></div>
+      <div style="margin-top:6px"><button data-preset="idle">idle</button><button data-preset="surf">surf</button><button data-preset="fly">fly</button><button data-preset="storm">full storm</button><button data-preset="boost">boost</button><button data-preset="stall">stall</button></div>
+    </section>
+  </div>
+  <div style="display:grid;gap:14px;align-content:start">
+    <section><h2>One-shots</h2>
+      <label class="r">strength <input type="range" id="k" min="0" max="1" step="0.01" value="0.7"><output id="ko">0.70</output></label>
+      <div class="grid" id="shots"></div></section>
+    <section><h2>Output</h2><canvas id="scope" width="1200" height="220"></canvas><div class="meter"><i id="peak"></i></div><div id="stats">not started</div></section>
+    <section><h2>Offline render (OfflineAudioContext, race demo script, volume 1.0): envelope + spectrogram</h2><canvas id="wave" width="1200" height="380"></canvas><div id="offline">press “Offline mix check”</div></section>
+  </div>
+</main>
+<script type="module">
+import { GameAudio } from '../audio.js';
+const $ = (id) => document.getElementById(id);
+const audio = new GameAudio();
+window.audio = audio;
+const S = { speed: 0, airspeed: 0, altitude: 0, storm: 0, boost: 0, stacks: 0, stall: 0, wingDeploy: 0, sailLoad: 0, surfing: true, grounded: false, paused: false };
+const RANGES = { speed: [0, 110, 0.5], airspeed: [0, 110, 0.5], altitude: [0, 200, 1], storm: [0, 1, 0.01], boost: [0, 1, 0.01], stacks: [0, 8, 1], stall: [0, 1, 0.01], wingDeploy: [0, 1, 0.01], sailLoad: [0, 1, 0.01] };
+const inputs = {};
+for (const [k, [a, b, st]] of Object.entries(RANGES)) {
+  const l = document.createElement('label'); l.className = 'r';
+  l.innerHTML = `${k}<input type="range" min="${a}" max="${b}" step="${st}" value="${S[k]}"><output>${S[k]}</output>`;
+  const i = l.querySelector('input'), o = l.querySelector('output');
+  i.oninput = () => { S[k] = +i.value; o.textContent = (+i.value).toFixed(st < 1 ? 2 : 0); if (k === 'speed' && $('link').checked) setS('airspeed', S.speed); };
+  inputs[k] = { i, o, st }; $('sliders').append(l);
+}
+const setS = (k, v) => { S[k] = v; if (inputs[k]) { inputs[k].i.value = v; inputs[k].o.textContent = (+v).toFixed(inputs[k].st < 1 ? 2 : 0); } else if ($(k)) $(k).checked = !!v; };
+for (const k of ['surfing', 'grounded', 'paused']) $(k).onchange = () => (S[k] = $(k).checked);
+const PRESETS = {
+  idle: { speed: 0, airspeed: 0, storm: 0, boost: 0, stall: 0, sailLoad: 0.1, wingDeploy: 0, surfing: true, altitude: 0 },
+  surf: { speed: 70, airspeed: 70, storm: 0, boost: 0, stall: 0, sailLoad: 0.6, wingDeploy: 0, surfing: true, altitude: 0 },
+  fly: { speed: 80, airspeed: 85, storm: 0, boost: 0, stall: 0, sailLoad: 0.7, wingDeploy: 1, surfing: false, altitude: 60 },
+  storm: { speed: 70, airspeed: 75, storm: 1, sailLoad: 0.9, wingDeploy: 1, surfing: false, altitude: 30 },
+  boost: { speed: 100, airspeed: 105, boost: 1, stacks: 5, surfing: false, wingDeploy: 1, sailLoad: 0.8, altitude: 40 },
+  stall: { speed: 25, airspeed: 22, stall: 0.9, surfing: false, wingDeploy: 1, sailLoad: 0.2, altitude: 80 },
+};
+document.querySelectorAll('[data-preset]').forEach((b) => (b.onclick = () => { for (const [k, v] of Object.entries(PRESETS[b.dataset.preset])) setS(k, v); audio.ui('select'); }));
+$('k').oninput = () => ($('ko').textContent = (+$('k').value).toFixed(2));
+const K = () => +$('k').value;
+const SHOTS = {
+  'flap': () => audio.flap(K()), 'sailSnap': () => audio.sailSnap(K()),
+  'jointClank 0': () => audio.jointClank(0), 'jointClank 1': () => audio.jointClank(1), 'jointClank 2': () => audio.jointClank(2), 'jointClank 3': () => audio.jointClank(3),
+  'deploy wings (4 joints)': () => [0, 1, 2, 3].forEach((i) => setTimeout(() => audio.jointClank(i), i * 180)),
+  'takeoff': () => audio.takeoff(), 'pickup': () => { setS('stacks', Math.min(8, S.stacks + 1)); audio.pickup(S.stacks); },
+  'boost': () => { audio.boost(); setS('boost', 1); }, 'checkpoint': () => audio.checkpoint(), 'wrongWay': () => audio.wrongWay(),
+  'countdown 3·2·1·GO': () => { [3, 2, 1].forEach((n, i) => setTimeout(() => audio.countdown(n), i * 1000)); setTimeout(() => audio.go(), 3000); },
+  'finish 1st': () => audio.finish(1), 'finish 3rd': () => audio.finish(3), 'finish 6th': () => audio.finish(6),
+  'impact': () => audio.impact(K()), 'ui hover': () => audio.ui('hover'), 'ui select': () => audio.ui('select'), 'ui back': () => audio.ui('back'),
+};
+for (const [name, fn] of Object.entries(SHOTS)) {
+  const b = document.createElement('button'); b.textContent = name; b.onclick = async () => { await audio.start(); fn(); };
+  if (!name.startsWith('ui')) b.onmouseenter = () => audio.ctx && audio.ui('hover');
+  $('shots').append(b);
+}
+
+// Scripted race (~32 s), shared by the realtime demo and the offline render.
+const DEMO_LEN = 32;
+const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
+function demoState(t) {
+  const fly = t > 10 && t < 27, s = {};
+  s.speed = t < 3 ? 0 : t < 9 ? lerp(0, 75, (t - 3) / 6) : t < 27 ? 80 + 10 * Math.sin(t) : 60;
+  s.airspeed = s.speed + (fly ? 8 : 0);
+  s.surfing = !fly && t > 3; s.grounded = t < 3; s.altitude = fly ? lerp(0, 70, (t - 10) / 4) * (t > 25 ? lerp(1, 0, (t - 25) / 2) : 1) : 0;
+  s.wingDeploy = t < 9 ? 0 : lerp(0, 1, t - 9); s.sailLoad = t < 3 ? 0.1 : 0.55 + 0.35 * Math.sin(t * 0.7) ** 2;
+  s.storm = t < 16 ? 0 : t < 19 ? (t - 16) / 3 : t < 22 ? 1 : lerp(1, 0, (t - 22) / 2);
+  s.boost = t >= 12 && t < 16 ? lerp(1, 0, (t - 12) / 4) : 0; s.stacks = t < 5 ? 0 : t < 6 ? 1 : t < 7 ? 2 : 3;
+  s.stall = t > 20 && t < 22 ? 0.85 : 0; s.paused = false;
+  return s;
+}
+const DEMO_EVENTS = [
+  [0, (a) => a.countdown(3)], [1, (a) => a.countdown(2)], [2, (a) => a.countdown(1)], [3, (a) => a.go()],
+  [5, (a) => a.pickup(1)], [6, (a) => a.pickup(2)], [7, (a) => a.pickup(3)], [8, (a) => a.checkpoint()],
+  [9, (a) => a.jointClank(0)], [9.2, (a) => a.jointClank(1)], [9.4, (a) => a.jointClank(2)], [9.6, (a) => a.jointClank(3)], [9.85, (a) => a.sailSnap(0.8)],
+  [10, (a) => a.takeoff()], ...[10.6, 11.4, 12.2, 13, 13.8, 14.6, 15.4].map((t, i) => [t, (a) => a.flap(0.5 + 0.5 * (i % 3) / 2)]),
+  [12, (a) => a.boost()], [18, (a) => a.sailSnap(1)], [19.3, (a) => a.flap(1)], [20.2, (a) => a.sailSnap(0.9)], [24, (a) => a.impact(0.85)],
+  [25, (a) => a.wrongWay()], [26, (a) => a.checkpoint()], [27, (a) => a.impact(0.35)], [29, (a) => a.finish(1)],
+];
+let demoT = -1, demoI = 0;
+$('demo').onclick = async () => { await audio.start(); audio.ui('select'); demoT = 0; demoI = 0; };
+
+$('start').onclick = async () => { await audio.start(); $('start').textContent = 'audio running'; audio.ui('select'); };
+$('mute').onchange = () => audio.setMuted($('mute').checked);
+$('vol').oninput = () => audio.setVolume(+$('vol').value);
+
+const scope = $('scope'), sc = scope.getContext('2d');
+let last = performance.now(), upd = [], peakHold = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (demoT >= 0) {
+    demoT += dt; const s = demoState(demoT);
+    for (const [k, v] of Object.entries(s)) setS(k, v);
+    while (demoI < DEMO_EVENTS.length && DEMO_EVENTS[demoI][0] <= demoT) DEMO_EVENTS[demoI++][1](audio);
+    if (demoT > DEMO_LEN) demoT = -1;
+  }
+  if (audio.ctx) {
+    const t0 = performance.now(); audio.update(dt, S); upd.push(performance.now() - t0); if (upd.length > 120) upd.shift();
+    const an = audio.analyser, n = an.fftSize, td = new Float32Array(n), fd = new Float32Array(an.frequencyBinCount);
+    an.getFloatTimeDomainData(td); an.getFloatFrequencyData(fd);
+    let pk = 0; for (const v of td) pk = Math.max(pk, Math.abs(v)); peakHold = Math.max(pk, peakHold * 0.97);
+    sc.fillStyle = '#2a160d'; sc.fillRect(0, 0, scope.width, scope.height);
+    const W = scope.width, H = scope.height, sr = audio.ctx.sampleRate;
+    for (let x = 0; x < W; x++) {
+      const f = 20 * (sr / 2 / 20) ** (x / W), bin = Math.min(fd.length - 1, Math.round(f / (sr / 2) * fd.length)), db = fd[bin];
+      const h = Math.max(0, (db + 110) / 100) * H; sc.fillStyle = `hsl(${20 + 25 * x / W},70%,${40 + 25 * x / W}%)`; sc.fillRect(x, H - h, 1, h);
+    }
+    sc.strokeStyle = '#ffe2b0'; sc.beginPath();
+    for (let i = 0; i < n; i++) { const x = i / n * W, y = H / 2 - td[i] * H / 2; i ? sc.lineTo(x, y) : sc.moveTo(x, y); } sc.stroke();
+    $('peak').style.width = `${Math.min(100, peakHold * 100)}%`;
+    const avg = upd.reduce((a, b) => a + b, 0) / upd.length;
+    $('stats').textContent = `ctx ${audio.ctx.state} @ ${sr} Hz  ·  peak ${(20 * Math.log10(peakHold || 1e-9)).toFixed(1)} dBFS  ·  comp+lim reduction ${audio.reduction.toFixed(1)} dB\n` +
+      `update() avg ${(avg * 1000).toFixed(1)} µs  ·  live one-shot voices ${audio.voices}  ·  demo ${demoT >= 0 ? demoT.toFixed(1) + ' s' : 'idle'}`;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Offline render: whole engine into an OfflineAudioContext, update() stepped at 60 Hz via suspend().
+async function offlineCheck() {
+  const sr = 48000, oc = new OfflineAudioContext(2, sr * DEMO_LEN, sr), a = new GameAudio(), step = 1 / 60;
+  a.setVolume(1); await a.start(oc);
+  let ev = 0, ut = 0, un = 0;
+  const tick = (t) => { const t0 = performance.now(); a.update(step, demoState(t)); ut += performance.now() - t0; un++; while (ev < DEMO_EVENTS.length && DEMO_EVENTS[ev][0] <= t) DEMO_EVENTS[ev++][1](a); };
+  tick(0);
+  for (let k = 1; k < DEMO_LEN / step; k++) { const t = k * step; oc.suspend(t).then(() => { tick(t); oc.resume(); }); }
+  const w0 = performance.now(), buf = await oc.startRendering(), wall = (performance.now() - w0) / 1000;
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  const seg = (a0, b0) => { let pk = 0, ss = 0, n = 0; for (let i = Math.floor(a0 * sr); i < Math.min(L.length, b0 * sr); i++) { const v = Math.max(Math.abs(L[i]), Math.abs(R[i])); pk = Math.max(pk, v); ss += L[i] * L[i] + R[i] * R[i]; n += 2; } return { peak: 20 * Math.log10(pk || 1e-9), rms: 10 * Math.log10(ss / n || 1e-12) }; };
+  const SEG = [['countdown+go', 0, 4], ['sand surf + pickups', 4, 9], ['deploy+takeoff', 9, 11], ['flaps + boost', 11, 16], ['storm build', 16, 19], ['full storm + stall', 19, 22], ['impact + wrongway', 24, 26], ['finish fanfare', 29, 32], ['WHOLE MIX', 0, DEMO_LEN]];
+  const res = { wallSec: wall, realtimeFactor: DEMO_LEN / wall, updateUsAvg: ut / un * 1000, segments: SEG.map(([n, a0, b0]) => ({ name: n, ...seg(a0, b0) })) };
+  const cv = $('wave'), g = cv.getContext('2d'), W = cv.width, H = cv.height, WH = 110, per = Math.floor(L.length / W);
+  g.fillStyle = '#2a160d'; g.fillRect(0, 0, W, H);
+  for (let x = 0; x < W; x++) {
+    let pk = 0, ss = 0; for (let i = x * per; i < (x + 1) * per; i++) { const v = Math.abs(L[i]) > Math.abs(R[i]) ? L[i] : R[i]; pk = Math.max(pk, Math.abs(v)); ss += v * v; }
+    const r = Math.sqrt(ss / per); g.fillStyle = '#c8754a'; g.fillRect(x, WH / 2 - pk * WH / 2, 1, pk * WH); g.fillStyle = '#ffe2b0'; g.fillRect(x, WH / 2 - r * WH / 2, 1, r * WH);
+  }
+  const NF = 2048, re = new Float32Array(NF), im = new Float32Array(NF), SH = H - WH - 4, img = g.createImageData(W, SH), win = Float32Array.from({ length: NF }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / NF));
+  const fft = () => { for (let i = 1, j = 0; i < NF; i++) { let b = NF >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+    for (let len = 2; len <= NF; len <<= 1) { const a = -2 * Math.PI / len; for (let i = 0; i < NF; i += len) for (let k = 0; k < len / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k), u = i + k, v = u + len / 2, tr = re[v] * c - im[v] * s, ti = re[v] * s + im[v] * c; re[v] = re[u] - tr; im[v] = im[u] - ti; re[u] += tr; im[u] += ti; } } };
+  for (let x = 0; x < W; x++) {
+    const o = Math.min(L.length - NF, x * per); for (let i = 0; i < NF; i++) { re[i] = (L[o + i] + R[o + i]) * 0.5 * win[i]; im[i] = 0; } fft();
+    for (let y = 0; y < SH; y++) {
+      const f = 30 * (20000 / 30) ** (1 - y / SH), bin = Math.min(NF / 2 - 1, Math.round(f / sr * NF)), db = 10 * Math.log10((re[bin] ** 2 + im[bin] ** 2) / NF + 1e-12), v = Math.min(1, Math.max(0, (db + 100) / 80)), q = (y * W + x) * 4;
+      img.data[q] = 42 + 213 * Math.min(1, v * 1.5); img.data[q + 1] = 22 + 210 * v ** 1.6; img.data[q + 2] = 13 + 160 * v ** 3; img.data[q + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, WH + 4);
+  g.fillStyle = '#fbe8c8'; g.font = '13px monospace'; SEG.slice(0, -1).forEach(([n, a0]) => { g.fillText(n, a0 / DEMO_LEN * W + 3, 14); g.fillRect(a0 / DEMO_LEN * W, 0, 1, H); });
+  for (const f of [100, 1000, 10000]) g.fillText(f >= 1000 ? f / 1000 + 'k' : f, W - 34, WH + 4 + SH * (1 - Math.log(f / 30) / Math.log(20000 / 30)));
+  $('offline').textContent = `rendered ${DEMO_LEN}s stereo @48k in ${wall.toFixed(2)} s (${res.realtimeFactor.toFixed(1)}× realtime), update() avg ${res.updateUsAvg.toFixed(1)} µs\n` +
+    res.segments.map((s) => `${s.name.padEnd(24)} peak ${s.peak.toFixed(2).padStart(7)} dBFS   rms ${s.rms.toFixed(1).padStart(6)} dBFS`).join('\n');
+  window.__offline = res; return res;
+}
+$('offbtn').onclick = () => { $('offline').textContent = 'rendering…'; offlineCheck().catch((e) => ($('offline').textContent = 'error: ' + e)); };
+window.offlineCheck = offlineCheck;
+window.addEventListener('error', (e) => console.error('page error', e.message));
+</script>
+</body>
+</html>
