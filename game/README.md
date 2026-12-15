@@ -1,0 +1,37 @@
+# Sea of Dust — Dune Regatta
+
+A browser race built on the airship wind tunnel in `../airships/`. Pick one of the seven sculpted
+ships, sand-surf off the start line, deploy the articulated wings and race six AI rivals through
+canyons, arches, a buried skeleton and temple ruins while sandstorms roll across the map.
+
+Run it offline (no build step, no CDN): `node game/serve.mjs` then open `http://localhost:5320/game/`.
+
+## Controls
+| | Sand | Air |
+|---|---|---|
+| A / D, mouse X | carve | bank (coordinated turn) |
+| W | pump the sails (accelerate) | nose down |
+| S | brake | nose up |
+| Space | take off (above take-off speed) | hold to flap (pumping thrust) |
+| F | — | fold wings and land |
+
+R resets to the last gate, C cycles cameras, M mutes, I inverts mouse Y, H hides the controls card,
+Esc pauses. Click the canvas to capture the mouse. Gamepad: left stick, A flap/take off, RT pump, LT brake, B fold.
+
+## How it works
+- `world/terrain.js` — 1024² heightfield over 6.1 km: barchan dunes, terraced mesas and canyons carved
+  along the course spline. A camera-centred warped grid (1.5 m → 45 m spacing) is displaced on the GPU.
+  The sand shader adds two scales of wind ripples, sun glints, slope/lee colouring, stratified red rock
+  and drifting sand sheets; `world/atmosphere.js` patches three's fog chunks with an analytic height fog.
+- `craft/craft.js` — the player's rigid body. Surf: hull contact springs, low longitudinal / high lateral
+  sand friction, sail pull. Flight: every membrane's `computeAero` in the per-particle apparent wind gives
+  lift, drag and stall; the lift is scaled per ship so its hull mass flies at its cruise speed.
+- `craft/wingrig.js` — articulated wings (shoulder, elbow, wrist, finger ribs, hydraulic brace) written
+  into the membrane rest shapes each frame; sails furl and set.
+- `world/storms.js` — drifting storm cells: vortex + 3D turbulence in the wind field, heavy fog, particles.
+- `ai.js` — rivals follow the course with a speed/energy model and run cloth when near the camera.
+- `audio.js` — procedural WebAudio (wind, sand hiss, storm, flaps, sail snaps, chimes, fanfare).
+- `dev/*.html` — test benches for terrain, landmarks, the wing rig and the audio engine.
+
+URL flags: `?ship=<id>` preselect, `?autostart=1`, `?laps=N`, `?fps=1` overlay, `?dpr=1` fixed resolution,
+`?autopilot=1` the player flies itself (testing / captures).

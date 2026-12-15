@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sea of Dust — wing rig test</title>
+  <script type="importmap">{ "imports": { "three": "../../airships/vendor/three/three.module.js", "three/addons/": "../../airships/vendor/three/addons/" } }</script>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #e9c99a; font: 13px/1.4 system-ui, sans-serif; color: #3a2414; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #ui { position: absolute; left: 12px; top: 12px; padding: 10px 12px; background: rgba(250, 236, 210, 0.82); border-radius: 8px; display: grid; gap: 6px; min-width: 240px; }
+    #ui.hide { display: none; }
+    #ui label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    button, select { font: inherit; padding: 3px 8px; border: 1px solid #9a6a48; background: #f6e2c0; border-radius: 5px; color: #3a2414; }
+    button.on { background: #b5532f; color: #fff4e0; }
+    #stats { font: 11px/1.35 ui-monospace, monospace; white-space: pre; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="ui">
+    <label>ship <select id="ship"></select></label>
+    <label>deploy <input id="deploy" type="range" min="0" max="1" step="0.01"></label>
+    <div><button id="fold">Fold (surf)</button> <button id="open">Deploy (flight)</button> <button id="flap">Flap</button></div>
+    <label>roll <input id="roll" type="range" min="-1" max="1" step="0.05" value="0"></label>
+    <label>pitch <input id="pitch" type="range" min="-1" max="1" step="0.05" value="0"></label>
+    <div id="stats"></div>
+  </div>
+  <script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Ship } from '../../airships/engine/ship.js';
+import { WindField } from '../../airships/engine/wind.js';
+import { SHIPS } from '../../airships/ships/index.js';
+import { loadBakes } from '../../airships/engine/bakes.js';
+import { WingRig } from '../craft/wingrig.js';
+
+const Q = new URLSearchParams(location.search), num = (k, d) => (Q.has(k) ? Number(Q.get(k)) : d);
+const DT = 1 / 60;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('view'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#b9cbe0'); gr.addColorStop(0.55, '#ecd6b0'); gr.addColorStop(1, '#e9c99a'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256);
+  scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace;
+}
+scene.fog = new THREE.Fog(0xe9c99a, 160, 900);
+const SUN = new THREE.Vector3(0.45, 0.55, 0.35).normalize();
+scene.add(new THREE.HemisphereLight(0xf4e2c4, 0x9a6a48, 1.1));
+const sun = new THREE.DirectionalLight(0xffe2b0, 3.4);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 10, far: 400 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+const fill = new THREE.DirectionalLight(0xd8c8b0, 0.5); fill.position.set(-50, 20, -60); scene.add(fill);
+{
+  const pm = new THREE.PMREMGenerator(renderer), env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 8), new THREE.MeshBasicMaterial({ color: 0xe9c99a, side: THREE.BackSide })));
+  scene.environment = pm.fromScene(env).texture; scene.environmentIntensity = 0.6; pm.dispose();
+}
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000, 1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 1 }));
+ground.position.y = -30; ground.receiveShadow = true; scene.add(ground);
+
+await loadBakes(SHIPS);
+const def = SHIPS.find((s) => s.id === (Q.get('ship') || 'dauntless')) || SHIPS[0];
+const wind = new WindField({ speed: num('wind', 14), fromDeg: num('from', 20), gust: 0.3 });
+const ship = new Ship(def, scene);
+const rig = Q.get('rig') === '0' ? null : new WingRig(ship, THREE);
+const events = [];
+if (rig) {
+  rig.onEvent = (n, d) => { events.push([+(ship.time.toFixed(2)), n, d]); if (events.length > 40) events.shift(); };
+  rig.deploy = rig.target = num('deploy', 0);
+  rig.setControl({ flap: num('flap', 0), roll: num('roll', 0), pitch: num('pitch', 0) });
+}
+const R = ship.def.length ?? 30, v = def.view || {};
+const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 4000);
+const controls = new OrbitControls(camera, renderer.domElement);
+{
+  const az = num('az', 50) * Math.PI / 180, el = num('el', 22) * Math.PI / 180, d = num('dist', Math.max(R * 2.4, new THREE.Box3().setFromObject(ship.root).getBoundingSphere(new THREE.Sphere()).radius * 2.2));
+  const t = new THREE.Vector3(0, 2, 0); if (Q.has('ty')) t.y = num('ty', 0); if (Q.has('tz')) t.z = num('tz', 0); if (Q.has('tx')) t.x = num('tx', 0);
+  camera.position.set(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el));
+  controls.target.copy(t); controls.update();
+}
+sun.position.copy(SUN).multiplyScalar(150); sun.target.position.set(0, 0, 0);
+
+function step() {
+  if (rig) rig.update(DT);
+  ship.step(DT, wind);
+  wind.step(DT);
+}
+// settle the cloth before the first frame
+for (let i = 0; i < num('settle', 120); i++) step();
+ship.sync();
+
+// ---- ui
+const $ = (id) => document.getElementById(id);
+if (Q.get('ui') === '0') $('ui').classList.add('hide');
+for (const s of SHIPS) $('ship').add(new Option(s.name, s.id, false, s.id === def.id));
+$('ship').onchange = (e) => { Q.set('ship', e.target.value); location.search = Q.toString(); };
+let flap = num('flap', 0) > 0;
+const setFlap = (on) => { flap = on; $('flap').classList.toggle('on', on); rig?.setControl({ ...ctl(), flap: on ? 1 : 0 }); };
+const ctl = () => ({ roll: +$('roll').value, pitch: +$('pitch').value });
+$('deploy').value = rig?.target ?? 0;
+$('deploy').oninput = (e) => { if (rig) rig.target = +e.target.value; };
+$('fold').onclick = () => { if (rig) rig.target = 0; $('deploy').value = 0; };
+$('open').onclick = () => { if (rig) rig.target = 1; $('deploy').value = 1; };
+$('flap').onclick = () => setFlap(!flap);
+$('roll').oninput = $('pitch').oninput = () => rig?.setControl({ ...ctl(), flap: flap ? 1 : 0 });
+setFlap(flap);
+
+let acc = 0, last = performance.now(), rigMs = 0, stepMs = 0, paused = Q.get('pause') === '1';
+function frame(now) {
+  requestAnimationFrame(frame);
+  acc = Math.min(acc + (now - last) / 1000, 0.1); last = now;
+  while (!paused && acc >= DT) {
+    const t0 = performance.now(); if (rig) rig.update(DT); const t1 = performance.now();
+    ship.step(DT, wind); wind.step(DT); const t2 = performance.now();
+    rigMs = rigMs * 0.95 + (t1 - t0) * 0.05; stepMs = stepMs * 0.95 + (t2 - t1) * 0.05; acc -= DT;
+  }
+  ship.sync();
+  controls.update();
+  const w = innerWidth, h = innerHeight;
+  if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  renderer.render(scene, camera);
+  if (rig && ((now / 250) | 0) !== frame.k) {
+    frame.k = (now / 250) | 0;
+    $('stats').textContent = `deploy ${rig.deploy.toFixed(2)} -> ${rig.target}\nwing area ${rig.wingArea.toFixed(0)} / ${rig.fullArea.toFixed(0)} m2\nstroke ${rig.strokeVel.toFixed(1)} m/s\nrig ${rigMs.toFixed(2)} ms  ship.step ${stepMs.toFixed(2)} ms\ncloth NaN ${ship.telemetry.clothNaN}\n` + events.slice(-4).map((e) => `${e[0]} ${e[1]} ${JSON.stringify(e[2])}`).join('\n');
+  }
+}
+requestAnimationFrame(frame);
+
+// ---- harness hooks for headless checks
+Object.assign(window, { THREE, ship, rig, scene, camera, renderer, events });
+window.__pose = (d, steps = 90, flapOn = 0) => { rig.deploy = rig.target = d; rig.setControl({ flap: flapOn }); for (let i = 0; i < steps; i++) step(); ship.sync(); renderer.render(scene, camera); return rig.deploy; };
+window.__render = () => { ship.sync(); renderer.render(scene, camera); };
+window.__soak = (seconds = 60) => {
+  paused = true;
+  let nanM = 0, maxB = 0, bad = 0;
+  const n = Math.round(seconds / DT);
+  for (let i = 0; i < n; i++) {
+    const t = i * DT, cyc = t % 5;
+    // deploy/fold every 2.5 s, flap while deployed, sweep the controls, and a few slam reversals mid-stroke
+    rig.target = cyc < 2.5 ? 1 : 0;
+    if (i % 97 === 0) rig.target = 1 - rig.target;
+    rig.setControl({ roll: Math.sin(t * 1.7), pitch: Math.cos(t * 1.1), flap: cyc > 1.6 && cyc < 3.2 ? 1 : 0.3 * (i % 2) });
+    step();
+    for (const m of ship.kit.membranes) { nanM += m.telemetry.nan || 0; maxB = Math.max(maxB, m.telemetry.billow || 0); for (let q = 0; q < m.pos.length; q++) if (!Number.isFinite(m.pos[q])) { bad++; break; } }
+  }
+  paused = false;
+  return { seconds, steps: n, membraneNaN: nanM, clothNaN: ship.telemetry.clothNaN, nonFinite: bad, maxBillowM: +maxB.toFixed(2), events: events.length };
+};
+window.__perf = (n = 600) => {
+  paused = true;
+  const s2 = new THREE.Scene(), base = new Ship(def, s2), w2 = new WindField({ speed: 14, fromDeg: 20, gust: 0.3 });
+  const time = (fn) => { for (let i = 0; i < 60; i++) fn(); const t0 = performance.now(); for (let i = 0; i < n; i++) fn(); return (performance.now() - t0) / n; };
+  const baseMs = time(() => { base.step(DT, w2); w2.step(DT); });
+  rig.target = 1; rig.deploy = 1; rig.setControl({ flap: 1 });
+  let ru = 0; const rigStep = time(() => { const t = performance.now(); rig.update(DT); ru += performance.now() - t; ship.step(DT, wind); wind.step(DT); });
+  base.dispose(); paused = false;
+  return { baseStepMs: +baseMs.toFixed(3), rigShipStepMs: +rigStep.toFixed(3), extraMs: +(rigStep - baseMs).toFixed(3), rigUpdateMs: +(ru / (n + 60)).toFixed(3), wingParticles: rig.wingMembranes.reduce((a, m) => a + m.N, 0) };
+};
+window.__ready = true;
+  </script>
+</body>
+</html>
