@@ -466,7 +466,9 @@ const ui = (() => {
       ref.src = def.reference; for (const [id, b] of Object.entries(rosterBtns)) b.classList.toggle('on', id === def.id);
     },
     tick(t) {
-      const f = { apparentWind: `${t.apparentWind.toFixed(1)} m/s`, liftN: `${(t.liftN / 1000).toFixed(1)} kN`, dragN: `${(t.dragN / 1000).toFixed(1)} kN`, heelDeg: `${t.heelDeg.toFixed(1)}°`, pitchDeg: `${t.pitchDeg.toFixed(1)}°`, yawDeg: `${t.yawDeg.toFixed(1)}°`, driftM: `${t.driftM.toFixed(2)} m`, billowM: `${t.billowM.toFixed(2)} m`, shadeMax: `${Math.round((t.shadeMax || 0) * 100)}%` };
+      // the first tick can arrive before the membranes have sampled any wind
+      const f1 = (v, d) => (Number.isFinite(v) ? v.toFixed(d) : '–');
+      const f = { apparentWind: `${f1(t.apparentWind, 1)} m/s`, liftN: `${f1(t.liftN / 1000, 1)} kN`, dragN: `${f1(t.dragN / 1000, 1)} kN`, heelDeg: `${f1(t.heelDeg, 1)}°`, pitchDeg: `${f1(t.pitchDeg, 1)}°`, yawDeg: `${f1(t.yawDeg, 1)}°`, driftM: `${f1(t.driftM, 2)} m`, billowM: `${f1(t.billowM, 2)} m`, shadeMax: `${Math.round((t.shadeMax || 0) * 100)}%` };
       for (const k in f) teleRows[k].textContent = f[k];
     },
     syncWind() { out.speed.input.value = wind.speed; out.from.input.value = wind.fromDeg; out.gust.input.value = wind.gust; for (const k of ['speed', 'from', 'gust']) out[k].refresh(); setCompass(); windBtn.classList.toggle('on', wind.enabled); windBtn.textContent = wind.enabled ? 'Wind on' : 'Wind off'; },

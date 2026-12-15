@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Zero-dependency static server for the game (serves the repo root so game/ can reach airships/).
-//   node game/serve.mjs [port=5320] [host=0.0.0.0]   then open http://<host>:<port>/game/
+//   node game/serve.mjs [port=5320] [host=0.0.0.0]   then open http://<host>:<port>/  (race at /game/)
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, dirname } from 'node:path';
@@ -12,7 +12,6 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 createServer(async (req, res) => {
   try {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p === '/') { res.writeHead(302, { Location: '/game/' }).end(); return; }
     let file = normalize(join(root, p));
     if (!file.startsWith(root) || p.includes('/.git')) { res.writeHead(403).end(); return; }
     let s = await stat(file).catch(() => null);
@@ -21,4 +20,4 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(await readFile(file));
   } catch (e) { res.writeHead(500).end(String(e)); }
-}).listen(port, host, () => console.log(`Sea of Dust race: http://${host}:${port}/game/`));
+}).listen(port, host, () => console.log(`Sea of Dust: http://${host}:${port}/  (race at /game/, wind tunnel at /airships/)`));
