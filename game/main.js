@@ -450,7 +450,7 @@ const perf = { fps: 0, sim: 0, render: 0 }; window.__perf = perf;
 const fpsEl = Q.has('fps') ? Object.assign(document.createElement('div'), { className: 'fps' }) : null; if (fpsEl) ui.appendChild(fpsEl);
 function loop(now) {
   requestAnimationFrame(loop);
-  const dtR = Q.has('capture') ? 1 / 30 : Math.min(0.1, (now - last) / 1000); last = now; frameNo++;
+  const dtR = Q.has('capture') ? 1 / (+Q.get('capture') || 30) : Math.min(0.1, (now - last) / 1000); last = now; frameNo++;
   const t0 = performance.now();
   U.time.value += dtR;
   wind.step(dtR); storms.step(dtR, (x, z) => terrain.heightAt(x, z));
