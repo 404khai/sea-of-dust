@@ -194,7 +194,7 @@ addEventListener('mousemove', (e) => {
   if (state === 'menu' && dragging) previewAz -= e.movementX * 0.006;
   if (document.pointerLockElement !== canvas) return;
   stick.x = Math.max(-1, Math.min(1, stick.x + e.movementX * 0.004));
-  stick.y = Math.max(-1, Math.min(1, stick.y + e.movementY * 0.004 * (invertY ? -1 : 1)));
+  stick.y = Math.max(-1, Math.min(1, stick.y - e.movementY * 0.004 * (invertY ? -1 : 1)));
 });
 canvas.addEventListener('mousedown', () => { dragging = true; }); addEventListener('mouseup', () => { dragging = false; });
 
@@ -217,7 +217,7 @@ function readInput(dt) {
     if (gp.buttons[6]?.value > 0.2) back = Math.max(back, gp.buttons[6].value);
     if (gp.buttons[1]?.pressed) player.fold();
   }
-  const surf = player.mode === 'surf' || (player.mode === 'launch' && player.contact > 0);
+  const surf = player.mode === 'surf';
   return surf ? { steer, pitch: 0, pump: fwd || (pitch > 0 ? pitch : 0), brake: back, flap: 0 } : { steer, pitch, pump: 0, brake: 0, flap };
 }
 
@@ -227,7 +227,7 @@ function autopilot() {
   const ahead = courseAt(near.p.s + Math.max(160, player.speed * 3.2));
   const want = Math.atan2(ahead.x - player.pos.x, ahead.z - player.pos.z);
   let dh = want - player.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-  const surf = player.mode === 'surf' || (player.mode === 'launch' && player.contact > 0);
+  const surf = player.mode === 'surf';
   if (surf) {
     if (player.speed > player.vTakeoff * 0.88 && CONTROL[near.p.seg][3] !== 'surf') player.takeoff();
     return { steer: Math.max(-1, Math.min(1, -dh * 2.5)), pitch: 0, pump: 1, brake: 0, flap: 0 };
@@ -237,9 +237,9 @@ function autopilot() {
   const steer = Math.max(-1, Math.min(1, (e.z - bankT) * 2.2));
   const g = terrain.heightAt(ahead.x, ahead.z), g0 = terrain.heightAt(player.pos.x, player.pos.z);
   const tY = Math.max(g, g0) + Math.max(35, ahead.alt);
-  const climb = (tY - player.pos.y) * 0.04 - player.vel.y * 0.08;
-  const pitch = Math.max(-1, Math.min(1, -climb * 1.2 + (e.x) * 0.5));
-  return { steer, pitch: -pitch, pump: 0, brake: 0, flap: player.speed < player.vCruise * 1.1 || tY > player.pos.y + 10 ? 1 : 0 };
+  const climb = Math.min(player.speed < player.vCruise * 0.8 ? 0 : 1, (tY - player.pos.y) * 0.03 - player.vel.y * 0.08);
+  const pitch = Math.max(-1, Math.min(1, -climb * 1.2 + Math.max(0, player.tel.aoa - 0.24) * 5));
+  return { steer, pitch, pump: 0, brake: 0, flap: player.speed < player.vCruise * 1.1 || tY > player.pos.y + 10 ? 1 : 0 };
 }
 
 function resetToGate() {

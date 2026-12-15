@@ -33,7 +33,7 @@ export function shipMetrics(ship, rig) {
   const sails = ship.kit.membranes.filter((m) => m.kind !== 'pennant');
   const wingSet = new Set(rig?.wingMembranes || []);
   const sailArea = sails.filter((m) => !wingSet.has(m)).reduce((s, m) => s + m.area, 0);
-  const wingArea = rig ? rig.wingArea : 0;
+  const wingArea = rig ? (rig.fullArea ?? rig.wingArea) : 0;
   // hull bottom: lowest hull point near the centreline (fins below are ignored for surfing)
   let keel = box.min.y;
   const pos = new THREE.Vector3();
@@ -75,7 +75,7 @@ export class Craft {
     this.inertia = new THREE.Vector3(M.mass * (M.L * M.L) / 16, M.mass * (M.L * M.L) / 14, M.mass * (M.L * M.L) / 20);
     // playable envelope: cruise speed and control authority come from the stats
     this.vCruise = 44 + 14 * S.speed;
-    this.vTakeoff = 26 + 8 * (1 - S.lift);
+    this.vTakeoff = this.vCruise * (0.6 + 0.08 * (1 - S.lift));
     this.rollRate = 0.85 + 0.55 * S.handling;
     this.pitchRate = 0.55 + 0.35 * S.handling;
     this.tau = 0.45 + 0.35 * (1 - S.handling);
@@ -135,7 +135,7 @@ export class Craft {
   step(dt, { cloth = true } = {}) {
     this.time += dt;
     const I = this.input, M = this.M, m = this.mass, ship = this.ship, rig = this.rig;
-    const surfing = this.mode === 'surf' || (this.mode === 'launch' && this.contact > 0);
+    const surfing = this.mode === 'surf';
     this._qinv = _qi.copy(this.quat).invert().clone();
     this.omegaW = this.omega.clone().applyQuaternion(this.quat);
     this._mw.copy(ship.root.matrixWorld);
@@ -155,7 +155,7 @@ export class Craft {
       if (mb.kind !== 'pennant') { lift += t.lift; drag += t.drag; }
     }
     const deploy = rig ? rig.deploy : 1;
-    const gain = surfing ? Math.min(this.aeroGain, 1.2) * 0.4 : this.aeroGain;
+    const gain = this.mode === 'surf' ? Math.min(this.aeroGain, 1.2) * 0.4 : this.aeroGain;
     Fa.multiplyScalar(gain);
     // cloth aero is noisy (flutter, storm gusts): cap the net load the hull feels at 2.6 g
     const cap = m * G * 2.6; if (Fa.length() > cap) Fa.setLength(cap);
@@ -177,8 +177,9 @@ export class Craft {
     // --- thrust: wing pumping, boost stacks, sand pumping
     const strokeV = rig ? rig.strokeVel : 0;
     if (this.mode !== 'surf' && I.flap > 0) {
+      // pumping: thrust peaks on each downstroke, never fully drops between strokes
       const down = Math.max(0, strokeV);
-      const flapA = (3.4 + 2.2 * this.stats.lift) * Math.min(1.5, down / 6) * deploy * (1 - Math.min(1, sp / (this.vCruise * 1.9)));
+      const flapA = (9 + 3 * this.stats.lift) * (0.6 + 0.4 * Math.min(1.4, down / 6)) * deploy * Math.max(0, 1 - sp / (this.vCruise * 1.7));
       F.addScaledVector(fwd, m * flapA);
       F.addScaledVector(up, m * flapA * 0.35);
     }
@@ -215,8 +216,8 @@ export class Craft {
       const grip = (2.2 + 2.0 * this.stats.grip) * load;
       F.addScaledVector(right, -vr * m * grip);
       F.addScaledVector(fwd, -Math.sign(vf) * m * G * (0.035 + 0.25 * I.brake) * load - vf * Math.abs(vf) * m * 0.00035);
-      if (surfing) {
-        const pumpA = (6.5 + 2.5 * this.stats.speed) * I.pump * Math.max(0, 1 - sp / (this.vTakeoff * 1.6));
+      if (surfing || this.mode === 'launch') {
+        const pumpA = (6.5 + 2.5 * this.stats.speed) * Math.max(I.pump, this.mode === 'launch' ? I.flap : 0) * Math.max(0, 1 - sp / (this.vTakeoff * 1.6));
         F.addScaledVector(fwd, m * pumpA * load);
       }
     }
@@ -246,7 +247,7 @@ export class Craft {
       tgt.z = I.steer !== 0 ? -I.steer * this.rollRate * auth : -bank * 1.2;
       if (Math.abs(bank) > 1.25 && Math.sign(-I.steer) === Math.sign(bank)) tgt.z = 0;
       // pitch: stick commands pitch rate; aerodynamic stability pulls AoA back to trim; stall drops the nose
-      tgt.x = -I.pitch * this.pitchRate * auth + (aoa - this.aoaTrim) * 1.4 * (I.pitch === 0 ? 1 : 0.35) + stall * 0.9;
+      tgt.x = I.pitch * this.pitchRate * auth + (aoa - this.aoaTrim) * 2.2 * (I.pitch === 0 ? 1 : 0.4) + stall * 0.9;
       // yaw: coordinated turn from bank, weathervane kills sideslip
       tgt.y = (G * Math.tan(Math.max(-1.2, Math.min(1.2, -bank))) / Math.max(sp, 15)) * 1.0;
       T.y += -slip * In.y * 1.6;
