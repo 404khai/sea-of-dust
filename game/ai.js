@@ -12,8 +12,8 @@ import { BoostStacks } from './race.js';
 const TAKEOFF_S = (() => { let s = 0; for (const p of COURSE.pts) if (CONTROL[p.seg][3] === 'takeoff') { s = p.s; break; } return s; })();
 
 export class Rival {
-  constructor({ ship, rig, craftStats, terrain, storms, wind, skill = 1, lane = 0, color = '#fff', name }) {
-    Object.assign(this, { ship, rig, terrain, storms, wind, skill, lane, color, name });
+  constructor({ ship, rig, craftStats, terrain, storms, wind, skill = 1, lane = 0, color = '#fff', name, lod = null }) {
+    Object.assign(this, { ship, rig, terrain, storms, wind, skill, lane, color, name, lod });
     this.stats = craftStats.stats; this.M = craftStats.M;
     this.vCruise = craftStats.vCruise; this.vTakeoff = craftStats.vTakeoff;
     this.s = 0; this.lap = 0; this.speed = 0; this.mode = 'surf'; this.y = 0; this.vy = 0;
@@ -36,7 +36,7 @@ export class Rival {
     let target;
     if (!started) target = 0;
     else if (this.mode === 'surf') target = this.vTakeoff * 1.35 * (0.95 + 0.05 * this.skill);
-    else target = this.vCruise * (0.9 + 0.12 * this.skill) * (1 + 0.045 * this.boost.n) * (1 - 0.3 * storm) * (1 + rubber);
+    else target = this.vCruise * (0.8 + 0.12 * this.skill) * (1 + 0.045 * this.boost.n) * (1 - 0.3 * storm) * (1 + rubber);
     const acc = this.mode === 'surf' ? 4.5 + 2 * st.speed : 3 + 2 * st.lift;
     this.speed += Math.max(-8, Math.min(acc, (target - this.speed) * 0.8)) * dt;
     if (started && this.mode === 'surf' && this.s > this.takeoffAt && this.s < COURSE.length * 0.5 && this.speed > this.vTakeoff * 0.9) { this.mode = 'flight'; this.rig && (this.rig.target = 1); }

@@ -10,14 +10,14 @@ import { mulberry } from './noise.js';
 export async function placeLandmarks(scene, terrain, gates) {
   let L = null;
   try { L = await import('./landmarks.js'); } catch (e) { console.warn('landmarks module missing', e.message); }
-  const colliders = [], banners = [], grid = new Map(), CS = 200;
+  const colliders = [], banners = [], grid = new Map(), CS = 200, groups = [];
   const rnd = mulberry(11);
   const add = (res, x, z, yaw, sink = 0, y = null) => {
     if (!res) return;
     const g = res.group;
     g.position.set(x, (y ?? terrain.heightAt(x, z)) - sink, z); g.rotation.y = yaw;
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    scene.add(g); g.updateMatrixWorld(true);
+    scene.add(g); g.updateMatrixWorld(true); groups.push(g);
     for (const c of res.colliders || []) {
       const w = c.type === 'sphere' ? { type: 'sphere', c: new THREE.Vector3(...c.c).applyMatrix4(g.matrixWorld), r: c.r }
         : { type: 'capsule', a: new THREE.Vector3(...c.a).applyMatrix4(g.matrixWorld), b: new THREE.Vector3(...c.b).applyMatrix4(g.matrixWorld), r: c.r };
@@ -48,7 +48,7 @@ export async function placeLandmarks(scene, terrain, gates) {
         if (Math.min(ha, hb) - fl < 50) continue;
         a.y = Math.min(ha, hb) - 6; b.y = a.y;
         const line = new L.BannerLine(a, b, { count: 6, length: 26, width: 8, seed: banners.length + 1, colors: [0xd2532e, 0xe8823a, 0xb8352a, 0xf0b060] });
-        scene.add(line.object3d); banners.push(line);
+        scene.add(line.object3d); line.anchorMid = a.clone().lerp(b, 0.5); banners.push(line);
       }
     }
     // pillar field and boulders along the 'pillars' leg
@@ -78,8 +78,9 @@ export async function placeLandmarks(scene, terrain, gates) {
   return {
     colliders, banners,
     collidersNear(x, z) { return grid.get(`${Math.floor(x / CS)},${Math.floor(z / CS)}`) || []; },
+    cull(cam, far = 3000) { for (const g of groups) g.visible = g.position.distanceToSquared(cam) < far * far; for (const b of banners) b.object3d.visible = b.anchorMid.distanceToSquared(cam) < far * far; },
     step(dt, windFn, cam) {
-      for (const b of banners) { const p = b.anchorMid || (b.anchorMid = b.object3d.position.clone()); if (cam && p.distanceToSquared(cam) > 1200 * 1200 && b._skip++ % 4) continue; b._skip = (b._skip || 0); b.step(dt, windFn); }
+      for (const b of banners) { b._skip = (b._skip || 0) + 1; if (!b.object3d.visible || (cam && b.anchorMid.distanceToSquared(cam) > 1200 * 1200 && b._skip % 4)) continue; b.step(dt, windFn); }
       void tmp;
     },
   };

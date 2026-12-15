@@ -59,7 +59,7 @@ export class HUD {
 
   _drawBase(gates) {
     const c = document.createElement('canvas'); c.width = c.height = 440;
-    const g = c.getContext('2d'), S = 440 / (HALF * 1.45 * 2), O = 220;
+    const g = c.getContext('2d'), S = 440 / (2300 * 2), O = 220;
     this._xf = (x, z) => [O + x * S, O + z * S];
     g.fillStyle = 'rgba(40,24,14,0.55)'; g.beginPath(); g.arc(220, 220, 218, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(255,226,170,0.85)'; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath();
@@ -92,7 +92,7 @@ export class HUD {
     // minimap
     if (!this._mapBase) this._drawBase(gates);
     const g = this.ctx; g.clearRect(0, 0, 440, 440); g.drawImage(this._mapBase, 0, 0);
-    for (const c of storms.cells) { const [x, y] = this._xf(c.x, c.z); const r = c.R * 440 / (HALF * 2.9); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(190,120,60,0.75)'); gr.addColorStop(1, 'rgba(190,120,60,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+    for (const c of storms.cells) { const [x, y] = this._xf(c.x, c.z); const r = c.R * 440 / 4600; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(190,120,60,0.75)'); gr.addColorStop(1, 'rgba(190,120,60,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
     gates.list.forEach((gt) => { const [x, y] = this._xf(gt.pos.x, gt.pos.z); g.fillStyle = gt.i === nextGate ? '#ffd27a' : gt.start ? '#ff6a4a' : 'rgba(255,240,210,0.6)'; g.beginPath(); g.arc(x, y, gt.i === nextGate ? 9 : 4.5, 0, Math.PI * 2); g.fill(); });
     for (const r of racers) {
       if (r.isPlayer) continue;

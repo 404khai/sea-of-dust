@@ -13,6 +13,11 @@ export class Gates {
     const startMat = new THREE.MeshStandardMaterial({ color: 0xa8402a, roughness: 0.85, flatShading: true });
     const stone = new THREE.DodecahedronGeometry(1, 0);
     this.group = new THREE.Group(); scene.add(this.group);
+    const nG = n * 14;
+    const stones = new THREE.InstancedMesh(stone, stoneMat, nG), reds = new THREE.InstancedMesh(stone, startMat, 7);
+    stones.castShadow = reds.castShadow = true; let si = 0, ri = 0;
+    this.group.add(stones, reds);
+    const _m = new THREE.Matrix4(), _o = new THREE.Object3D();
     for (let i = 0; i < n; i++) {
       const s = (i / n) * COURSE.length, c = courseAt(s);
       const g = terrain.heightAt(c.x, c.z);
@@ -24,11 +29,10 @@ export class Gates {
       const segs = 14;
       for (let k = 0; k < segs; k++) {
         const a = (k / segs) * Math.PI * 2;
-        const m = new THREE.Mesh(stone, i === 0 && k % 2 ? startMat : stoneMat);
-        m.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
-        m.scale.set(5.5, 5.5, 4.2 + (k % 3)); m.rotation.set(k, k * 0.7, a);
-        m.castShadow = true;
-        gate.add(m);
+        _o.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+        _o.scale.set(5.5, 5.5, 4.2 + (k % 3)); _o.rotation.set(k, k * 0.7, a);
+        _o.updateMatrix(); gate.updateMatrix(); _m.multiplyMatrices(gate.matrix, _o.matrix);
+        if (i === 0 && k % 2) reds.setMatrixAt(ri++, _m); else stones.setMatrixAt(si++, _m);
       }
       const ribbon = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.93, 1.1, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0.9, fog: false }));
       const disc = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.92, 48), new THREE.ShaderMaterial({
@@ -45,8 +49,10 @@ export class Gates {
       beam.visible = false;
       gate.add(ribbon, disc, beam);
       this.group.add(gate);
+      void 0;
       this.list.push({ i, s, pos: gate.position.clone(), normal: new THREE.Vector3(c.tx, 0, c.tz), gate, ribbon, disc, beam, surf, start: i === 0 });
     }
+    stones.count = si; reds.count = ri; stones.computeBoundingSphere(); reds.computeBoundingSphere();
     this.time = 0;
   }
 

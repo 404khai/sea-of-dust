@@ -10,6 +10,7 @@ import { placeLandmarks } from './world/placement.js';
 import { Gates, Pickups, BoostStacks } from './race.js';
 import { Craft, shipMetrics, deriveStats } from './craft/craft.js';
 import { Rival } from './ai.js';
+import { mergeStatic, shipLOD } from './craft/merge.js';
 import { HUD, fmtTime } from './hud.js';
 import { Menu } from './menu.js';
 import { SandSpray } from './fx.js';
@@ -72,10 +73,22 @@ function buildShip(id) {
   const def = SHIPS.find((s) => s.id === id);
   const ship = new Ship(def, scene, { windShading: false });
   const rig = rigMod ? new rigMod.WingRig(ship, THREE) : null;
-  if (rig) rig.update(0);
+  if (rig) {
+    rig.update(0);
+    rig.onEvent = (name, d) => {
+      const mine = state === 'race' ? player?.rig === rig : preview?.rig === rig;
+      if (!mine) return;
+      if (name === 'joint') audio.jointClank(d.i);
+      else if (name === 'sail') audio.sailSnap(d.strength ?? 0.8);
+      else if (name === 'flap') audio.flap(d.strength ?? 0.7);
+    };
+  }
   const M = shipMetrics(ship, rig), stats = deriveStats(M);
+  if (!Q.has('nomerge')) { const r = mergeStatic(ship.root); console.log('merged', id, r.before, '->', r.after); }
+  const lod = Q.has('nomerge') ? { set() {} } : shipLOD(ship.root);
+  if (lod.hi) console.log('lod', id, lod.hi | 0, '->', lod.lo | 0);
   const craft = new Craft({ ship, rig, terrain, wind, onEvent: (e, v) => onCraftEvent(e, v) });
-  const entry = { def, ship, rig, M, stats, craft };
+  const entry = { def, ship, rig, M, stats, craft, lod };
   ship.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   built.set(id, entry);
   return entry;
@@ -138,7 +151,7 @@ function setupRace(laps) {
   let k = 1;
   for (const e of built.values()) {
     if (e === me) continue;
-    const r = new Rival({ ship: e.ship, rig: e.rig, craftStats: e.craft, terrain, storms, wind, skill: 0.55 + 0.45 * ((k * 37) % 7) / 6, color: COLORS[k], name: e.def.name });
+    const r = new Rival({ lod: e.lod, ship: e.ship, rig: e.rig, craftStats: e.craft, terrain, storms, wind, skill: 0.55 + 0.45 * ((k * 37) % 7) / 6, color: COLORS[k], name: e.def.name });
     const sl = slot(k++); r.place(sl.s, sl.lane); r.lap = -1;
     rivals.push(r);
   }
@@ -321,7 +334,9 @@ function raceTick(dt) {
   for (const [r, d2] of byDist) {
     const rub = Math.max(-0.08, Math.min(0.1, (pTotal - r.total) / 2500 * 0.08));
     r.step(dt, { started: race.started && !(r.finished), rubber: rub, cloth: d2 < 380 * 380 && byDist.indexOf(byDist.find((x) => x[0] === r)) < 2 && (frameNo + rivals.indexOf(r)) % 2 === 0 });
-    r.ship.root.visible = d2 < 2600 * 2600;
+    r.ship.root.visible = d2 < 1500 * 1500;
+    r.lod?.set(d2 > 240 * 240);
+    if ((frameNo & 15) === 0) { const near = d2 < 260 * 260; if (r._cast !== near) { r._cast = near; r.ship.root.traverse((o) => { if (o.isMesh) o.castShadow = near; }); } }
     const n = pickups.collect(r.pos, r.M.halfW + 14, r.name); if (n) r.boost.add(n);
     if (!r.finished && r.total >= race.laps * COURSE.length) { r.finished = true; r.finishTime = race.time; }
     if (r.finished) r.speed *= 0.995;
@@ -466,6 +481,7 @@ function loop(now) {
     audio.update(dtR, { speed: 6, airspeed: 6, surfing: false, grounded: true, altitude: 0, storm: 0, boost: 0, stacks: 0, stall: 0, wingDeploy: 1, sailLoad: 0.2, paused: false });
   }
   if (window.__freeCam) { const f = window.__freeCam; camera.position.set(f[0], f[1], f[2]); camera.lookAt(f[3], f[4], f[5]); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } }
+  if ((frameNo & 7) === 0) world.cull(camera.position);
   terrain.follow(camera);
   sky.position.copy(camera.position);
   const t1 = performance.now();
@@ -483,6 +499,7 @@ function loop(now) {
 function simulate(sec) {
   const t0 = performance.now();
   for (let t = 0; t < sec; t += DT) { wind.step(DT); storms.step(DT, (x, z) => terrain.heightAt(x, z)); raceTick(DT); }
+  camSnap = true;
   return performance.now() - t0;
 }
 window.__game = { simulate, get state() { return state; }, get player() { return player; }, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, perf };
