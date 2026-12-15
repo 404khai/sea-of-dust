@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+<script type="importmap">{ "imports": { "three": "../../airships/vendor/three/three.module.js", "three/addons/": "../../airships/vendor/three/addons/" } }</script></head><body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Terrain } from '../world/terrain.js';
+import { patchFog, makeSky, makeLights, PALETTE, WIND_DIR } from '../world/atmosphere.js';
+import { COURSE } from '../world/course.js';
+const q = new URLSearchParams(location.search), n = (k, d) => (q.has(k) ? +q.get(k) : d);
+patchFog();
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(innerWidth, innerHeight, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = n('exp', 1.0);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const U = { time: { value: 0 }, windDir: { value: new THREE.Vector2(WIND_DIR.x, WIND_DIR.z) }, storm: { value: n('storm', 0) }, sunDir: { value: new THREE.Vector3(0.45, 0.55, 0.35).normalize() }, fogColor: { value: new THREE.Color(PALETTE.haze) } };
+scene.fog = new THREE.Fog(PALETTE.haze, n('fog', 0.00055), n('fogh', 160));
+const t0 = performance.now();
+const terrain = new Terrain();
+console.log('terrain gen ms', terrain.genMs.toFixed(0), 'total', (performance.now() - t0).toFixed(0));
+scene.add(terrain.buildMesh(U));
+const sky = makeSky(U); scene.add(sky);
+const L = makeLights(scene);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 1, 12000);
+const ci = n('ci', 0); const cp = COURSE.pts[Math.floor(ci) % COURSE.pts.length];
+const cx = n('cx', cp.x - cp.tx * 120), cz = n('cz', cp.z - cp.tz * 120);
+camera.position.set(cx, terrain.heightAt(cx, cz) + n('cy', 40), cz);
+const ahead = COURSE.pts[(Math.floor(ci) + 40) % COURSE.pts.length];
+const tx = n('tx', ahead.x), tz = n('tz', ahead.z);
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(tx, terrain.heightAt(tx, tz) + n('ty', 20), tz); controls.update();
+// course line for reference
+const pts = COURSE.pts.map((p) => new THREE.Vector3(p.x, terrain.heightAt(p.x, p.z) + 3, p.z));
+if (q.get('line') === '1') scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x00ffff })));
+function frame(t) { U.time.value = t / 1000; terrain.follow(camera); sky.position.copy(camera.position); L.follow(camera.position); controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+window.__terrain = terrain; setTimeout(() => (window.__ready = true), 1500);
+</script></body></html>
