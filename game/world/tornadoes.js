@@ -23,9 +23,9 @@ const funnelFS = `uniform float uTime, uSpin, uFade, uTop; uniform vec3 uCol, uL
     float spin = 0.55 + 0.45 * sin(vUv.x * 6.2832 * 3.0 + uTime * uSpin * 2.2 + band * 3.0);
     float edge = smoothstep(1.0, 0.82, y) * smoothstep(0.0, 0.12, y);
     float rim = pow(1.0 - abs(dot(v, vN)), 1.4);
-    float a = clamp((0.52 + 0.55 * band) * edge * (0.5 + 0.8 * rim) * (0.65 + 0.6 * spin), 0.0, 0.97) * uFade;
+    float a = clamp((0.42 + 0.62 * band * band) * edge * (0.35 + 1.15 * rim * rim) * (0.6 + 0.7 * spin), 0.0, 0.97) * uFade;
     float lit = clamp(dot(vN, uSun) * 0.5 + 0.5, 0.0, 1.0);
-    vec3 c = mix(uCol * 0.5, uLit, lit * 0.5 + band * 0.5);
+    vec3 c = mix(uCol * 0.42, uLit, clamp(lit * 0.45 + band * 0.75 * spin, 0.0, 1.0));
     c = mix(c, uCore, smoothstep(0.5, 0.0, y) * 0.6 + (1.0 - spin) * 0.15);
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
@@ -48,7 +48,7 @@ export class Tornadoes {
         vertexShader: funnelVS, fragmentShader: funnelFS, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
         uniforms: {
           uTime: { value: 0 }, uSpin: { value: (0.6 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1) }, uFade: { value: 1 },
-          uCol: { value: new THREE.Color(0x9c6a3c) }, uLit: { value: new THREE.Color(0xe8bd85) }, uCore: { value: new THREE.Color(0x5f3f24) },
+          uCol: { value: new THREE.Color(0x7d5330) }, uLit: { value: new THREE.Color(0xf0cf9e) }, uCore: { value: new THREE.Color(0x4a3220) },
           uSun: { value: new THREE.Vector3(0.45, 0.55, 0.35).normalize() }, uTop: { value: H },
         },
       });
@@ -58,8 +58,25 @@ export class Tornadoes {
       // debris ring: chunky instanced boxes orbiting the base
       const debrisN = 26, debris = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x9a7148, roughness: 0.95, flatShading: true }), debrisN);
       debris.castShadow = false; debris.frustumCulled = false;
-      this.group.add(wall, inner, debris);
-      this.cells.push({ x: cx, z: cz, R, H, wall, inner, debris, debrisN, phase: rnd() * 6.28, spin: mat.uniforms.uSpin.value, drift: 0.6 + rnd(), gy: 0, strength: 1 });
+      const skirtGeo = new THREE.PlaneGeometry(1, 1, 24, 1).rotateX(-Math.PI / 2);
+      const skirt = new THREE.Mesh(skirtGeo, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+        uniforms: { uTime: { value: 0 }, uCol: { value: new THREE.Color(0xb98a58) } },
+        vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float uTime; uniform vec3 uCol; varying vec2 vP;
+          float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+          float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+          void main() {
+            float r = length(vP) * 2.0;
+            float n = n2(vP * 26.0 + uTime * 0.6) * 0.6 + n2(vP * 62.0 - uTime * 0.9) * 0.4;
+            float a = smoothstep(1.0, 0.25, r) * (0.35 + 0.65 * n) * smoothstep(0.0, 0.18, r);
+            gl_FragColor = vec4(uCol, a * 0.5);
+            #include <colorspace_fragment>
+          }`,
+      }));
+      skirt.scale.set(R * 4.2, 1, R * 4.2); skirt.rotation.x = 0; skirt.position.y = 12; skirt.frustumCulled = false; skirt.renderOrder = 3;
+      this.group.add(wall, inner, skirt, debris);
+      this.cells.push({ x: cx, z: cz, R, H, wall, inner, skirt, debris, debrisN, phase: rnd() * 6.28, spin: mat.uniforms.uSpin.value, drift: 0.6 + rnd(), gy: 0, strength: 1 });
     }
     this.time = 0;
     this._m = new THREE.Matrix4(); this._o = new THREE.Object3D();
@@ -74,6 +91,7 @@ export class Tornadoes {
       const gy = groundAt(c.x, c.z) - 8;
       c.gy = gy;
       c.wall.position.set(c.x, gy, c.z); c.inner.position.set(c.x, gy, c.z);
+      c.skirt.position.set(c.x, gy + 10, c.z); c.skirt.material.uniforms.uTime.value = this.time;
       for (const m of [c.wall.material, c.inner.material]) m.uniforms.uTime.value = this.time;
       // debris orbits the base, faster nearer the core
       for (let i = 0; i < c.debrisN; i++) {
@@ -109,10 +127,10 @@ export class Tornadoes {
       const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz) || 1;
       if (d > c.R * 1.6) continue;
       const k = Math.max(0, 1 - d / (c.R * 1.5));
-      const swirl = 46 * k * k;
-      out[0] += (-dz / d) * swirl * Math.sign(c.spin) - (dx / d) * 9 * k;
+      const swirl = 26 * k * k;
+      out[0] += (-dz / d) * swirl * Math.sign(c.spin) - (dx / d) * 16 * k;
       out[1] += 26 * k * k;
-      out[2] += (dx / d) * swirl * Math.sign(c.spin) - (dz / d) * 9 * k;
+      out[2] += (dx / d) * swirl * Math.sign(c.spin) - (dz / d) * 16 * k;
     }
     return out;
   }

@@ -62,6 +62,12 @@ const storms = new Storms(scene, 3);
 const tornadoes = new Tornadoes(scene);
 const wind = new GameWind(storms, tornadoes);
 const regions = await buildProps(scene, terrain, { gates, wind, storms });
+for (const c of regions.colliders) {
+  const w = c.type === 'sphere'
+    ? { type: 'sphere', c: new THREE.Vector3(...(c.c || c.center)), r: c.r }
+    : { type: 'capsule', a: new THREE.Vector3(...(c.a || c.p0)), b: new THREE.Vector3(...(c.b || c.p1)), r: c.r };
+  if (w.type === 'sphere' ? w.c && w.r : w.a && w.b && w.r) world.addCollider(w);
+}
 const sand = new SandParticles(scene);
 const spray = new SandSpray(scene);
 scene.add(camera);
@@ -441,12 +447,12 @@ function updateTornado(c, dt) {
   const spin = Math.sign(near.spin) || 1;
   // inward draw, tangential swirl and lift, all scaled by how deep in the ship is
   c.gustAcc.set(
-    _tc.x * g * 26 + -_tc.z * spin * g * 34,
-    g * 22,
-    _tc.z * g * 26 + _tc.x * spin * g * 34,
+    _tc.x * g * 44 + -_tc.z * spin * g * 26,
+    g * 20,
+    _tc.z * g * 44 + _tc.x * spin * g * 26,
   );
   const push = Math.min(1, (c.input.flap || 0) + (c.input.pump || 0) + (c.boostStacks > 0 ? 0.6 : 0));
-  const fight = 0.22 + 0.5 * push + 0.3 * Math.min(1, c.speed / 70);
+  const fight = 0.1 + 0.55 * push + 0.25 * Math.min(1, c.speed / 80);
   race.tornadoSev = Math.min(1.6, (race.tornadoSev || 0) + dt * (1.15 * g - fight));
   shake = Math.max(shake, g * 0.9);
   if (race.tornadoSev >= 1) {
@@ -663,7 +669,7 @@ function loop(now) {
 // ---------- boot
 function simulate(sec) {
   const t0 = performance.now();
-  for (let t = 0; t < sec; t += DT) { wind.step(DT); storms.step(DT, (x, z) => terrain.heightAt(x, z)); raceTick(DT); }
+  for (let t = 0; t < sec; t += DT) { wind.step(DT); storms.step(DT, (x, z) => terrain.heightAt(x, z)); tornadoes.step(DT, (x, z) => terrain.heightAt(x, z)); raceTick(DT); }
   camSnap = true;
   return performance.now() - t0;
 }

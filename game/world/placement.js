@@ -81,8 +81,15 @@ export async function placeLandmarks(scene, terrain, gates) {
     }
   }
   const tmp = [0, 0, 0];
+  const addCollider = (w) => {
+    colliders.push(w);
+    const pts = w.type === 'sphere' ? [w.c] : [w.a, w.b, w.a.clone().lerp(w.b, 0.5)];
+    const keys = new Set();
+    for (const p of pts) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) keys.add(`${Math.floor(p.x / CS) + dx},${Math.floor(p.z / CS) + dz}`);
+    for (const k of keys) { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(w); }
+  };
   return {
-    colliders, banners,
+    colliders, banners, addCollider,
     collidersNear(x, z) { return grid.get(`${Math.floor(x / CS)},${Math.floor(z / CS)}`) || []; },
     cull(cam, far = 3000) { for (const g of groups) g.visible = g.position.distanceToSquared(cam) < far * far; for (const b of banners) b.object3d.visible = b.anchorMid.distanceToSquared(cam) < far * far; },
     step(dt, windFn, cam) {
