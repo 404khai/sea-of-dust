@@ -132,14 +132,14 @@ export default {
     k.lantern([0, 4.32, -15.2], brassDark, 0xffc861, 1.0, false, 1.3);
 
     // masts and the layered aether sail canopies: short masts, a cascading stack of red sheets
-    k.mast([0, 2.4, 5.2], [0, 8.6, 4.4], 0.3, 0.12, deckDark, { hoops: 3, hoopMat: brass, cap: brass });
-    k.mast([0, 3.1, -4.0], [0, 10.6, -5.8], 0.32, 0.13, deckDark, { hoops: 3, hoopMat: brass, cap: brass });
+    k.mast([0, 2.4, 6.4], [0, 9.4, 5.6], 0.3, 0.12, deckDark, { hoops: 3, hoopMat: brass, cap: brass });
+    k.mast([0, 3.1, -4.4], [0, 11.4, -6.2], 0.32, 0.13, deckDark, { hoops: 3, hoopMat: brass, cap: brass });
     const aether = (seed) => ({ color: 0x8a1a12, seed, seams: 7, seamAxis: 'v', stains: 0.4, mottle: 0.16, streaks: 0.6, wear: 2, fade: 0.0, edge: 0x2a0805, translucency: 0.1, sheen: 0.4, stitch: 'rgba(206,186,158,0.32)' });
     // sheet pivots ride down their own mast, so every fan is lashed to solid timber
     const mastZ = (y, y0, z0, y1, z1) => z0 + ((y - y0) / (y1 - y0)) * (z1 - z0);
     const tiers = [
-      { top: 10.5, z: (y) => mastZ(y, 3.1, -4.0, 10.6, -5.8), n: 6, r0: 15.0, r1: 11.0, seed: 3 },
-      { top: 8.4, z: (y) => mastZ(y, 2.4, 5.2, 8.6, 4.4), n: 5, r0: 12.0, r1: 9.0, seed: 7 },
+      { top: 11.2, z: (y) => mastZ(y, 3.1, -4.4, 11.4, -6.2), n: 6, r0: 15.0, r1: 11.0, seed: 3 },
+      { top: 9.2, z: (y) => mastZ(y, 2.4, 6.4, 9.4, 5.6), n: 5, r0: 12.0, r1: 9.0, seed: 7 },
     ];
     for (const T of tiers) {
       k.both((s) => {
@@ -177,17 +177,17 @@ export default {
 
     // fore-and-aft work sails under the aether canopy, laced to the bow and the counter
     k.spar([0, 3.0, 12.2], [0, 3.6, 3.4], 0.09, 0.07, deckDark);
-    for (const [a, b] of [[[0, 3.55, 3.6], [0, 8.4, 4.5]], [[0, 4.5, -8.0], [0, 10.4, -5.6]]]) k.rope(a, b, { color: 0x2f2418, radius: 0.03, block: false, slack: 1.002 });
+    for (const [a, b] of [[[0, 3.55, 3.6], [0, 9.2, 5.7]], [[0, 4.5, -8.0], [0, 11.2, -6.0]]]) k.rope(a, b, { color: 0x2f2418, radius: 0.03, block: false, slack: 1.002 });
 
     // standing rigging: mastheads to bow, stern and the bracket on each rail
-    k.rope([0, 10.2, -5.6], [0, 2.55, 15.8], { color: 0x2f2418, radius: 0.035, block: false, slack: 1.002 });
-    k.rope([0, 8.4, 4.6], [0, 4.2, -15.6], { color: 0x2f2418, radius: 0.035, block: false, slack: 1.002 });
+    k.rope([0, 11.0, -6.0], [0, 2.55, 15.8], { color: 0x2f2418, radius: 0.035, block: false, slack: 1.002 });
+    k.rope([0, 9.2, 5.8], [0, 4.2, -15.6], { color: 0x2f2418, radius: 0.035, block: false, slack: 1.002 });
     k.both((s) => {
-      k.rope([0, 10.0, -5.4], [s * 3.0, 2.4, 6.0], { color: 0x2f2418, radius: 0.03, block: false, slack: 1.002 });
-      k.rope([0, 8.2, 4.6], [s * 3.0, 2.4, -4.6], { color: 0x2f2418, radius: 0.03, block: false, slack: 1.002 });
-      k.ratlines([0, 7.6, 4.8], [s * 3.0, 2.5, 2.4], [s * 3.0, 2.5, 4.4], 8);
+      k.rope([0, 10.8, -5.8], [s * 3.0, 2.4, 6.0], { color: 0x2f2418, radius: 0.03, block: false, slack: 1.002 });
+      k.rope([0, 9.0, 5.8], [s * 3.0, 2.4, -4.6], { color: 0x2f2418, radius: 0.03, block: false, slack: 1.002 });
+      k.ratlines([0, 8.4, 6.0], [s * 3.0, 2.5, 3.4], [s * 3.0, 2.5, 5.4], 8);
     });
-    k.pennant([0, 10.9, -5.9], [0, 0.05, -1], 6.0, { color: 0x2a1410, stripe: 0xd8c8a8 });
-    k.pennant([0, 8.9, 4.3], [0, 0.05, -1], 5.0, { color: 0x2a1410, stripe: 0xa83a24 });
+    k.pennant([0, 11.7, -6.3], [0, 0.05, -1], 6.0, { color: 0x2a1410, stripe: 0xd8c8a8 });
+    k.pennant([0, 9.7, 5.5], [0, 0.05, -1], 5.0, { color: 0x2a1410, stripe: 0xa83a24 });
   },
 };
