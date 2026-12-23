@@ -82,11 +82,19 @@ export class HUD {
 
   update(s) {
     const { racers, player, gates, nextGate, storms, time, lap, laps, position, heading, speed, agl, stacks, decay, mode, prompt, warn, stall, dt } = s;
-    this.pos.innerHTML = `${ord(position)}<small>/${racers.length}</small>`;
-    this.lap.textContent = `LAP ${Math.min(lap + 1, laps)}/${laps}`;
-    if (this.region.textContent !== (s.region || '')) this.region.textContent = s.region || '';
-    this.time.textContent = fmtTime(time);
-    this.board.innerHTML = s.order.map((r, i) => `<div class="${r.isPlayer ? 'me' : ''}"><i style="background:${r.color}"></i>${i + 1}. ${r.name}</div>`).join('');
+    const tag = s.lone ? '' : (s.region || '');
+    if (this.region.textContent !== tag) this.region.textContent = tag;
+    if (s.lone) {
+      this.pos.innerHTML = `${(s.distance || 0).toFixed(1)}<small> km</small>`;
+      this.lap.textContent = `LONE · ${(s.regionName || '').toUpperCase()}`;
+      this.time.textContent = `${fmtTime(Math.max(0, s.sunLeft || 0))} of sun`;
+      this.board.innerHTML = `<div>best drift ${(+(localStorage.getItem('sod-lone-best') || 0)).toFixed(1)} km</div>`;
+    } else {
+      this.pos.innerHTML = `${ord(position)}<small>/${racers.length}</small>`;
+      this.lap.textContent = `LAP ${Math.min(lap + 1, laps)}/${laps}`;
+      this.time.textContent = fmtTime(time);
+      this.board.innerHTML = s.order.map((r, i) => `<div class="${r.isPlayer ? 'me' : ''}"><i style="background:${r.color}"></i>${i + 1}. ${r.name}</div>`).join('');
+    }
     const hd = ((s.compass % 360) + 360) % 360;
     this.tape.style.transform = `translateX(${-(360 + hd) * 4}px)`;
     let rel = s.gateBearing - hd; rel = ((rel + 540) % 360) - 180;
