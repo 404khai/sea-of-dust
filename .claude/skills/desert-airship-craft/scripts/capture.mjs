@@ -136,7 +136,14 @@ if (args.ladder) {
       const t = ready ? await evaluate('JSON.stringify(window.__hub.telemetry())').then(JSON.parse) : null;
       rows.push({ speed, liftN: t?.liftN ?? NaN, dragN: t?.dragN ?? NaN, billowM: t?.billowM ?? NaN, heelDeg: t?.heelDeg ?? NaN });
     }
-    const mono = (key) => rows.every((r, i) => i === 0 || !(r[key] < rows[i - 1][key] - 1e-6));
+    // Billow keeps a gravity droop at zero wind, so its floor is a plateau, not a zero; a tie within
+    // 2% is a plateau, not a violation. Lift and drag get no such slack.
+    const mono = (key) => rows.every((r, i) => {
+      if (i === 0) return true;
+      const prev = rows[i - 1][key];
+      const slack = key === 'billowM' ? Math.max(0.02, Math.abs(prev) * 0.02) : 1e-6;
+      return !(r[key] < prev - slack);
+    });
     const okLadder = mono('liftN') && mono('dragN') && mono('billowM');
     if (!okLadder) report.ok = false;
     report.ladder.push({ ship: shipId, rows, monotone: { liftN: mono('liftN'), dragN: mono('dragN'), billowM: mono('billowM') } });

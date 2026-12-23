@@ -303,13 +303,26 @@ function frameCamera(which = 'hero') {
   const size = box.getSize(new THREE.Vector3());
   const mid = box.getCenter(new THREE.Vector3());
   if (!v.target) v.target = [mid.x, mid.y, mid.z];
-  const radius = 0.5 * size.length();
   const fov = v.fov ?? 30;
-  // fit the whole bounding sphere in frame, with a little air around it
-  const fit = radius / Math.sin(THREE.MathUtils.degToRad(fov) * 0.5);
-  v.dist = v.dist ?? (which === 'close' ? fit * 0.5 : fit * 0.84);
   const t = new THREE.Vector3(...v.target);
   const az = THREE.MathUtils.degToRad(v.az), el = THREE.MathUtils.degToRad(v.el);
+  // Fit every corner of the box inside the frustum along the chosen view axis. A bounding sphere
+  // is wrong for anything tall and thin — it frames the diagonal, so a 8 m walker loses its feet.
+  if (v.dist == null) {
+    const tanV = Math.tan(THREE.MathUtils.degToRad(fov) * 0.5);
+    const tanH = tanV * (canvas.clientWidth / Math.max(1, canvas.clientHeight));
+    const fwd = new THREE.Vector3(-Math.cos(el) * Math.sin(az), -Math.sin(el), -Math.cos(el) * Math.cos(az));
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
+    const o = new THREE.Vector3();
+    let dist = 0;
+    for (let i = 0; i < 8; i++) {
+      o.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(t);
+      const along = o.dot(fwd);
+      dist = Math.max(dist, along + Math.abs(o.dot(up)) / tanV, along + Math.abs(o.dot(right)) / tanH);
+    }
+    v.dist = which === 'close' ? dist * 0.5 : dist * 0.98;
+  }
   camera.position.set(t.x + Math.cos(el) * Math.sin(az) * v.dist, t.y + Math.sin(el) * v.dist, t.z + Math.cos(el) * Math.cos(az) * v.dist);
   camera.fov = v.fov ?? 30;
   camera.updateProjectionMatrix();

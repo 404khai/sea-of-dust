@@ -48,7 +48,7 @@ export default {
   // wing, one crescent sail standing to port of the centreline, crest fanned to starboard.
   view: { az: -58, el: 30, dist: 92, target: [-6, 1, -8] },
   // the bow and the port wingtip both sit outside the hull box, so the hero needs a wider frame
-  hero: { k: 1.95, shift: [-1.2, 1.0, -3.2], az: -64, el: 17 },
+  hero: { k: 1.9, shift: [0.35, 1.0, -1.4], az: -62, el: 15 },
   note: 'Avian tapestry wind-barge: one great cream wing, a carved raptor head.',
   sculpts: {
     // carved bird head: wooden skull cut into overlapping feather-scales, a bare-skin patch round the
