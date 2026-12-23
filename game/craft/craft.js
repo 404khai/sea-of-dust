@@ -25,9 +25,15 @@ export function shipMetrics(ship, rig) {
     box.union(tmp);
   });
   const size = box.getSize(new THREE.Vector3());
-  let vol = 0;
-  for (const o of ship.kit.obstacles) vol += (4 / 3) * Math.PI * o.radii.x * o.radii.y * o.radii.z;
-  if (vol < 50) vol = size.x * size.y * size.z * 0.25;
+  // hull displacement and frontal area come from the lofted hulls the kit records, not from the whole
+  // bounding box: a wing-heavy ship's bbox is mostly canvas, which would read as an enormous airframe.
+  let vol = 0, frontal = 0;
+  for (const o of ship.kit.obstacles) {
+    vol += (4 / 3) * Math.PI * o.radii.x * o.radii.y * o.radii.z;
+    frontal += Math.PI * o.radii.x * o.radii.y;
+  }
+  if (vol < 1) vol = size.x * size.y * size.z * 0.25;
+  if (frontal < 1) frontal = size.x * size.y * 0.12;
   const L = ship.def.length ?? size.z;
   const mass = Math.max(18000, Math.min(160000, vol * 38 + L * 900));
   const sails = ship.kit.membranes.filter((m) => m.kind !== 'pennant');
@@ -46,9 +52,6 @@ export function shipMetrics(ship, rig) {
     for (let i = 0; i < p.count; i += step) { pos.fromBufferAttribute(p, i).applyMatrix4(m); if (Math.abs(pos.x) < size.x * 0.18 + 1 && Math.abs(pos.z) < L * 0.4 && pos.y < lowest) lowest = pos.y; }
   });
   if (lowest < Infinity) keel = lowest;
-  let frontal = 0;
-  for (const o of ship.kit.obstacles) frontal += Math.PI * o.radii.x * o.radii.y;
-  if (frontal < 5) frontal = size.x * size.y * 0.12;
   return { frontal, box, size, L, mass, sailArea, wingArea, keel, halfW: Math.max(3, size.x * 0.5), radius: Math.max(size.z, size.x) * 0.42 };
 }
 
@@ -56,9 +59,12 @@ export function shipMetrics(ship, rig) {
 export function deriveStats(M) {
   const c = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
   const area = M.sailArea + M.wingArea, t = M.mass / 1000;
+  // drag scales with the airframe's frontal area, so a needle-slim hull sheds speed far less than a
+  // broad one; the bonus only starts below the slimmest of the older hulls (17 m²)
+  const slim = 1 + 0.9 * Math.max(0, (17 - M.frontal) / 15);
   return {
     area, massT: t,
-    speed: c(Math.sqrt(area / t), 2.2, 6.5),       // sail per tonne -> pace
+    speed: c(Math.sqrt(area / t) * slim, 2.2, 6.5),  // sail per tonne, less drag -> pace
     lift: c(M.wingArea / t, 3, 22),                // wing per tonne -> low stall speed, strong climb
     handling: c(1 / Math.sqrt(M.L), 1 / Math.sqrt(70), 1 / Math.sqrt(20)),
     grip: c(t / M.L, 0.6, 2.2),                    // heavy-per-length hulls bite the sand
