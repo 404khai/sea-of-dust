@@ -4,7 +4,7 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": ".",
-  "trailingSlash": false,
+  "trailingSlash": true,
   "cleanUrls": false,
   "rewrites": [
     { "source": "/game", "destination": "/game/index.html" },
