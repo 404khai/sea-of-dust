@@ -123,10 +123,47 @@ export function paintMap(base, { seed = 7, chips = 1, rust = 0.5, grime = 0.7, m
     g.fillStyle = `rgba(46,36,26,${0.03 + r() * 0.05})`;
     g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
   }
+  // re-assert the base hue over everything: weathering must darken and desaturate, never bleach
+  g.globalAlpha = 0.42;
+  g.fillStyle = hex(base);
+  g.fillRect(0, 0, S, S);
+  g.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Luminance-Sobel normal map from any albedo canvas: paint chips, grain and rust blooms then catch
+// light as relief instead of reading as soft airbrushing (the reference skill's UV1 curvature channel,
+// in its cheapest form).
+export function heightToNormal(image, strength = 1.4, size = 512) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const g = cv.getContext('2d');
+  g.drawImage(image, 0, 0, size, size);
+  const src = g.getImageData(0, 0, size, size);
+  const out = g.createImageData(size, size);
+  const lum = (x, y) => {
+    const i = ((y + size) % size * size + ((x + size) % size)) * 4;
+    return (src.data[i] * 0.299 + src.data[i + 1] * 0.587 + src.data[i + 2] * 0.114) / 255;
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (lum(x + 1, y) - lum(x - 1, y)) * strength;
+      const dy = (lum(x, y + 1) - lum(x, y - 1)) * strength;
+      const i = (y * size + x) * 4;
+      out.data[i] = Math.max(0, Math.min(255, (0.5 - dx * 0.5) * 255));
+      out.data[i + 1] = Math.max(0, Math.min(255, (0.5 - dy * 0.5) * 255));
+      out.data[i + 2] = 255;
+      out.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(out, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -137,7 +174,7 @@ export function paintRough(base, { seed = 11, rough = 0.7 } = {}) {
   g.fillRect(0, 0, S, S);
   for (let i = 0; i < 220; i++) {
     const x = r() * S, y = r() * S, rad = 4 + r() * 90;
-    const v = Math.max(0, Math.min(255, (rough + (r() - 0.35) * 0.3) * 255)) | 0;
+    const v = Math.max(160, Math.min(255, (rough + (r() - 0.3) * 0.22) * 255)) | 0;
     const grd = g.createRadialGradient(x, y, 0, x, y, rad);
     grd.addColorStop(0, `rgba(${v},${v},${v},0.55)`);
     grd.addColorStop(1, 'rgba(0,0,0,0)');
@@ -147,8 +184,8 @@ export function paintRough(base, { seed = 11, rough = 0.7 } = {}) {
   // chips read glossier (bare metal) - dark = smooth
   for (let i = 0; i < 300; i++) {
     const x = r() * S, y = r() * S, rad = 0.6 + r() * 5;
-    g.fillStyle = `rgba(${90 + r() * 40},0,0,0)`;
-    g.fillStyle = `rgba(${100 + r() * 50},${100 + r() * 50},${100 + r() * 50},0.5)`;
+    const cv2 = Math.max(150, 175 + r() * 40) | 0;
+    g.fillStyle = `rgba(${cv2},${cv2},${cv2},0.45)`;
     g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill();
   }
   const tex = new THREE.CanvasTexture(cv);
@@ -289,7 +326,7 @@ const PATCH = /* glsl */`
   diffuseColor.rgb = mix(diffuseColor.rgb, uDust, clamp(dust + cavO * low * 0.35, 0.0, 0.95));
 `;
 const ROUGH_PATCH = /* glsl */`
-  roughnessFactor = mix(roughnessFactor, 0.42, edgeO * uEdgeWear * 0.8);
+  roughnessFactor = mix(roughnessFactor, 0.46, edgeO * uEdgeWear * 0.7);
   roughnessFactor = mix(roughnessFactor, 0.97, clamp(vDust, 0.0, 0.9) * 0.9);
 `;
 
@@ -319,9 +356,10 @@ function patch(material, { wear = 1 } = {}) {
 const cache = new Map();
 const once = (key, fn) => (cache.has(key) ? cache.get(key) : (cache.set(key, fn()), cache.get(key)));
 
-export function enamel(color, { seed = 5, rough = 0.68, metal = 0.16, maps = 1, chips = 1, rust = 0.5, repeat = 1.15 } = {}) {
+export function enamel(color, { seed = 5, rough = 0.78, metal = 0.09, maps = 1, chips = 1, rust = 0.5, repeat = 1.15 } = {}) {
   const map = once(`e${color}${seed}${chips}${rust}`, () => paintMap(color, { seed, chips, rust }));
   const rmap = once(`er${color}${seed}`, () => paintRough(color, { seed: seed + 1, rough }));
+  const nmap = once(`en${color}${seed}`, () => heightToNormal(map.image, 1.1));
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: metal, envMapIntensity: 0.45 });
   if (maps) {
     m.map = map; m.roughnessMap = rmap;
@@ -329,15 +367,21 @@ export function enamel(color, { seed = 5, rough = 0.68, metal = 0.16, maps = 1, 
     m.map.repeat.set(repeat, repeat); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
     m.roughnessMap = rmap.clone(); m.roughnessMap.needsUpdate = true;
     m.roughnessMap.repeat.set(repeat, repeat);
+    m.normalMap = nmap.clone(); m.normalMap.needsUpdate = true;
+    m.normalMap.repeat.set(repeat, repeat);
+    m.normalScale = new THREE.Vector2(0.55, 0.55);
   } else m.color = new THREE.Color(color);
-  m.envMapIntensity = 0.42;
+  m.envMapIntensity = 0.32;
   return patch(m, { wear: 1 });
 }
 
-export function steel(color = 0x3c4046, { seed = 3, rough = 0.52, metal = 0.72, repeat = 1 } = {}) {
+export function steel(color = 0x3c4046, { seed = 3, rough = 0.58, metal = 0.6, repeat = 1 } = {}) {
   const map = once(`s${color}${seed}`, () => steelMap(color, { seed }));
+  const nmap = once(`sn${color}${seed}`, () => heightToNormal(map.image, 0.9));
   const m = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, envMapIntensity: 0.5 });
   m.map = map.clone(); m.map.needsUpdate = true; m.map.repeat.set(repeat, repeat);
+  m.normalMap = nmap.clone(); m.normalMap.needsUpdate = true; m.normalMap.repeat.set(repeat, repeat);
+  m.normalScale = new THREE.Vector2(0.6, 0.6);
   return patch(m, { wear: 0.7 });
 }
 

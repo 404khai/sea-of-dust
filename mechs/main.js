@@ -8,13 +8,14 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeContactPass, makeDofPass } from './engine/post.js';
 import { markCavity } from './engine/grime.js';
-import { rng } from './engine/mat.js';
+import { rng, GRIME } from './engine/mat.js';
 import { DESIGNS } from './designs/index.js';
 
 const params = new URLSearchParams(location.search);
 const num = (k, d) => (params.has(k) ? Number(params.get(k)) : d);
 const flag = (k, d) => (params.has(k) ? params.get(k) !== '0' : d);
 const MANUAL = flag('manual', false);
+if (!flag('grime', true)) { GRIME.edgeWear.value = 0; GRIME.dustAmount.value = 0; }
 const DT = 1 / 60;
 
 const MODES = ['studio', 'atmosphere', 'clay'];
@@ -29,7 +30,7 @@ const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, MANUAL ? 1 : 1.75));
 renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 0.98;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -39,7 +40,7 @@ const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 
-const SUN = new THREE.Vector3(-0.52, 0.6, 0.62).normalize();
+const SUN = new THREE.Vector3(0.66, 0.56, 0.5).normalize();
 function skyMat() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -54,6 +55,7 @@ function skyMat() {
   });
 }
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2200, 40, 20), skyMat());
+const skyU = sky.material.uniforms;
 sky.renderOrder = -2;
 scene.add(sky);
 {
@@ -61,11 +63,11 @@ scene.add(sky);
   const env = new THREE.Scene();
   env.add(new THREE.Mesh(new THREE.SphereGeometry(100, 40, 20), skyMat()));
   scene.environment = pmrem.fromScene(env, 0.03).texture;
-  scene.environmentIntensity = 0.42;
+  scene.environmentIntensity = 0.5;
   pmrem.dispose();
 }
 
-const hemi = new THREE.HemisphereLight(0x9fb6d4, 0x6b5137, 0.14);
+const hemi = new THREE.HemisphereLight(0x9fb6d4, 0x6b5137, 0.2);
 const sun = new THREE.DirectionalLight(0xfff0d4, 3.3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -73,10 +75,10 @@ Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, n
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.025;
 sun.shadow.radius = 2;
-const fill = new THREE.DirectionalLight(0x9fb6d8, 0.35);
-fill.position.set(-24, 9, 18);
-const rim = new THREE.DirectionalLight(0xffc98a, 1.25);
-rim.position.set(-18, 12, -22);
+const fill = new THREE.DirectionalLight(0x8fa8cc, 0.45);
+fill.position.set(-26, 7, 22);
+const rim = new THREE.DirectionalLight(0xffb877, 1.25);
+rim.position.set(-22, 9, -18);
 const kick = new THREE.DirectionalLight(0xffd9a8, 0.35);
 kick.position.set(12, -4, -18);
 const practical = new THREE.PointLight(0xffb35c, 0, 8, 2);
@@ -97,7 +99,7 @@ if (FX) {
   contact.enabled = flag('contact', true);
   composer.addPass(contact);
   dof = makeDofPass(() => gtao.depthTexture);
-  dof.enabled = flag('dof', true);
+  dof.enabled = flag('dof', false);
   composer.addPass(dof);
   grade = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, mode: { value: 0 }, time: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } },
@@ -115,7 +117,7 @@ if (FX) {
         gl_FragColor = c; }`,
   });
   composer.addPass(grade);
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.55, 0.92));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.5, 1.05));
   composer.addPass(new OutputPass());
 }
 
@@ -176,7 +178,7 @@ function sandTexture(seed = 8) {
 }
 const groundGeo = new THREE.PlaneGeometry(220, 220, 1, 1);
 groundGeo.rotateX(-Math.PI / 2);
-const groundMatConcrete = new THREE.MeshStandardMaterial({ map: concreteTexture(), color: 0x9c968b, roughness: 0.85, metalness: 0.05, envMapIntensity: 0.5 });
+const groundMatConcrete = new THREE.MeshStandardMaterial({ map: concreteTexture(), color: 0x4a443d, roughness: 0.88, metalness: 0.05, envMapIntensity: 0.35 });
 const groundMatSand = new THREE.MeshStandardMaterial({ map: sandTexture(), color: 0xd9bd92, roughness: 0.96, metalness: 0, envMapIntensity: 0.5 });
 const ground = new THREE.Mesh(groundGeo, groundMatConcrete);
 ground.receiveShadow = true;
@@ -240,14 +242,19 @@ const telemetry = { jsErrors: 0, networkErrors: 0, builds: 0 };
 function setMode(next) {
   mode = next;
   const atm = mode === 'atmosphere';
+  // studio: a dark cyc wall so the enamel does the talking; atmosphere: the Sea of Dust pan
+  skyU.zenith.value.set(atm ? 0x2f5f92 : 0x0e1013);
+  skyU.horizon.value.set(atm ? 0xe8d6b4 : 0x2b2c2e);
+  skyU.ground.value.set(atm ? 0x8d6b4a : 0x101112);
+  skyU.sun.value.set(atm ? 0xfff2d6 : 0x6a5a44);
   scene.fog = atm ? fog : null;
   ground.material = atm ? groundMatSand : groundMatConcrete;
   padPaint.visible = !atm;
   sky.visible = !atm || true;
-  hemi.intensity = atm ? 0.3 : 0.22;
+  hemi.intensity = atm ? 0.3 : 0.16;
   sun.color.set(atm ? 0xffd9a0 : 0xfff0d4);
-  sun.intensity = atm ? 2.9 : 3.3;
-  rim.intensity = atm ? 2.0 : 1.5;
+  sun.intensity = atm ? 2.9 : 3.0;
+  rim.intensity = atm ? 2.0 : 3.4;
   scene.background = null;
   dust.material.uniforms.amount.value = atm ? 1 : 0.35;
   scene.environmentIntensity = atm ? 0.5 : 0.55;
@@ -417,6 +424,8 @@ window.__leakCheck = async () => {
   return { baseline, after: { g: renderer.info.memory.geometries, t: renderer.info.memory.textures } };
 };
 window.__hero = (v = 'hero') => { frameCamera(v); step(DT); render(); };
+window.__showTex = () => { const t = window.__mats().find((m) => m.map && m.map.image && m.map.image.width > 100).map; const c = document.createElement('canvas'); c.width = c.height = 700; c.style.cssText = 'position:fixed;inset:0;z-index:99;width:700px;height:700px'; c.getContext('2d').drawImage(t.image, 0, 0, 700, 700); document.body.append(c); };
+window.__mats = () => { const out = []; scene.traverse((o) => { if (o.isMesh && o.material && !out.includes(o.material)) out.push(o.material); }); return out; };
 
 addEventListener('error', () => telemetry.jsErrors++);
 addEventListener('unhandledrejection', () => telemetry.jsErrors++);

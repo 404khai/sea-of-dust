@@ -3,11 +3,17 @@ name: desert-airship-craft
 description: Turn desert-airship concept art (sky-galleons, sand-skiffs, junk and lateen sky-ships, batten-fin clippers, manta and bird barges, dragon and shark-prow raiders) into offline WebGL2 / Three.js browser models whose sails, wings and fins are pushed around by a live wind field. Covers the reference-to-model procedure, part and rigging conventions, materials and weathering, the wind / lift-drag / cloth / hull-response system, airflow visualisation, controls, headless validation and known pitfalls. Use it whenever someone wants to model, rig, compare against a reference, or simulate wind on airships, sky-ships, wing-sails or battened membranes in the browser.
 ---
 
-# Desert Airship Craft
+# Desert Airship Craft (v2)
 
 Build airships that read like the concept art at a glance and then *behave* like canvas, timber and
 rope in moving air: sails belly and luff, battens bend, pennants stream, the hull heels and sways
 when a gust lands. Everything runs offline in the browser from a static folder.
+
+**v2** absorbed the gate discipline of `mechanical-3d-craft` (Matt Barty, MIT) — a pose-swept
+clipping gate, numeric telemetry assertions, per-surface material calibration floors, a multi-view
+proportion lock, a named presentation state set with contact sheets, and per-ship cost budgets. The
+changelog at the end of this file lists every change and what did *not* transfer. The vendored
+reference copy lives at `.claude/skills/mechanical-3d-craft/`.
 
 The skill ships a working engine, an app shell, a ship template and QA scripts. Do not rewrite the
 engine per ship; write ship files. Every rule below came from building the seven reference ships in
@@ -49,6 +55,16 @@ desert-airship-craft/
 4. **No raw HTML sinks.** UI is built with `createElement` / `textContent` only.
 5. **Air acts on surfaces, not on the hull directly.** Every sail, wing, fin and pennant is a
    `Membrane`; the hull only moves because those surfaces push it.
+6. **Numeric gates, not opinions.** Every number the QA report writes is an assertion with a bound
+   (see [Assertions](#assertions-the-numbers-in-qa-reportjson-that-must-be-true)). A ship is not done
+   because a render looks right; it is done when the assertions pass *and* the contact sheet reads.
+7. **Nothing may clip.** A part that only reaches another part in a gust is a defect, not a detail.
+   The pose-swept clip gate is the only proof, and it runs on every ship.
+8. **Painted surfaces are matte.** Enamel and tarred timber carry no clearcoat and stay inside the
+   calibration floors (step 6). Plastic sheen is the single fastest way to lose the reference read.
+9. **Never sign off from one frame.** A ship ships with a contact sheet: four wind states, three
+   azimuths, plus the reference plate. Round 8 shipped shredded leeches that only a different angle
+   revealed.
 
 ## Procedure at a glance
 
@@ -71,7 +87,10 @@ after the procedure) after every change, not only at the end.
 
 Work through the steps in order. Each step ends in something you can check.
 
-### 1. Read the reference and write the silhouette read
+### 1. Read the reference and lock the proportions (three views)
+
+Lock the numbers before any geometry. A reference gives you one view; a hull is judged from at least
+three, so write all three into the ship header before you build.
 
 Scaffold first (step 2), then open the image and fill in the header comment of your app's
 `ships/myship.js` (scaffold copies it from `ships/_template.js`, which it also keeps for the next
@@ -89,8 +108,29 @@ builder's signature, so you never need to read the engine source.
 - **Camera**: which side of the ship faces the viewer, whether the bow points left or right, and
   whether we look up or down at it. This becomes `view`.
 
-Scale: pick the hull length first (most references read as 20–45 m) and measure everything else in
-"hull lengths" off the image.
+**Three-view lock.** For the reference view plus its two triad partners (`az + 90`, `az - 90`; bow-left
+is `az ≈ 90`, bow-right `≈ -90`), write what each view *proves*: beam and tumblehome from the front,
+mast rake and sail overlap from the side, how far the prow reads past the stern from the quarter. If
+you cannot state what a view proves, the model will not read from it either.
+
+**Proportion table.** Measure in hull lengths and keep the table in the ship header; after
+`silhouettes.mjs` runs, correct *the number that moved*, never the camera.
+
+| Quantity | Symbol | Reference band | Notes |
+| --- | --- | --- | --- |
+| hull length | `L` | 20–45 m | pick this first, everything else derives |
+| beam ÷ length | `B/L` | 0.16–0.30 | > 0.30 reads as a barge, < 0.14 as a canoe |
+| depth ÷ length | `D/L` | 0.07–0.16 | keel to gunwale |
+| sail area ÷ hull frontal area | `A/f` | 4–14 | concepts exaggerate; measure, do not guess |
+| tallest mast ÷ length | `H/L` | 0.55–0.95 | the mast is usually the tallest thing |
+| mast rake | ° | 2–12 aft | a dead-vertical mast reads as a toy |
+| superstructure height ÷ length | — | ≤ 0.22 | a castle taller than this hides the deck line |
+| wing/fin span ÷ length | `S/L` | 0.9–2.2 | the manta's single wing is at the top of this |
+
+**Asymmetry inventory.** List every feature that sits off-centre or on one side only (offset stern
+castle, one outrigger fin, an unbalanced sail plan) and why the silhouette needs it. `k.both()` is for
+rigging and fittings, never for a whole superstructure: a hull mirrored end to end loses the read
+that makes a sky-galleon legible.
 
 | What you see | Builder | Grid meaning | Typical pins |
 | --- | --- | --- | --- |
@@ -303,6 +343,25 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
 
 ### 5. Surfaces, spars and rigging (part and rigging rules)
 
+**Fittings are named joints with an engagement number (v2).** Not two primitives that happen to
+overlap — a pair with a stated clearance, which is exactly what the clip gate then checks:
+
+| Joint | Engagement |
+| --- | --- |
+| gooseneck (boom to mast) | jaw opening **≥ 1.25 × spar Ø**, pin through both cheeks |
+| mast partner / collar at a deck | collar ID **≤ 1.06 × spar Ø** |
+| masthead cap or crane | cap depth ≥ 1.0 × spar Ø, pinned |
+| deadeye + lanyard | lanyard passes both deadeyes, ≥ 3 turns |
+| pintle / gudgeon (rudder) | pin engagement **≥ 1.5 × pin Ø** |
+| bowsprit gammoning | ≥ 4 turns, binding spar to stem |
+
+A spar that passes through a deck with no partner reads as a stick pushed through cardboard.
+
+**Detail ladder (v2).** Every ship states what reads at three distances — card (900 px), hero (1440²),
+close-up (1200×900 at `dist ≈ 14`): silhouette feature, mid detail, micro detail. Sculpts are budgeted
+by cell size; rigging, trim and deck clutter are budgeted the same way, and the close-up pass is applied
+to **at least one rig fitting**, not only to a head.
+
 - **Every membrane hangs from something solid.** Its pinned edge (anchor 1) has to sit on a mast, yard,
   boom, hub or hull spar. Draw that spar either as a static `k.spar` (masts) or with
   `sparMat` / `sparsOn`, where it rides on the cloth particles and bends with them (battens, ribs,
@@ -416,7 +475,27 @@ construction in a 1440² hero shot, so budget a close-up round per ship:
   random UV phase (`R() * 9`) and a 35% chance of swapping the UV axes, so the albedo, normal and
   roughness stripe never repeats down the hull. If you still see a repeating band, the UV offset is
   constant somewhere: offset per strake, not per hull.
+**Calibration floors (v2).** Every surface class has a hard range. A value outside it is a defect,
+not a taste call; `check.mjs` warns when a helper ships outside its class.
+
+| Class | roughness | metalness | envMapIntensity | Notes |
+| --- | --- | --- | --- | --- |
+| Painted hull plating / trim enamel | **≥ 0.62** | **≤ 0.20** | **≤ 0.45** | zero clearcoat; the most common airship surface |
+| Tarred or soaked timber, spars | **≥ 0.72** | ≤ 0.06 | ≤ 0.55 | wet timber reads darker, not glossier |
+| Iron and armour plate (structural) | **≥ 0.50** | 0.45–0.75 | **≤ 0.55** | `k.metal` ships at env 0.9 → clamp it |
+| Brass / bronze bearings | 0.38–0.48 | 0.80–0.92 | ≤ 1.05 | |
+| Polished or wiped chrome/brass rods | **0.14–0.24** | **≥ 0.92** | ~1.05 | keep rods and pistons cleaner than the grime around them |
+| Stencils, insignia, painted decals | **≥ 0.72** | **≤ 0.08** | — | `k.matte` at 0.55 is below the floor |
+| Rope, cordage, leather, gaskets | **≥ 0.85** | **≤ 0.06** | — | |
+| Sail canvas | 0.88–0.92 | 0 | ≤ 0.60 | |
+| Glass, glazed ports | — | 0 | **≤ 1.6** | the pane at 2.6 is what produced the toy glint |
+
+No material may exceed `envMapIntensity 1.6` without a written justification in the ship file.
+
 - **Surface variety comes from four layers, in this order.** (1) The albedo carries value variation: per-plank and per-plate tone, grain direction, knots, rust, scratches. (2) Vertex colours carry object-space weathering (dust up, grime down). (3) The normal and roughness maps carry the micro relief that catches the sun. (4) The cavity bake and the contact-shadow pass carry the crevice darkening. A surface with only one or two of these reads as plastic.
+  **Grime must raise roughness as well as darken albedo.** Caked mud that keeps full specular is the
+  "flat AO" failure: pass `rough` up by 0.1–0.15 wherever `weather()` writes heavy grime, and let the
+  rust drips sit on the paint, not glow through it.
 - **Bake cavity, don't fake it.** Sculpted parts bake their own cavity occlusion into vertex colours (`mesh({ ao })`); hulls get it from `seams` (dark, pushed-in panel lines), `strakes` (lapped plank edges) and the contact-shadow pass. Apply grime where curvature is concave and edge wear where it is convex; a hand-drawn grime gradient on a smooth surface always reads as airbrushing.
 - **Weathering is baked into vertex colours in object space** (`weather()` in `kit.js`). Dust collects
   on up-facing surfaces and grime on down-facing ones and toward the keel. Because it is anchored to
@@ -495,7 +574,7 @@ and drag (amber) arrows sit at each surface's centre of effort.
 - Airflow and lift/drag toggles, Reset ship, Ref view.
 - Ship roster, live telemetry, and the reference image (click to enlarge).
 
-### 9. Hero framing and the gallery
+### 9. Presentation states, the gallery, and the contact sheet
 
 ```bash
 node .claude/skills/desert-airship-craft/scripts/capture.mjs --base http://127.0.0.1:$PORT/airships/ --hero --ships dauntless,shark --out renders/hero
@@ -515,6 +594,31 @@ foreshortens the length and fills ~80%. Match the reference crop, then check the
 (its `view.az`/`view.el`) lifted six degrees and framed on the ship's bounding box at 1.32× its largest
 dimension, so a hero shot compares fairly against the reference rather than against a made-up angle. Keep a hero set in every round's renders: it is the only view that shows faceting,
 flat teeth, tiled UVs and identical bolts, and it is where quality regressions appear first.
+
+**Four named presentation states (v2).** A ship is presented in exactly these, and each gets its own
+render into `renders/<id>/<state>.png`:
+
+| State | Wind | What it must show |
+| --- | --- | --- |
+| `stowed` | 0 m/s | sails furled or slack, everything at rest, hull hanging level |
+| `idle` | 4 m/s | sails just filling, pennants lifting, ropes taut but not drumhead |
+| `patrol` | 14 m/s | the reference read: sails bellyed, battens bending, heel a few degrees |
+| `overdrive` | 30 m/s + gust front | maximum billow, heel at the limit, ropes singing |
+
+Two derived deliverables come out of those renders: a **1:1 roster portrait** and a **16:9 card**, both
+cropped from the same in-engine render at the same `view`, with **zero baked UI chrome, text, labels or
+watermark inside the image** (`hud=0` is mandatory, not a habit). The card silhouette must match the
+in-engine silhouette at that state: run `silhouettes.mjs` render-vs-render (card crop vs live capture)
+and require IoU ≥ 0.97 — that catches a stale card, which is otherwise invisible. HUD geometry must not
+resize or reflow when the wind state changes.
+
+**Contact sheet, before sign-off (v2 law).** Never declare a ship complete from a static read of the
+code or a single hero frame. Capture 4 states × 3 azimuths (`view.az − 45`, `view.az`, `view.az + 45`)
+at 900², assemble them beside the reference plate, and look at the sheet for: floor or hull clip, bad
+framing, blown-out backlight, plastic sheen, tiled UVs, identical bolts, HUD overlap. Use
+`capture.mjs --jobs sheet.json` — one job array, one `--out`. Evidence this is not optional: round 8
+shipped blocky shredded leeches that nobody saw until round 10, because the gate only ever looked at
+one framing.
 
 **Gallery page (deliverable).** `airships/gallery.html` is the hand-off page, and scaffold copies a ready template of it. Set a
 one-line `note` on each ship definition, and drop `gallery/<id>.png` files in. The page is one card per entry in `SHIPS`, with the reference image
@@ -560,7 +664,9 @@ archetype you are building before starting its quality loop.
 | --- | --- | --- |
 | Bakes fresh | `bake.mjs airships --check` | every sculpt `ok` |
 | Static | `check.mjs airships` | clean: offline URLs, no DOM sinks, deterministic, template drift |
-| Runtime | `capture.mjs --stress --attach` (2–3 ships per call) | 0 errors, 0 off-host requests, `clothNaN` 0, `detached=0`, `qa-report ok` |
+| Runtime | `capture.mjs --stress --attach` (2–3 ships per call) | 0 errors, 0 off-host requests, `clothNaN` 0, `detached=0`, every assertion in [Assertions](#assertions-the-numbers-in-qa-reportjson-that-must-be-true) true |
+| Clip | `clip.mjs --ships a,b` (40 poses) | `newContacts=0` on every ship |
+| Contact sheet | `capture.mjs --jobs sheet.json` | 4 states × 3 azimuths read at a glance, no floor clip, no blown backlight |
 | Leaks | `capture.mjs --ships <one> --leak` | geometries and textures equal after 6 cycles |
 | Frame rate | `fps.mjs --ships a,b,c` | ≥ 60 fps (or the display cap) and physics ≤ ~3 ms/step |
 | Silhouette | `silhouettes.mjs` | IoU not below the previous round (relative) |
@@ -614,6 +720,44 @@ each one in the ship file. The gate must report `detached=0` on every ship.
 
 Before this gate existed, the round-13 audit found about 170 floating groups across the seven ships
 (see reference-breakdowns).
+
+### Clipping gate (`clip.mjs`, v2)
+
+`--attach` proves a part is joined; it does not prove the part stays out of another part once the air
+moves. `scripts/clip.mjs` sweeps **40 poses** — wind speed ∈ {0, 8, 16, 24, 35} m/s × direction from
+{0, 45, 90, 135, 180, 225, 270, 315}, plus a gust-front reversal at 35 m/s — and at each pose asks the
+page for the touching-part graph (`window.__contacts`, which reuses `engine/attach.js`'s triangle grid
+with `tol: 0.02`). It diffs that graph against the rest pose, allows anything within `--hop 2` edges of
+the rest graph (a batten that already rests on its sail may keep touching it), and reports everything
+else as a clip:
+
+```bash
+node .claude/skills/desert-airship-craft/scripts/clip.mjs --base http://127.0.0.1:$PORT/airships/ \
+     --ships manta,dauntless --out renders        # --quick for a 12-pose smoke run
+```
+
+It writes `renders/clip-check.json` with `{ poses, ships: [{ ship, restPairs, newContacts }] }` and
+exits non-zero on any `newContacts`. A part that genuinely only touches in extremis (a pennant lying on
+an envelope) is marked `mesh.userData.contactFree = true` and justified in the ship file, exactly like
+`userData.free` for the attach gate. A sail through a spar is the most likely green-CI defect in a
+cloth pipeline, and the by-eye sweep in step 5 is a design hint, not a gate.
+
+### Assertions: the numbers in `qa-report.json` that must be true
+
+`capture.mjs` fails on these (16 m/s reference wind unless stated), it does not merely print them:
+
+| Assertion | Bound | Why |
+| --- | --- | --- |
+| `jsErrors`, `networkErrors` | 0 | |
+| `clothNaN` | 0 | a NaN vertex poisons the whole simulation |
+| `detached` | 0 | see the attach gate |
+| `newContacts` | 0 | see the clip gate |
+| `heelDeg` | ∈ [3, 22] at 15 m/s | below 3 the hull reads rigid; above 22 it reads unseaworthy |
+| `heelDeg` at 0 m/s | < 0.5 | a dead-calm hull must hang level |
+| `billowM` | ∈ [0.15, 1.6] at 16 m/s | sail belly has a readable band |
+| `liftN`, `dragN`, `billowM`, rope tension | monotone over {0, 5, 10, 16, 25, 35} m/s | force must respond to wind |
+| shading / `shadeMax` | ≤ 0.75 | keeps cloth from blooming out |
+| `tickMs` | ≤ 3.0 | the physics budget |
 
 **Placement helpers that make the gate pass by construction (use them instead of hand-tuned
 coordinates):**
@@ -975,3 +1119,52 @@ trusts the cheat sheet over prose, so every signature there needs types and defa
   `sails.js` once two ships need it.
 - **Engine changes.** Edit `templates/engine/` in the skill, re-sync the app's `engine/` from it
   (`check.mjs` warns about drift), and re-run captures for every ship.
+
+## v2 changelog: what was imported, and what was not
+
+v2 is a deliberate import from `mechanical-3d-craft` v1.0 (Matt Barty, MIT — vendored verbatim at
+`.claude/skills/mechanical-3d-craft/`). The full axis-by-axis audit is in
+[references/v2-import-audit.md](references/v2-import-audit.md). In short:
+
+**The gap this skill actually had.** It shipped *more* gate infrastructure than the mech skill and
+*fewer assertions inside it*: four of the seven gate rows were self-reported or human-judged, nothing
+asserted an interpenetration test at all, and the material table gave roughness for exactly one class.
+The mech skill's discipline — every claim has a number, every number has a bound, every bound is
+checked by a script — is what v2 copies.
+
+| Imported | Where it landed |
+| --- | --- |
+| Pose-swept clipping gate (mech Law 2.3, adapted from a BVH sweep to a 40-pose contact-graph diff) | `scripts/clip.mjs`, gate table, new "Clipping gate" section |
+| Numeric telemetry assertions (Law 7.2) | `capture.mjs` `ASSERT`, "Assertions" table, `--ladder` monotonicity run |
+| Per-surface material calibration floors (Law 3.2) | step 6, nine classes incl. chrome rods, decals, rubber |
+| Multi-view proportion lock + asymmetry inventory (Law 1.1) | step 1, with a proportion table in hull lengths |
+| Named presentation state set, 1:1 / 16:9 contract, zero baked UI chrome (Law 1.4, Law 6) | step 9 |
+| Contact sheets and "never sign off from one frame" (Law 7.1) | step 9 + gates table |
+| Named rig joints with engagement numbers (Law 2.2) | step 5 joint table |
+| Detail ladder and per-ship cost budget (Law 2.4/3) | step 5, `qa-report.json` |
+| "Grime must raise roughness" (Law 3.3) | step 6 |
+
+**What did not transfer, and why** — honest list:
+
+- **Nano Banana 3 concept studies** (Law 1.1): no asset-generation budget here. The substitute is the
+  three-view written lock plus `silhouettes.mjs`'s best-fit camera search, which measures the same
+  thing (does this silhouette read against the reference) without a generator.
+- **Baked 2048² UV1 cavity/curvature/grime atlas** (Law 3.1): needs a DCC or a Cycles bake. This
+  pipeline has neither. Hulls already get cavity from `seams`/`strakes` and the contact-shadow pass;
+  sculpts bake AO into vertex colours. A true second UV channel would be a Blender step, so v2
+  deliberately keeps the cheaper three approximations.
+- **40-pose BVH mesh-pair sweep** (Law 2.3): brute-force triangle intersection is not affordable in
+  the browser every round. The contact graph in `engine/attach.js` is O(parts) with a spatial grid and
+  runs in 10–270 ms/ship, which is what makes 40 poses viable.
+- **Foley `.ogg` banks through a shared `AudioBus`** (Law 5.2): no audio asset pipeline (and the
+  airship app is silent by design). Only the mute discipline is worth keeping if audio ever lands.
+- **Zero-slip locomotion IK with foot plants** (Law 4.1): airships do not walk. The transferable half —
+  anchors updated in world space so nothing "swims" — is already how `weather()` and rope ends work.
+- **Day/TV/FLIR optics and the 288 px dock** (Law 6): presentation-specific to the mech lookdev studio;
+  the invariant it teaches (controls never reflow between modes) is folded into step 9.
+- **Draco / 32 MiB caps** (Law 2.4): this pipeline bakes locally and stores `.bin` sculpts, so the
+  problem does not arise.
+
+**Provenance.** `mechanical-3d-craft` is MIT licensed, copyright © 2026 Matt Barty; the vendored copy
+keeps its `LICENSE` and its `SKILL.md` is unmodified. Source:
+https://github.com/mattbarty/mechanical-3d-craft

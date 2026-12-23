@@ -8,9 +8,12 @@ import * as THREE from 'three';
 // ropes (lines) are ignored and rigging blocks are free by construction. Mark a deliberately free part (a lantern hung on a rope)
 // with `mesh.userData.free = true`. `gapM` is the true nearest distance from the group to the body.
 // Pass the kit's `ropes` to also check that every rope end made fast to a point lands on the body.
+// Pass `contacts: true` to also return every touching pair of parts (`pairs` + `labels`), which is what
+// the pose-swept clipping gate diffs against the rest pose.
 const _t = new THREE.Triangle(), _p = new THREE.Vector3(), _q = new THREE.Vector3(), _r = new THREE.Ray(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
-export function detachedParts(root, { tol = 0.02, cell = 0.5, maxSamples = 3000, reach = 3, ropes = [], ropeTol = 0.12 } = {}) {
+export function detachedParts(root, opts = {}) {
+  const { tol = 0.02, cell = 0.5, maxSamples = 3000, reach = 3, ropes = [], ropeTol = 0.12, contacts = false } = opts;
   root.updateMatrixWorld(true);
   const parts = [];
   const _m = new THREE.Matrix4();
@@ -81,7 +84,10 @@ export function detachedParts(root, { tol = 0.02, cell = 0.5, maxSamples = 3000,
     return -1;
   };
   const parent = parts.map((_, i) => i), find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
+  // touching pairs are recorded as well as the union: the clip gate diffs them across poses
+  const touched = contacts ? new Set() : null;
+  const idOf = (i) => parts[i].inst !== undefined ? `${i}#${parts[i].inst}` : `${i}`;
+  const join = (a, b) => { if (touched) { const x = idOf(a), y = idOf(b); touched.add(x < y ? `${x}|${y}` : `${y}|${x}`); } a = find(a); b = find(b); if (a !== b) parent[a] = b; };
   parts.forEach((P, pi) => {
     const v = P.verts, n = v.length / 3, stride = Math.max(1, Math.floor(n / maxSamples));
     for (let i = 0; i < n; i += stride) { const r = nearest(v[i * 3], v[i * 3 + 1], v[i * 3 + 2], (q) => q !== pi); if (r.d <= tol) join(pi, r.who); }
@@ -92,6 +98,10 @@ export function detachedParts(root, { tol = 0.02, cell = 0.5, maxSamples = 3000,
       const q = pierce(pi, _a, _b); if (q >= 0) join(pi, q);
     }
   });
+  // contacts-only callers (the clip gate) do not need the component pass or the gap distances
+  if (contacts && opts.contactsOnly) {
+    return { parts: parts.length, groups: 0, detached: [], pairs: [...touched], labels: parts.map((P, i) => ({ id: idOf(i), kind: P.mesh.geometry.type, src: P.mesh.userData.src || P.mesh.name || '?', mat: P.mesh.material?.name || P.mesh.material?.type || '' })) };
+  }
   const groups = new Map();
   parts.forEach((P, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); });
   const tcount = (g) => g.reduce((s, i) => s + parts[i].tris.length, 0);
@@ -123,5 +133,10 @@ export function detachedParts(root, { tol = 0.02, cell = 0.5, maxSamples = 3000,
     const { d } = nearest(w.x, w.y, w.z, (q) => find(q) === mainRoot, reach);
     if (d > ropeTol) detached.push({ parts: 0, rope: true, gapM: Number.isFinite(d) ? +d.toFixed(3) : null, center: w.toArray().map((x) => +x.toFixed(2)), size: [0, 0, 0], kinds: ['rope end'], src: [r.src || '?'] });
   }
-  return { parts: parts.length, groups: list.length, detached };
+  const out = { parts: parts.length, groups: list.length, detached };
+  if (touched) {
+    out.pairs = [...touched];
+    out.labels = parts.map((P, i) => ({ id: idOf(i), kind: P.mesh.geometry.type, src: P.mesh.userData.src || P.mesh.name || '?', mat: P.mesh.material?.name || P.mesh.material?.type || '' }));
+  }
+  return out;
 }

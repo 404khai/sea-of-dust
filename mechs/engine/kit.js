@@ -49,6 +49,7 @@ export function cutPlate(outline, t, o = {}) {
   const geo = new THREE.ExtrudeGeometry(shape, { depth: t - inset * 2, bevelEnabled: true, bevelSize: inset, bevelThickness: inset, bevelSegments: 2, curveSegments: 4 });
   geo.translate(0, 0, -(t - inset * 2) / 2);
   geo.computeVertexNormals();
+  projectUV(geo, { scale: Math.max(0.55, Math.min(1.6, (outline.length && (Math.max(...outline.map((p) => p[0])) - Math.min(...outline.map((p) => p[0])))) || 1)) * 0.9 });
   const m = mesh(geo, o.mat, o.pos, o.rot);
   m.userData.cutOutline = inner;
   return m;
@@ -95,6 +96,30 @@ export function boltGeo() {
   boltGeoCache = mergeGeos([g, head, washer]);
   flatCavity(boltGeoCache, 0.5, 0.85);
   return boltGeoCache;
+}
+
+// UVs for generated geometry. ExtrudeGeometry emits shape-space UVs (metres, not 0..1) and the loft
+// builders emit none, so every texture would sample one texel and every plate would look painted
+// with a single colour. These project a stable 0..1 (or world-scaled) parameterisation instead.
+export function projectUV(geo, { scale = 1, mode = 'planar' } = {}) {
+  const pos = geo.attributes.position;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const sx = Math.max(1e-3, bb.max.x - bb.min.x), sy = Math.max(1e-3, bb.max.y - bb.min.y);
+  const arr = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (mode === 'planar') {
+      arr[i * 2] = (x - bb.min.x) / sx * scale;
+      arr[i * 2 + 1] = (y - bb.min.y) / sy * scale;
+    } else {
+      const a = Math.atan2(z, x) / (Math.PI * 2) + 0.5;
+      arr[i * 2] = a * scale * 2;
+      arr[i * 2 + 1] = (y - bb.min.y) / sy * scale;
+    }
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
+  return geo;
 }
 
 function mergeGeos(geos) {
@@ -439,6 +464,7 @@ export function loftBody(stations, o = {}) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  projectUV(geo, { scale: 1.4, mode: 'cyl' });
   const m = mesh(geo, o.mat, o.pos, o.rot);
   m.userData.stations = stations;
   return m;
@@ -490,6 +516,7 @@ export function girthBand(stations, y0, y1, o = {}) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  projectUV(geo, { scale: 1.2, mode: 'cyl' });
   const m = mesh(geo, o.mat, o.pos, o.rot);
   m.userData.radiusAt = (y) => Math.max(sample(y).hw, sample(y).hd) + lift;
   return m;

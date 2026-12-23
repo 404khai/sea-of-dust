@@ -519,6 +519,8 @@ window.__burst = (s = 1) => wind.burst(s);
 window.__blow = (o) => { if (!o) { wind.blower.active = false; return; } Object.assign(wind.blower, o, { active: true }); };
 window.__view = (o) => { frameCamera({ view: { ...ship.def.view, ...o } }); renderFrame(); };
 window.__detached = (o) => detachedParts(ship.root, { ropes: ship.kit.ropes, ...o });
+// pose-swept clipping gate (scripts/clip.mjs): touching pairs at the current pose
+window.__contacts = (o) => { const r = detachedParts(ship.root, { ropes: ship.kit.ropes, contacts: true, contactsOnly: true, ...o }); return { pairs: r.pairs, labels: r.labels, parts: r.parts }; };
 window.__leakCheck = (cycles = 6) => {
   const ids = SHIPS.map((s) => s.id), start = ship.def.id;
   loadShip(start); renderFrame();

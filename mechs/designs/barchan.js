@@ -81,8 +81,8 @@ export default {
   name: 'Barchan',
   role: 'Heavy field walker',
   hue: '30',
-  view: { az: -46, el: 7, fov: 24, target: [0, 3.45, 0.6] },
-  closeup: { az: -72, el: 4, fov: 20, target: [0.45, 4.9, 0.5] },
+  view: { az: -46, el: 7, fov: 25, target: [0, 3.7, 0.5] },
+  closeup: { az: -62, el: 6, fov: 22, target: [0.55, 4.85, 0.55] },
 
   build() {
     const T = stencils();
@@ -142,7 +142,7 @@ export default {
     torso.add(K.girthBand(S_, 0.04, 0.62, { mat: primer, lift: 0.05, thick: 0.06 }));
     torso.add(K.girthBand(S_, 0.68, 1.28, { mat: slate, lift: 0.05, thick: 0.07 }));
     torso.add(K.girthBand(S_, 1.34, 1.94, { mat: M.variant(enamel, 3), lift: 0.048, thick: 0.075 }));
-    torso.add(K.girthBand(S_, 2.0, 2.44, { mat: M.variant(enamelDk, 4), lift: 0.046, thick: 0.075 }));
+    torso.add(K.girthBand(S_, 2.0, 2.44, { mat: M.variant(oxide, 4), lift: 0.046, thick: 0.075 }));
     // flank ribs bridging the gaps between bands, so the panel breaks read as structure
     for (const sgn of [-1, 1]) {
       for (const y of [0.65, 1.31, 1.97]) {
@@ -154,7 +154,14 @@ export default {
     // shoulder deck
     torso.add(K.box(2.0, 0.16, 0.94, { mat: slate, pos: [0, 2.56, 0], bevel: 0.035 }));
     torso.add(K.boltRow([-0.88, 2.65, 0.38], [0.88, 2.65, 0.38], 8, 0.042, steel, [0, 1, 0]));
-    torso.add(K.louver(0.86, 0.34, 0.13, { mat: darkSteel, frameMat: steel, pos: [0, 1.5, 0.58], slats: 5 }));
+    // sternum: a ribbed centre spine plate with a grille and its own fasteners, so the front
+    // reads as an assembly and not as a painted wall
+    torso.add(K.cutPlate([[-0.2, 0.26], [0.2, 0.3], [0.26, -0.3], [-0.24, -0.34]], 0.1, { mat: steel, pos: [0.28, 1.66, 0.6], bevel: 0.02 }));
+    for (let i = 0; i < 5; i++) torso.add(K.box(0.3, 0.03, 0.06, { mat: darkSteel, pos: [0.28, 1.48 + i * 0.09, 0.66], bevel: 0.008 }));
+    torso.add(K.louver(0.6, 0.3, 0.12, { mat: darkSteel, frameMat: steel, pos: [-0.3, 1.6, 0.6], slats: 4 }));
+    torso.add(K.boltRow([-0.6, 1.92, 0.55], [0.6, 1.92, 0.55], 6, 0.032, steel, [0, 0, 1]));
+    torso.add(K.boltRow([-0.62, 1.3, 0.56], [0.62, 1.3, 0.56], 6, 0.03, steel, [0, 0, 1]));
+    torso.add(K.decal(0.5, 0.1, T.caution, { pos: [-0.42, 1.28, 0.6], rot: [0, 0, Math.PI / 2], opacity: 0.75 }));
 
     // front service hatch with its own bolt ring, handle and unit stencil
     const hatch = new THREE.Group();
@@ -322,7 +329,7 @@ export default {
     const l1 = 1.68, l2 = 1.58, ankleH = 0.44;
     for (const side of [-1, 1]) {
       const leg = new LegRig({ hip: [side * hipX, 3.24, 0.02], l1, l2, side, pole: [0, 0, 1], ankleH });
-      leg.thigh.add(limbShell(l1, 0.7, 0.56, 0.5, { ...limbSet, mat: M.variant(enamel, side > 0 ? 11 : 17) }));
+      leg.thigh.add(limbShell(l1, 0.7, 0.56, 0.5, { ...limbSet, mat: enamel }));
       leg.thigh.add(K.cutPlate([[0.02, 0.08], [0.34, -0.12], [0.28, -l1 + 0.14], [0.04, -l1 + 0.04]], 0.08, { mat: enamelDk, pos: [side * 0.3, 0, 0], rot: [0, side * Math.PI / 2, 0], bevel: 0.02 }));
       leg.thigh.add(K.boltRow([0, -0.24, 0.27], [0, -l1 + 0.32, 0.24], 4, 0.032, steel, [0, 0, 1]));
       leg.shin.add(limbShell(l2, 0.56, 0.4, 0.42, { ...limbSet, mat: M.variant(slate, side > 0 ? 13 : 19) }));
