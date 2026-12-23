@@ -16,6 +16,7 @@ import { Menu } from './menu.js';
 import { SandSpray, SpeedStreaks } from './fx.js';
 import { REGIONS, TORNADO_FIELD, regionAt, atmosphereAt, buildProps } from './world/regions/index.js';
 import { Tornadoes } from './world/tornadoes.js';
+import { EndlessTerrain, EndlessHazards, heightAt as endlessHeight } from './world/endless.js';
 
 const Q = new URLSearchParams(location.search);
 const qn = (k, d) => (Q.has(k) ? +Q.get(k) : d);
@@ -139,7 +140,84 @@ let invertY = false, camMode = 0, paused = false;
 
 function startRun(mode = 'race', opts = {}) {
   if (mode === 'lone') return startLone(opts.region || 'dunes');
+  if (mode === 'endless') return startEndless();
   return startRace(opts.laps || 1);
+}
+
+// Endless: a province that never ends, a sun that keeps going down, hazards streaming in ahead.
+let endless = null;
+function startEndless() {
+  audio.start(); audio.ui('select');
+  state = 'loading'; menu.show(false); loading.classList.remove('hidden');
+  (async () => {
+    say('Raising an endless desert…'); await frame();
+    if (!endless) endless = { terrain: new EndlessTerrain(scene), hazards: null };
+    terrain.mesh.visible = false; if (world.group) world.group.visible = false;
+    const et = endless.terrain;
+    et.rebuild(0, 0);
+    if (!endless.hazards) endless.hazards = new EndlessHazards(scene, et);
+    const me = buildShip(selected);
+    for (const e of built.values()) e.ship.root.visible = e === me;
+    player = me.craft;
+    // the craft samples its own terrain: the endless height function
+    player.terrain = { heightAt: endlessHeight, normalAt: et.mesh ? (x, z, out) => { const e2 = 3; const hx = (endlessHeight(x + e2, z) - endlessHeight(x - e2, z)) / 6, hz = (endlessHeight(x, z + e2) - endlessHeight(x, z - e2)) / 6; return out.set(-hx, 1, -hz).normalize(); } : et, rockAt: () => 0 };
+    player.place(0, 0, 0);
+    rivals = []; racers = [{ isPlayer: true, name: me.def.name, color: COLORS[0], craft: player, get pos() { return player.pos; } }];
+    endless.hazards.items.length = 0; endless.hazards.next = 0;
+    endless.hazards.spawnAlong(0, 0, 0, 0);
+    race = {
+      mode: 'endless', laps: 0, time: 0, countdown: 0.8, started: false, finished: false, finishTime: 0,
+      gatesPassed: 0, nextGate: 0, boost: new BoostStacks(), missT: 0, order: [], sHint: -1,
+      distance: 0, sunT: 0, sunset: qn('sunset', 420), score: 0, shards: 0,
+      best: +(localStorage.getItem('sod-endless-best') || 0),
+    };
+    for (const g of gates.list) g.beam.visible = false;
+    gates.group.visible = false;
+    hud.show(true); results.classList.add('hidden'); hud.card.classList.add('hidden');
+    state = 'race'; camSnap = true; lastCount = 4;
+    makeSun(0.15);
+    loading.classList.add('hidden');
+  })();
+}
+
+function endlessTick(dt) {
+  const hz = endless.hazards, T = endless.terrain;
+  const hd = player.heading;
+  race.distance += player.speed * dt / 1000;
+  hz.lastY = player.pos.y;
+  hz.spawnAlong(player.pos.x, player.pos.z, hd, race.distance * 1000);
+  hz.update(player.pos.x, player.pos.z, hd, () => {
+    race.gatesPassed++; audio.checkpoint(); player.gateBurst = 1;
+  });
+  const got = 0; void got;
+  T.follow(player.pos);
+  // the sun keeps going down; shards and speed are what keep you lit
+  race.sunT = Math.min(1, race.distance / 12);
+  makeSun(0.15 + race.sunT * 0.85);
+  race.score = race.distance + race.gatesPassed * 0.35 + (race.boost.n || 0) * 0.05;
+  race.stuckT = (player.speed < 10 && player.mode !== 'surf') || player.onWall ? (race.stuckT || 0) + dt : 0;
+  if (race.stuckT > 6) { race.stuckT = 0; player.vel.set(0, 0, 0); player.place(player.pos.x, player.pos.z, player.heading); }
+  if (race.sunT >= 1 && !race.finished) {
+    race.finished = true;
+    const best = Math.max(race.best || 0, race.score);
+    try { localStorage.setItem('sod-endless-best', best.toFixed(2)); } catch {}
+    race.best = best;
+    audio.finish(1); hud.flash(`Sunset — ${race.distance.toFixed(1)} km`, 3.5);
+    setTimeout(showEndlessResults, 1800);
+  }
+}
+
+function showEndlessResults() {
+  if (!race || race.mode !== 'endless') return;
+  const best = Math.max(race.best || 0, race.score);
+  results.innerHTML = `<div class="res-card"><h2>The sun is down</h2>
+    <p class="note">${race.distance.toFixed(1)} km · ${race.gatesPassed} gates · score ${race.score.toFixed(1)}</p>
+    <p class="note">best ${best.toFixed(1)}</p>
+    <div class="res-btns"><button id="again">Race again ⏎</button><button id="menu">Change ship</button></div></div>`;
+  results.classList.remove('hidden');
+  results.querySelector('#again').onclick = () => startEndless();
+  results.querySelector('#menu').onclick = () => toMenu();
+  if (document.pointerLockElement) document.exitPointerLock();
 }
 
 // Lone: no gates, no rivals, a whole region to drift through while the sun goes down.
@@ -252,7 +330,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') audio.setMuted(!audio.muted);
   if (e.code === 'KeyC') camMode = (camMode + 1) % 3;
   if (e.code === 'KeyI') { invertY = !invertY; hud.flash(invertY ? 'Mouse Y inverted' : 'Mouse Y normal'); }
-  if (e.code === 'KeyR') { if (race.mode === 'lone') startLone(race.region?.id || 'dunes'); else resetToGate(); }
+  if (e.code === 'KeyR') { if (race.mode === 'lone') startLone(race.region?.id || 'dunes'); else if (race.mode === 'endless') startEndless(); else resetToGate(); }
   if (e.code === 'KeyF' && race?.started) player.fold();
   if (e.code === 'Space' && race?.started && player.mode === 'surf') { if (!player.takeoff()) hud.flash(`Need ${Math.round(player.vTakeoff * 0.85 * 3.6)} km/h to take off — pump with W`, 1.6, 'warn'); }
   if (e.code === 'Enter' && race?.finished) startRace(race.laps);
@@ -393,6 +471,7 @@ function raceTick(dt) {
   race.boost.step(dt);
   const got = pickups.collect(player.pos, player.M.halfW + 14);
   if (got) { race.boost.add(got); audio.pickup(race.boost.n); hud.stackTick(race.boost.n); }
+  if (race.mode === 'endless') return endlessTick(dt);
   if (race.mode === 'lone') return loneTick(dt);
   // gates
   const g = gates.list[race.nextGate];
@@ -618,7 +697,7 @@ function loop(now) {
     while (acc >= DT && n < 3) { raceTick(DT); acc -= DT; n++; }
     if (n === 3) acc = 0;
     updateCamera(dtR);
-    gates.cam = camera.position; if (race.mode !== 'lone') gates.highlight(race.nextGate, U.time.value);
+    gates.cam = camera.position; if (race.mode === 'race') gates.highlight(race.nextGate, U.time.value);
     const st = updateAtmos(dtR);
     spray.update(dtR, player, terrain);
     streaks.update(dtR, player.speed, player.vCruise);
@@ -636,7 +715,8 @@ function loop(now) {
     else if (!lone && race.started && fwd.x * g.normal.x + fwd.z * g.normal.z < -0.3 && player.pos.distanceTo(g.pos) < 900) warn = 'WRONG WAY';
     hud.update({
       racers, player, gates, nextGate: race.nextGate, storms, time: race.time, lap: Math.max(0, Math.floor((race.gatesPassed - 1) / gates.list.length)), laps: race.laps,
-      lone, regionName: race.region?.name || '', distance: race.distance || 0, sunset: race.sunset || 240, sunLeft: Math.max(0, (race.sunset || 240) - (race.time || 0)),
+      lone, endless: race.mode === 'endless', score: race.score || 0, best: race.best || 0, gates: race.gatesPassed || 0,
+      regionName: race.region?.name || '', distance: race.distance || 0, sunset: race.sunset || 240, sunLeft: Math.max(0, (race.sunset || 240) - (race.time || 0)),
       position: placeOf(player), heading: hd, compass: THREE.MathUtils.radToDeg(Math.atan2(fwd.x, -fwd.z)), gateBearing: THREE.MathUtils.radToDeg(Math.atan2(g.pos.x - player.pos.x, -(g.pos.z - player.pos.z))),
       region: atmoRegion.name,
       draught: player.tornado || 0, draughtSev: race.tornadoSev || 0,
@@ -673,10 +753,12 @@ function simulate(sec) {
   camSnap = true;
   return performance.now() - t0;
 }
-window.__game = { simulate, get state() { return state; }, get player() { return player; }, regions, REGIONS, TORNADO_FIELD, tornadoes, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, stick, perf };
+window.__game = { simulate, get state() { return state; }, get player() { return player; }, regions, REGIONS, TORNADO_FIELD, tornadoes, startEndless, get endless() { return endless; }, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, stick, perf };
 await selectShip(selected);
 loading.classList.add('hidden');
 menu.show(true);
 requestAnimationFrame(loop);
-if (Q.has('autostart')) startRace(qn('laps', 1));
+if (Q.get('mode') === 'endless') startEndless();
+else if (Q.get('mode') === 'lone') startLone(Q.get('region') || 'dunes');
+else if (Q.has('autostart')) startRace(qn('laps', 1));
 window.__ready = true;

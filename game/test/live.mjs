@@ -56,6 +56,7 @@ const ROUTES = [
   { path: '/game/', name: 'game', ready: '!!window.__ready', needs: ['#ui'] },
   { path: '/game?ship=dauntless', name: 'game deep link', ready: '!!window.__ready', needs: ['#ui'], check: `document.querySelector('.ship-item.on')?.textContent.includes('Dauntless')` },
   { path: '/game?ship=dragon', name: 'game deep link 2', ready: '!!window.__ready', needs: ['#ui'], check: `document.querySelector('.ship-item.on')?.textContent.includes('Wyrm')` },
+  { path: '/game?mode=endless', name: 'endless mode', ready: '!!window.__ready', needs: ['#ui'], check: `!!document.querySelector('.st-modes')` },
   { path: '/airships', name: 'wind tunnel (no slash)', ready: '!!window.__hub', needs: ['canvas'] },
   { path: '/airships/', name: 'wind tunnel', ready: '!!window.__hub', needs: ['canvas'] },
   { path: '/airships?ship=dauntless', name: 'tunnel deep link', ready: '!!window.__hub', needs: ['canvas'], check: `document.body.textContent.includes('Dauntless')` },
