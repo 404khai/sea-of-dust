@@ -82,9 +82,14 @@ export class HUD {
 
   update(s) {
     const { racers, player, gates, nextGate, storms, time, lap, laps, position, heading, speed, agl, stacks, decay, mode, prompt, warn, stall, dt } = s;
-    const tag = s.lone ? '' : (s.region || '');
+    const tag = s.lone || s.endless ? '' : (s.region || '');
     if (this.region.textContent !== tag) this.region.textContent = tag;
-    if (s.lone) {
+    if (s.endless) {
+      this.pos.innerHTML = `${(s.distance || 0).toFixed(1)}<small> km</small>`;
+      this.lap.textContent = `ENDLESS · ${(s.gates || 0)} GATES`;
+      this.time.textContent = `${fmtTime(Math.max(0, (s.sunset || 420) - (s.distance || 0) * 1000 / 1.6))} of sun`;
+      this.board.innerHTML = `<div>score ${(s.score || 0).toFixed(1)}</div><div>best ${(s.best || 0).toFixed(1)}</div>`;
+    } else if (s.lone) {
       this.pos.innerHTML = `${(s.distance || 0).toFixed(1)}<small> km</small>`;
       this.lap.textContent = `LONE · ${(s.regionName || '').toUpperCase()}`;
       this.time.textContent = `${fmtTime(Math.max(0, s.sunLeft || 0))} of sun`;
@@ -114,6 +119,9 @@ export class HUD {
     this.prompt.innerHTML = prompt || ''; this.prompt.classList.toggle('on', !!prompt);
     this.warn.innerHTML = warn || ''; this.warn.classList.toggle('on', !!warn);
     if (this._toastT > 0) { this._toastT -= dt; if (this._toastT <= 0) this.toast.classList.remove('on'); }
+    // no course to map in an endless run
+    if (s.endless) { this.map.parentElement.classList.add('hidden'); return; }
+    this.map.parentElement.classList.remove('hidden');
     // minimap
     if (!this._mapBase) this._drawBase(gates);
     const g = this.ctx; g.clearRect(0, 0, 440, 440); g.drawImage(this._mapBase, 0, 0);

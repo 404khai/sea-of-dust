@@ -22,7 +22,7 @@ export class Menu {
     // mode: the race, or a lone drift through the regions
     const modeRow = el('div', 'st-modes', right);
     this.mode = 'race';
-    this.modeBtns = [['race', 'Race'], ['lone', 'Lone']].map(([id, label]) => {
+    this.modeBtns = [['race', 'Race'], ['lone', 'Lone'], ['endless', 'Endless']].map(([id, label]) => {
       const b = el('button', id === 'race' ? 'on' : '', modeRow, label);
       b.onclick = () => this.setMode(id);
       return { id, b };
@@ -46,7 +46,7 @@ export class Menu {
     this.regionRow.style.display = id === 'lone' ? '' : 'none';
     this.lapsLabel.style.display = id === 'lone' ? 'none' : '';
     for (const b of this.lapBtns) b.style.display = id === 'lone' ? 'none' : '';
-    this.go.textContent = id === 'lone' ? 'Drift ▶' : 'Race ▶';
+    this.go.textContent = id === 'lone' ? 'Drift ▶' : id === 'endless' ? 'Race the sun ▶' : 'Race ▶';
   }
   show(v) { this.root.classList.toggle('hidden', !v); }
   setBusy(b) { this.busy.classList.toggle('on', b); this.go.disabled = b; }
