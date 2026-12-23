@@ -15,7 +15,8 @@ createServer(async (req, res) => {
     let file = normalize(join(root, p));
     if (!file.startsWith(root) || p.includes('/.git')) { res.writeHead(403).end(); return; }
     let s = await stat(file).catch(() => null);
-    if (s?.isDirectory()) { if (!p.endsWith('/')) { res.writeHead(301, { Location: p + '/' }).end(); return; } file = join(file, 'index.html'); s = await stat(file).catch(() => null); }
+    const search = new URL(req.url, 'http://x').search; // keep ?ship=… and friends through redirects
+    if (s?.isDirectory()) { if (!p.endsWith('/')) { res.writeHead(301, { Location: p + '/' + search }).end(); return; } file = join(file, 'index.html'); s = await stat(file).catch(() => null); }
     if (!s) { res.writeHead(404, { 'Content-Type': 'text/plain' }).end('not found'); return; }
     res.writeHead(200, { 'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(await readFile(file));

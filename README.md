@@ -49,6 +49,15 @@ node game/test/controls.mjs              # all seven ships
 node game/test/controls.mjs manta shark  # a subset
 ```
 
+```bash
+node game/test/live.mjs                      # checks the deployed site
+node game/test/live.mjs http://localhost:5320
+```
+
+Production smoke test: loads every route of the deployed site in headless Chrome and fails on any 4xx
+response, any console error, a missing menu or gallery, or a screenshot whose pixels show a blank canvas.
+Run it after each deploy.
+
 Headless Chrome drives the real input path — keyboard, arrows, mouse and a fake gamepad — and asserts
 that right input turns right in surf and flight, and that surfing reaches take-off speed within 5 s.
 Needs a local Chrome; set `CHROME=/path/to/chrome` if it isn't on the usual path.
