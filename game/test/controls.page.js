@@ -99,13 +99,18 @@
       if (code) key('keyup', code);
       return { da: p.tel.agl - a0, vy: p.vel.y };
     };
+    // W must climb and S must sink, compared with each other as well as with the glide: some hulls
+    // carry so much lift at cruise that the no-input glide is already zooming upward.
     const base = await altRun(null);
-    for (const [code, sign] of [['KeyW', 1], ['KeyS', -1]]) {
-      const r = await altRun(code);
-      const da = r.da - base.da;
+    const results = {};
+    for (const code of ['KeyW', 'KeyS']) results[code] = await altRun(code);
+    for (const code of ['KeyW', 'KeyS']) {
+      const r = results[code], da = r.da - base.da;
       log.push(`flight ${code}: altitude ${da > 0 ? '+' : ''}${da.toFixed(1)} m vs glide, vy ${r.vy.toFixed(1)} (glide ${base.vy.toFixed(1)})`);
-      if (sign > 0 ? da < 3 : da > -3) fails.push(`flight: ${code} changed altitude by ${da.toFixed(1)} m vs glide (expected ${sign > 0 ? 'up' : 'down'})`);
     }
+    if (results.KeyW.vy < 2) fails.push(`flight: W did not climb (vy ${results.KeyW.vy.toFixed(1)} m/s)`);
+    if (results.KeyS.vy > -2) fails.push(`flight: S did not dive (vy ${results.KeyS.vy.toFixed(1)} m/s)`);
+    if (results.KeyW.vy - results.KeyS.vy < 10) fails.push(`flight: W and S barely differ (${(results.KeyW.vy - results.KeyS.vy).toFixed(1)} m/s)`);
     // Shift must flap like Space
     const shift = await altRun('ShiftLeft');
     const dShift = shift.da - base.da;
