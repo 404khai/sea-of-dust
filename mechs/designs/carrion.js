@@ -166,7 +166,7 @@ class WorldPlant {
   constructor({ home, cycle = 2.0, duty = 0.6, stepH = 0.19, stride = 0.72, phase = 0 }) {
     this.homeRest = home;
     this.cycle = cycle; this.duty = duty; this.stepH = stepH; this.stride = stride; this.phase = phase;
-    this.pos = new THREE.Vector3();
+    this.pos = new THREE.Vector3(home[0], 0, home[2]);
     this.from = new THREE.Vector3();
     this.to = new THREE.Vector3();
     this.planted = true; this.swinging = false; this.landed = false;
