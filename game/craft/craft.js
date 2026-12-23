@@ -207,7 +207,7 @@ export class Craft {
       const flapA = (17 + 5.5 * this.stats.lift) * (0.6 + 0.4 * Math.min(1.4, down / 6)) * deploy * Math.max(0, 1 - sp / (this.vCruise * 2));
       F.addScaledVector(fwd, m * flapA);
       // a steady beat underneath the stroke pulses, so flapping reliably gains height
-      F.addScaledVector(up, m * (flapA * 0.7 + (3.4 + 1.6 * this.stats.lift) * deploy));
+      F.addScaledVector(up, m * (flapA * 0.7 + (5.4 + 2.4 * this.stats.lift) * deploy));
     }
     if (this.boostStacks > 0) F.addScaledVector(fwd, m * (0.7 + 0.3 * this.boostStacks) * (this.mode === 'surf' ? 0.85 : 1));
     // clearing a gate throws the ship forward: a real burst, decaying over half a second
