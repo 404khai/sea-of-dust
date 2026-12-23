@@ -5,15 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sea of Dust — Field Workshop (mechs)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='2' width='10' height='7' rx='1' fill='%23b1804a'/%3E%3Crect x='4' y='9' width='2' height='5' fill='%23555c63'/%3E%3Crect x='10' y='9' width='2' height='5' fill='%23555c63'/%3E%3Crect x='6' y='4' width='4' height='2' fill='%23ffb04a'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="/mechs/style.css">
   <script type="importmap">
-    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+    { "imports": { "three": "/mechs/vendor/three/three.module.js", "three/addons/": "/mechs/vendor/three/addons/" } }
   </script>
 </head>
 <body>
   <canvas id="view"></canvas>
   <div id="ui"></div>
   <noscript>This workshop is a WebGL2 scene and needs JavaScript.</noscript>
-  <script type="module" src="./main.js"></script>
+
+  <!-- Fallback: if the scene cannot start (no WebGL2, a blocked GPU, a shader failure) show a still and
+       say why, instead of a black rectangle. Set window.__bootError for the gate to read. -->
+  <div id="boot" hidden>
+    <div class="bootInner">
+      <div class="bootText">
+        <span class="bootCode">Field Workshop</span>
+        <h1>The 3D view could not start</h1>
+        <p id="bootMsg">This browser did not give the scene a WebGL2 context. The still below is what the workshop renders on hardware that can.</p>
+        <p class="bootHint">
+          <a href="../airships/">Open the wind tunnel</a>
+          <a href="../">Back to Sea of Dust</a>
+        </p>
+      </div>
+      <img id="bootShot" alt="ST-07 Barchan standing in the workshop" decoding="async">
+    </div>
+  </div>
+  <script>
+    (function () {
+      var shown = false;
+      window.__bootError = null;
+      window.__bootFailed = function (msg) {
+        if (shown || window.__ready) return;
+        shown = true;
+        if (msg) document.getElementById('bootMsg').textContent = msg;
+        document.getElementById('bootShot').src = '/mechs/poster.jpg';
+        document.getElementById('boot').hidden = false;
+        document.body.dataset.bootFailed = '1';
+        window.__bootError = msg || 'boot did not finish';
+      };
+      window.addEventListener('error', function (e) {
+        window.__bootFailed(e && e.message ? 'The scene hit an error: ' + e.message : null);
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e && e.reason;
+        window.__bootFailed('The scene hit an error: ' + (r && r.message ? r.message : r));
+      });
+      setTimeout(function () {
+        window.__bootFailed('The scene did not start within 12 seconds. This device may be blocking WebGL2.');
+      }, 12000);
+    })();
+  </script>
+  <script type="module" src="/mechs/main.js"></script>
 </body>
 </html>

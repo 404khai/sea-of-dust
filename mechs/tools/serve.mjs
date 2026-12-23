@@ -20,7 +20,11 @@ createServer((req, res) => {
   try {
     let real = realpathSync(file);
     if (!real.startsWith(realpathSync(root))) { res.writeHead(403); return res.end('forbidden'); }
-    if (statSync(real).isDirectory()) real = join(real, 'index.html');
+    if (statSync(real).isDirectory()) {
+      // Mirror the host's trailingSlash: true, so /mechs redirects to /mechs/ exactly as it does live.
+      if (!p.endsWith('/')) { res.writeHead(308, { Location: p + '/' }); return res.end(); }
+      real = join(real, 'index.html');
+    }
     const st = statSync(real);
     res.writeHead(200, { 'Content-Type': TYPES[extname(real)] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-store' });
     createReadStream(real).pipe(res);

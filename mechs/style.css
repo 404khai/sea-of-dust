@@ -65,3 +65,22 @@ html, body { margin: 0; height: 100%; background: #0b0a09; overflow: hidden; col
   .card { width: 84px; }
   .thumb { height: 48px; }
 }
+
+/* ---------------------------------------------------------------- boot fallback
+   The scene is progressive: if WebGL2 is unavailable the canvas stays empty, so the page explains
+   itself over a still instead of leaving a black rectangle. */
+#boot { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #0b0a09; }
+#boot[hidden] { display: none; }
+.bootInner {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: center;
+  width: min(1080px, 92vw); padding: 26px;
+  border: 1px solid var(--glass-edge); border-radius: 14px; background: var(--glass);
+  backdrop-filter: blur(14px);
+}
+@media (min-width: 860px) { .bootInner { grid-template-columns: 340px minmax(0, 1fr); } }
+.bootCode { font: 600 10px/1 ui-monospace, monospace; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber); }
+.bootText h1 { margin: 10px 0 8px; font: 600 24px/1.15 ui-sans-serif, system-ui, sans-serif; color: var(--ink); }
+#bootMsg { margin: 0 0 14px; color: var(--dim); max-width: 42ch; }
+.bootHint { display: flex; gap: 14px; margin: 0; font: 600 11px/1 ui-monospace, monospace; letter-spacing: 0.06em; }
+.bootHint a { color: var(--amber); text-decoration: none; border-bottom: 1px solid rgba(217, 167, 92, 0.4); padding-bottom: 2px; }
+#bootShot { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--glass-edge); background: #14110e; }
