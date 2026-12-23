@@ -14,6 +14,7 @@ import { mergeStatic, shipLOD } from './craft/merge.js';
 import { HUD, fmtTime } from './hud.js';
 import { Menu } from './menu.js';
 import { SandSpray } from './fx.js';
+import { REGIONS, TORNADO_FIELD, regionAt, atmosphereAt, buildProps } from './world/regions/index.js';
 
 const Q = new URLSearchParams(location.search);
 const qn = (k, d) => (Q.has(k) ? +Q.get(k) : d);
@@ -58,6 +59,7 @@ const world = await placeLandmarks(scene, terrain, gates);
 const pickups = new Pickups(scene, terrain, gates);
 const storms = new Storms(scene, 3);
 const wind = new GameWind(storms);
+const regions = await buildProps(scene, terrain, { gates, wind, storms });
 const sand = new SandParticles(scene);
 const spray = new SandSpray(scene);
 const audioMod = await opt('./audio.js');
@@ -425,19 +427,30 @@ function menuCamera(dt) {
 }
 
 // ---------- atmosphere per frame
-const hazeCol = new THREE.Color(PALETTE.haze), stormCol = new THREE.Color(PALETTE.storm), _col = new THREE.Color();
+const stormCol = new THREE.Color(PALETTE.storm), _col = new THREE.Color();
 let stormCam = 0;
+const atmo = {}; let atmoRegion = REGIONS[0];
+// the sky, haze and lights follow whichever region the camera is flying through, then the storm on top
 function updateAtmos(dt) {
   const s = storms.intensity(camera.position.x, camera.position.y, camera.position.z);
   stormCam += (s - stormCam) * Math.min(1, dt * 1.5);
   const st = stormCam;
-  scene.fog.near = FOG.density + st * st * 0.022;
-  scene.fog.far = FOG.scale + st * 600;
-  _col.copy(hazeCol).lerp(stormCol, Math.min(1, st * 1.2));
+  atmosphereAt(camera.position.x, camera.position.z, atmo);
+  atmoRegion = regionAt(camera.position.x, camera.position.z);
+  const F = atmo.fog, L = atmo.light, S = atmo.sky;
+  scene.fog.near = F.density + st * st * 0.022;
+  scene.fog.far = F.scale + st * 600;
+  _col.copy(S.haze).lerp(stormCol, Math.min(1, st * 1.2));
   scene.fog.color.copy(_col); U.fogColor.value.copy(_col);
   U.storm.value = st;
-  lights.sun.intensity = 3.4 * (1 - st * 0.7);
-  lights.hemi.intensity = 0.9 * (1 - st * 0.3);
+  const su = sky.material.uniforms;
+  su.zenith.value.copy(S.zenith); su.horizon.value.copy(S.horizon);
+  su.uSunCol.value.copy(S.hazeSun);
+  lights.sun.intensity = L.sun * (1 - st * 0.7);
+  lights.sun.color.copy(L.sunCol);
+  lights.hemi.intensity = L.hemi * (1 - st * 0.3);
+  lights.hemi.color.copy(L.hemiSky); lights.hemi.groundColor.copy(L.hemiGround);
+  lights.bounce.intensity = L.bounce;
   const w = [0, 0, 0]; wind.sample(camera.position.x, camera.position.y, camera.position.z, w);
   sand.mat.uniforms.uCol.value.copy(_col).multiplyScalar(0.95);
   sand.update(dt, camera.position, w, Math.min(1, st * 1.3), terrain.heightAt(camera.position.x, camera.position.z));
@@ -456,6 +469,7 @@ function loop(now) {
   wind.step(dtR); storms.step(dtR, (x, z) => terrain.heightAt(x, z));
   pickups.update(dtR, U.time.value);
   world.step(dtR, (x, y, z, o) => wind.sample(x, y, z, o), camera.position);
+  regions.update(dtR, U.time.value, (x, y, z, o) => wind.sample(x, y, z, o), camera.position);
   if (state === 'race' && race) {
     acc += dtR;
     let n = 0;
@@ -478,6 +492,7 @@ function loop(now) {
     hud.update({
       racers, player, gates, nextGate: race.nextGate, storms, time: race.time, lap: Math.max(0, Math.floor((race.gatesPassed - 1) / gates.list.length)), laps: race.laps,
       position: placeOf(player), heading: hd, compass: THREE.MathUtils.radToDeg(Math.atan2(fwd.x, -fwd.z)), gateBearing: THREE.MathUtils.radToDeg(Math.atan2(g.pos.x - player.pos.x, -(g.pos.z - player.pos.z))),
+      region: atmoRegion.name,
       speed: player.speed, agl: player.tel.agl, stacks: race.boost.n, decay: race.boost.decay, mode: surf ? 'SAND-SURF' : player.mode === 'launch' ? 'TAKE-OFF' : 'FLIGHT', prompt, warn, stall: player.tel.stall, order: race.order, dt: dtR,
     });
     audio.update(dtR, { speed: player.speed, airspeed: player.speed, surfing: surf && player.contact > 0, grounded: player.contact > 0, altitude: player.tel.agl, storm: st, boost: player.boostLevel, stacks: race.boost.n, stall: player.tel.stall, wingDeploy: player.rig ? player.rig.deploy : 0, sailLoad: player.tel.sailLoad, paused });
@@ -489,7 +504,7 @@ function loop(now) {
     audio.update(dtR, { speed: 6, airspeed: 6, surfing: false, grounded: true, altitude: 0, storm: 0, boost: 0, stacks: 0, stall: 0, wingDeploy: 1, sailLoad: 0.2, paused: false });
   }
   if (window.__freeCam) { const f = window.__freeCam; camera.position.set(f[0], f[1], f[2]); camera.lookAt(f[3], f[4], f[5]); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } }
-  if ((frameNo & 7) === 0) world.cull(camera.position);
+  if ((frameNo & 7) === 0) { world.cull(camera.position); regions.cull(camera.position); }
   terrain.follow(camera);
   sky.position.copy(camera.position);
   const t1 = performance.now();
@@ -510,7 +525,7 @@ function simulate(sec) {
   camSnap = true;
   return performance.now() - t0;
 }
-window.__game = { simulate, get state() { return state; }, get player() { return player; }, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, stick, perf };
+window.__game = { simulate, get state() { return state; }, get player() { return player; }, regions, REGIONS, TORNADO_FIELD, get race() { return race; }, get rivals() { return rivals; }, camera, scene, renderer, terrain, storms, gates, pickups, startRace, selectShip, keys, stick, perf };
 await selectShip(selected);
 loading.classList.add('hidden');
 menu.show(true);

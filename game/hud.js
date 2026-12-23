@@ -12,6 +12,7 @@ export class HUD {
     const tl = el('div', 'hud-tl', this.root);
     this.pos = el('div', 'hud-pos', tl);
     this.lap = el('div', 'hud-lap', tl);
+    this.region = el('div', 'hud-region', tl);
     this.time = el('div', 'hud-time', tl);
     this.board = el('div', 'hud-board', tl);
     const cmp = el('div', 'hud-compass', this.root);
@@ -72,6 +73,7 @@ export class HUD {
     const { racers, player, gates, nextGate, storms, time, lap, laps, position, heading, speed, agl, stacks, decay, mode, prompt, warn, stall, dt } = s;
     this.pos.innerHTML = `${ord(position)}<small>/${racers.length}</small>`;
     this.lap.textContent = `LAP ${Math.min(lap + 1, laps)}/${laps}`;
+    if (this.region.textContent !== (s.region || '')) this.region.textContent = s.region || '';
     this.time.textContent = fmtTime(time);
     this.board.innerHTML = s.order.map((r, i) => `<div class="${r.isPlayer ? 'me' : ''}"><i style="background:${r.color}"></i>${i + 1}. ${r.name}</div>`).join('');
     const hd = ((s.compass % 360) + 360) % 360;

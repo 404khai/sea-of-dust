@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WORLD, HALF, COURSE, CONTROL } from './course.js';
 import { fbm, vnoise, smooth } from './noise.js';
 import { PALETTE, WIND_DIR } from './atmosphere.js';
+import { REGIONS, BIOMES, regionWeights } from './regions/index.js';
 
 // Heightfield desert: 1024^2 samples over 6.1 km. Rolling barchan dunes everywhere, terraced
 // sandstone mesas around the canyon legs of the course, and canyons carved along the course spline.
@@ -58,13 +59,18 @@ export function dunes(x, z) {
 export function generate() {
   const t0 = performance.now();
   const H = new Float32Array(N * N), ROCK = new Float32Array(N * N), DUNE = new Float32Array(N * N);
+  const MASK = new Uint8Array(N * N * 4), RW = {};
   const { dist, canyon, surf } = courseFields();
   for (let j = 0; j < N; j++) {
     const z = (j + 0.5) * CELL - HALF;
     for (let i = 0; i < N; i++) {
       const x = (i + 0.5) * CELL - HALF, o = j * N + i;
       const d = sampleCoarse(dist, x, z), cy = sampleCoarse(canyon, x, z), sf = sampleCoarse(surf, x, z);
-      const edge = smooth(2350, 2950, Math.max(Math.abs(x), Math.abs(z)));
+      let edge = smooth(2350, 2950, Math.max(Math.abs(x), Math.abs(z)));
+      // regions fade the map-edge walls out and swap in their own landform
+      const w = regionWeights(x, z, RW);
+      const wr = w.sunken + w.forest + w.ice;
+      if (wr > 0.001) edge *= 1 - wr;
       const m = fbm(x * 0.00095, z * 0.00095, 4, 1) * 0.5 + 0.5;
       const bias = 0.42 * cy * smooth(1100, 250, d) + 0.75 * edge - 0.35 * (1 - cy) * smooth(520, 160, d) - 0.2 * sf;
       const mesa = smooth(0.57, 0.71, m + bias);
@@ -79,21 +85,50 @@ export function generate() {
       const amp = (sf > 0.3 ? 9 : 20) * (0.12 + 0.88 * floorish) * (1 - 0.6 * cy * (1 - carve));
       const du = dunes(x, z);
       const base = 14 * fbm(x * 0.0004, z * 0.0004, 3, 11) + 10;
-      H[o] = base + du * amp + plat;
+      let h = base + du * amp + plat;
+      if (wr > 0.001) {
+        // sunken city: a deep bowl with a flat floor and stepped rim terraces
+        if (w.sunken > 0.001) {
+          const k = w.sunken, terrace = 14;
+          let bowled = h * (1 - 0.9 * k) - 95 * k;
+          const f = bowled / terrace;
+          bowled = bowled * 0.3 + 0.7 * terrace * (Math.floor(f) + smooth(0.5, 0.95, f - Math.floor(f)));
+          h = h * (1 - k) + bowled * k;
+        }
+        // rainforest: rolling hills over a river channel
+        if (w.forest > 0.001) {
+          const k = w.forest;
+          const hills = 22 * fbm(x * 0.0016, z * 0.0016, 3, 31) + 12 * fbm(x * 0.006, z * 0.006, 2, 47);
+          const river = Math.abs(Math.sin((x * 0.7 + z * 0.7) * 0.0012 + fbm(x * 0.001, z * 0.001, 2, 5) * 3)) * 150;
+          const cut = smooth(90, 10, river) * 26;
+          h = h * (1 - 0.5 * k) + (base + hills - cut + 8) * 0.5 * k;
+        }
+        // ice: wind-scoured flats with long low sastrugi ridges
+        if (w.ice > 0.001) {
+          const k = w.ice;
+          const sast = 9 * Math.abs(fbm(x * 0.004, z * 0.0012, 3, 13)) + 5 * fbm(x * 0.012, z * 0.012, 2, 29);
+          h = h * (1 - 0.8 * k) + (base * 0.8 + sast - 6) * 0.8 * k;
+        }
+      }
+      H[o] = h;
       ROCK[o] = smooth(6, 26, plat);
       DUNE[o] = du;
+      MASK[o * 4] = Math.round(Math.min(1, w.sunken) * 255);
+      MASK[o * 4 + 1] = Math.round(Math.min(1, w.forest) * 255);
+      MASK[o * 4 + 2] = Math.round(Math.min(1, w.ice) * 255);
+      MASK[o * 4 + 3] = 255;
     }
   }
   // one light 3x3 blur takes the 6 m stair-aliasing off cliff edges
   const B = H.slice();
   for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const o = j * N + i; H[o] = (B[o] * 4 + B[o - 1] + B[o + 1] + B[o - N] + B[o + N]) / 8; }
-  return { H, ROCK, DUNE, ms: performance.now() - t0 };
+  return { H, ROCK, DUNE, MASK, ms: performance.now() - t0 };
 }
 
 export class Terrain {
   constructor() {
-    const { H, ROCK, DUNE, ms } = generate();
-    this.H = H; this.genMs = ms;
+    const { H, ROCK, DUNE, MASK, ms } = generate();
+    this.H = H; this.genMs = ms; this.MASK = MASK;
     const nrm = new Uint8Array(N * N * 4);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const o = j * N + i;
@@ -110,6 +145,9 @@ export class Terrain {
     this.normalTex = new THREE.DataTexture(nrm, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
     this.normalTex.magFilter = THREE.LinearFilter; this.normalTex.minFilter = THREE.LinearMipmapLinearFilter; this.normalTex.generateMipmaps = true;
     this.normalTex.needsUpdate = true;
+    this.maskTex = new THREE.DataTexture(MASK, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
+    this.maskTex.magFilter = THREE.LinearFilter; this.maskTex.minFilter = THREE.LinearMipmapLinearFilter; this.maskTex.generateMipmaps = true;
+    this.maskTex.needsUpdate = true;
     this.rock = ROCK;
   }
 
@@ -159,6 +197,8 @@ export class Terrain {
   follow(camera) { const s = CELL * 4; this.mesh.position.set(Math.round(camera.position.x / s) * s, 0, Math.round(camera.position.z / s) * s); }
 }
 
+const regColor = (id, key) => new THREE.Color((REGIONS.find((r) => r.id === id)?.palette || PALETTE)[key] ?? 0xffffff);
+
 // ---------- sand + rock shader (MeshStandardMaterial with injected displacement, albedo, normals)
 export function sandMaterial(terrain, U) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, envMapIntensity: 0.55 });
@@ -168,6 +208,10 @@ export function sandMaterial(terrain, U) {
       tHeight: { value: terrain.heightTex }, tNorm: { value: terrain.normalTex }, uTime: U.time, uWind: U.windDir, uStorm: U.storm, uSun: U.sunDir,
       cSand: { value: new THREE.Color(P.sand) }, cSand2: { value: new THREE.Color(P.sand2) }, cSandLee: { value: new THREE.Color(P.sandLee) }, cCrest: { value: new THREE.Color(P.crest) },
       cRock1: { value: new THREE.Color(P.rock1) }, cRock2: { value: new THREE.Color(P.rock2) }, cRock3: { value: new THREE.Color(P.rock3) }, cPale: { value: new THREE.Color(P.pale) },
+      tMask: { value: terrain.maskTex },
+      cStA: { value: regColor('sunken', 'sand') }, cStB: { value: regColor('sunken', 'rock2') }, cStC: { value: regColor('sunken', 'pale') },
+      cFoA: { value: regColor('forest', 'sand') }, cFoB: { value: regColor('forest', 'rock2') }, cFoC: { value: regColor('forest', 'crest') },
+      cIcA: { value: regColor('ice', 'sand') }, cIcB: { value: regColor('ice', 'rock2') }, cIcC: { value: regColor('ice', 'crest') },
     });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -183,14 +227,17 @@ export function sandMaterial(terrain, U) {
       .replace('#include <common>', `#include <common>
         uniform sampler2D tNorm; uniform float uTime, uStorm; uniform vec2 uWind; uniform vec3 uSun;
         uniform vec3 cSand, cSand2, cSandLee, cCrest, cRock1, cRock2, cRock3, cPale; varying vec3 vW;
+        uniform sampler2D tMask; uniform vec3 cStA, cStB, cStC, cFoA, cFoB, cFoC, cIcA, cIcB, cIcC;
         float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
         float fb(vec2 p) { return n2(p) * 0.5 + n2(p * 2.07 + 13.1) * 0.25 + n2(p * 4.13 + 7.7) * 0.125; }
-        vec3 gNW; float gRock, gDune, gDist;`)
+        vec3 gNW, gGlow; float gRock, gDune, gDist, gWet, gReg;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec2 uvW = (vW.xz + ${HALF.toFixed(1)}) / ${WORLD.toFixed(1)};
+          vec3 mk0 = texture2D(tMask, uvW).rgb;
+          float mAll = clamp(mk0.r + mk0.g + mk0.b, 0.0, 1.0);
           vec4 nt = texture2D(tNorm, uvW);
           vec2 nxz = nt.rg * 2.0 - 1.0;
           vec3 nW = normalize(vec3(nxz.x, sqrt(max(0.02, 1.0 - dot(nxz, nxz))), nxz.y));
@@ -205,7 +252,7 @@ export function sandMaterial(terrain, U) {
           float sandy = (1.0 - rock) * (1.0 - smoothstep(0.25, 0.6, slope));
           float r1 = sin(ph1 + 0.6 * sin(ph1)), r2 = sin(ph2 + 0.7 * sin(ph2));
           vec2 tilt = wd * (cos(ph1 + 0.6 * sin(ph1)) * 0.22 * rf1 + cos(ph2 + 0.7 * sin(ph2)) * 0.16 * rf2) * sandy;
-          nW = normalize(nW + vec3(tilt.x, 0.0, tilt.y));
+          nW = normalize(nW + vec3(tilt.x, 0.0, tilt.y) * (1.0 - mAll));
           // sand albedo: windward pale, lee (slip faces) warm and darker, crest highlight
           float lee = clamp(dot(nxz, wd) * 3.0, -1.0, 1.0);
           float big = fb(vW.xz * 0.004), mid = fb(vW.xz * 0.03);
@@ -232,13 +279,49 @@ export function sandMaterial(terrain, U) {
           rockMix *= 1.0 - smoothstep(0.82, 0.95, nW.y) * 0.8;
           nW = normalize(nW + rb * rockMix * smoothstep(900.0, 50.0, gDist));
           vec3 col = mix(sand, rk, rockMix);
+          // ---- regions: the same heightfield wears a different ground inside each biome
+          vec3 mk = texture2D(tMask, uvW).rgb;
+          float mT = clamp(mk.r + mk.g + mk.b, 0.0, 1.0);
+          gReg = mT;
+          gGlow = vec3(0.0); gWet = 0.0;
+          if (mT > 0.004) {
+            vec2 rp2 = vW.xz * 0.09;
+            float stain = fb(vW.xz * 0.02) * 0.6 + fb(vW.xz * 0.09) * 0.4;
+            // sunken city: wet carved stone, moss in the joints, veins of glowing mineral
+            float slab = fract(vW.x * 0.09) * fract(vW.z * 0.09);
+            float joint = smoothstep(0.0, 0.05, slab) * 0.7 + 0.3;
+            vec3 st = mix(cStA, cStB, stain);
+            st = mix(st, cStC, smoothstep(0.62, 0.9, stain) * 0.5) * (0.82 + 0.3 * joint);
+            float moss = smoothstep(0.55, 0.85, fb(vW.xz * 0.05 + 11.0)) * smoothstep(0.35, 0.0, slope);
+            st = mix(st, vec3(0.10, 0.24, 0.12), moss * 0.55);
+            float vein = smoothstep(0.90, 0.995, n2(vW.xz * 0.22 + vec2(uTime * 0.03, 0.0)) * n2(vW.xz * 0.5 + 3.7));
+            vec3 stGlow = vec3(0.22, 0.85, 0.72) * vein * (0.5 + 0.5 * sin(uTime * 0.8 + vW.x * 0.08));
+            // rainforest: moss and leaf litter over dark wet soil
+            vec3 fo = mix(cFoA, cFoB, stain);
+            fo = mix(fo, cFoC, smoothstep(0.62, 0.95, fb(vW.xz * 0.03 + 3.0)) * 0.45);
+            float litter = smoothstep(0.72, 0.95, fb(vW.xz * 0.45));
+            fo *= 0.78 + 0.34 * fb(vW.xz * 0.12);
+            fo = mix(fo, cFoB * 0.55, litter * 0.5);
+            // ice: blue-white pack ice, wind-scoured streaks and hairline cracks
+            vec3 ic = mix(cIcA, cIcB, stain * 0.7);
+            float crack = smoothstep(0.94, 1.0, 1.0 - abs(fb(vW.xz * 0.02) - 0.5) * 2.0);
+            ic = mix(ic, cIcB * 0.72, crack * 0.6);
+            ic = mix(ic, cIcC, smoothstep(0.5, 0.9, n2(vW.xz * 0.03)) * 0.35);
+            float sheen = smoothstep(0.55, 0.9, n2(vW.xz * 0.012 + 5.0));
+            ic += vec3(0.05, 0.09, 0.12) * sheen;
+            float wS = mk.r / mT, wF = mk.g / mT, wI = mk.b / mT;
+            vec3 regional = st * wS + fo * wF + ic * wI;
+            gGlow = stGlow * wS;
+            gWet = max(wS, wI * 0.8);
+            col = mix(col, regional, mT);
+          }
           // storm-darkened dust tint
           col = mix(col, col * vec3(0.92, 0.82, 0.7), uStorm * 0.5);
           diffuseColor.rgb = col;
           gNW = nW; gRock = rockMix;
         }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(0.95, 0.8, gRock);`)
+        roughnessFactor = mix(mix(0.95, 0.8, gRock), mix(0.55, 0.35, gWet), clamp(gWet, 0.0, 1.0));`)
       .replace('#include <normal_fragment_begin>', `vec3 normal = normalize((viewMatrix * vec4(gNW, 0.0)).xyz); vec3 nonPerturbedNormal = normal; float faceDirection = 1.0;`)
       .replace('#include <normal_fragment_maps>', '')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -249,10 +332,11 @@ export function sandMaterial(terrain, U) {
           vec3 fn = normalize(gNW + (vec3(h21(cell.xz + 3.1), h21(cell.xz + 5.7), h21(cell.zx + 1.9)) - 0.5) * 1.4);
           vec3 vdir = normalize(cameraPosition - vW);
           float sp = pow(max(dot(fn, normalize(uSun + vdir)), 0.0), 220.0);
-          float g = sp * step(0.82, rnd) * smoothstep(90.0, 8.0, gDist) * (1.0 - gRock) * max(dot(gNW, uSun), 0.0);
+          float g = sp * step(0.82, rnd) * smoothstep(90.0, 8.0, gDist) * (1.0 - gRock) * max(dot(gNW, uSun), 0.0) * (1.0 - gReg);
           totalEmissiveRadiance += vec3(1.0, 0.9, 0.7) * g * 6.0 * (1.0 - uStorm * 0.8);
+          totalEmissiveRadiance += gGlow * 0.55;
         }`);
   };
-  mat.customProgramCacheKey = () => 'sand-v1';
+  mat.customProgramCacheKey = () => 'terrain-v2';
   return mat;
 }

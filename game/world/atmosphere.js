@@ -35,9 +35,9 @@ export function patchFog() {
 export function makeSky(U) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: SUN_DIR }, uStorm: U.storm, uTime: U.time, fogCol: U.fogColor, zenith: { value: new THREE.Color(PALETTE.zenith) }, horizon: { value: new THREE.Color(PALETTE.horizon) } },
+    uniforms: { sunDir: { value: SUN_DIR }, uStorm: U.storm, uTime: U.time, fogCol: U.fogColor, zenith: { value: new THREE.Color(PALETTE.zenith) }, horizon: { value: new THREE.Color(PALETTE.horizon) }, uSunCol: { value: new THREE.Color(PALETTE.hazeSun) } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 sunDir, zenith, horizon, fogCol; uniform float uStorm, uTime; varying vec3 vDir;
+    fragmentShader: `uniform vec3 sunDir, zenith, horizon, fogCol, uSunCol; uniform float uStorm, uTime; varying vec3 vDir;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       void main(){ vec3 d = normalize(vDir); float h = d.y;
@@ -47,7 +47,7 @@ export function makeSky(U) {
         float band = n2(vec2(cp.x * 0.6 + cp.y * 0.25 + uTime * 0.004, cp.y * 3.2 - cp.x * 0.8)) * n2(cp * 1.3 + 4.0);
         c = mix(c, vec3(0.93, 0.95, 0.98), smoothstep(0.4, 0.7, band) * 0.45 * smoothstep(0.02, 0.25, h));
         float s = max(dot(d, sunDir), 0.0);
-        c += vec3(1.0, 0.9, 0.7) * (pow(s, 1200.0) * 24.0 + pow(s, 14.0) * 0.32 + pow(s, 3.0) * 0.1);
+        c += uSunCol * (pow(s, 1200.0) * 24.0 + pow(s, 14.0) * 0.32 + pow(s, 3.0) * 0.1);
         c = mix(c, fogCol, smoothstep(0.12, -0.02, h) * 0.9);
         c = mix(c, fogCol * (0.9 + 0.1 * s), uStorm);
         gl_FragColor = vec4(c, 1.0);

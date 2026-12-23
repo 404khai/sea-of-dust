@@ -47,6 +47,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; margin: 0 0.12
 .hud-pos small { font-size: 24px; opacity: 0.8; }
 .hud-lap { font-weight: 700; letter-spacing: 0.12em; margin-top: 4px; color: var(--gold); }
 .hud-time { font: 700 24px monospace; margin-top: 2px; }
+.hud-region { margin-top: 6px; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: #ffe9c8; opacity: 0.8; }
 .hud-board { margin-top: 10px; font-size: 12px; line-height: 1.55; padding: 8px 10px; border-radius: 8px; background: rgba(42, 23, 12, 0.35); }
 .hud-board i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .hud-board .me { color: var(--gold); font-weight: 700; }
