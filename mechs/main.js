@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeContactPass, makeDofPass } from './engine/post.js';
 import { markCavity } from './engine/grime.js';
+import * as M from './engine/mat.js';
 import { rng, GRIME } from './engine/mat.js';
 import { DESIGNS } from './designs/index.js';
 
@@ -268,6 +269,7 @@ function applyOptics() {
 
 function buildDesign(d) {
   const root = new THREE.Group();
+  M.beginBuild();
   const built = d.build({ mode });
   root.add(built.root);
   markCavity(root);
@@ -285,6 +287,7 @@ function loadDesign(i) {
   current = buildDesign(d);
   current.start = clock;
   scene.add(current.root);
+  M.releaseOldTextures();
   poseName = flag('pose') ? params.get('pose') : 'idle';
   if (!(current.built.poses || []).includes(poseName)) poseName = 'idle';
   current.built.setPose?.(poseName);
@@ -426,12 +429,13 @@ window.__hub = {
   frame: (w) => frameCamera(w),
   list: () => DESIGNS.map((d) => ({ id: d.id, name: d.name, role: d.role })),
 };
-window.__leakCheck = async () => {
+window.__leakCheck = () => {
   const baseline = { g: renderer.info.memory.geometries, t: renderer.info.memory.textures };
   for (let i = 0; i < 6; i++) {
     scene.remove(current.root); disposeTree(current.root);
     current = buildDesign(DESIGNS[designIndex]);
     scene.add(current.root);
+    M.releaseOldTextures();
     step(DT); render();
   }
   return { baseline, after: { g: renderer.info.memory.geometries, t: renderer.info.memory.textures } };

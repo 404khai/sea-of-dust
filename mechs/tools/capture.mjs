@@ -94,6 +94,7 @@ for (const job of jobs) {
 
 if (args.leak) {
   const r = await evaluate('JSON.stringify(window.__leakCheck())').then(JSON.parse);
+  if (!r || !r.after || !r.baseline) { console.error('FAIL leak hook returned no counts'); process.exit(1); }
   const leak = r.after.g !== r.baseline.g || r.after.t !== r.baseline.t;
   report.leak = { ...r, leak };
   if (leak) report.ok = false;

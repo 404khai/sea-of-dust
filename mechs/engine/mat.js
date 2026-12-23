@@ -248,7 +248,7 @@ export function decalTexture(draw, size = 512) {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  return tex;
+  return tracked(tex);
 }
 
 export function stencil(text, { ink = '#20180f', font = '700 120px ui-monospace, monospace', wear = 0.5, seed = 5, w = 512, h = 128 } = {}) {
@@ -272,7 +272,7 @@ export function stencil(text, { ink = '#20180f', font = '700 120px ui-monospace,
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  return tex;
+  return tracked(tex);
 }
 
 export function hazardTexture({ a = '#c8a12c', b = '#241d14', seed = 9, w = 512, h = 128 } = {}) {
@@ -293,7 +293,7 @@ export function hazardTexture({ a = '#c8a12c', b = '#241d14', seed = 9, w = 512,
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  return tex;
+  return tracked(tex);
 }
 
 // ---------------------------------------------------------------- grime injection
@@ -356,6 +356,28 @@ function patch(material, { wear = 1 } = {}) {
 const cache = new Map();
 const once = (key, fn) => (cache.has(key) ? cache.get(key) : (cache.set(key, fn()), cache.get(key)));
 
+// Per-build texture ownership. Materials clone their maps so each plate can carry its own phase, and
+// every clone is a separate GPU texture: without an owner the workshop leaks one texture set per
+// rebuild. Cached source canvases are never disposed, only the clones a build created.
+const ownedTextures = new Map();
+let buildGen = 0;
+export function beginBuild() { buildGen++; }
+function tracked(tex) {
+  if (buildGen > 0) {
+    let arr = ownedTextures.get(buildGen);
+    if (!arr) ownedTextures.set(buildGen, (arr = []));
+    arr.push(tex);
+  }
+  return tex;
+}
+export function releaseOldTextures() {
+  for (const [g, arr] of ownedTextures) {
+    if (g >= buildGen) continue;
+    for (const t of arr) t.dispose();
+    ownedTextures.delete(g);
+  }
+}
+
 export function enamel(color, { seed = 5, rough = 0.78, metal = 0.09, maps = 1, chips = 1, rust = 0.5, repeat = 1.15 } = {}) {
   const map = once(`e${color}${seed}${chips}${rust}`, () => paintMap(color, { seed, chips, rust }));
   const rmap = once(`er${color}${seed}`, () => paintRough(color, { seed: seed + 1, rough }));
@@ -370,6 +392,7 @@ export function enamel(color, { seed = 5, rough = 0.78, metal = 0.09, maps = 1, 
     m.normalMap = nmap.clone(); m.normalMap.needsUpdate = true;
     m.normalMap.repeat.set(repeat, repeat);
     m.normalScale = new THREE.Vector2(0.55, 0.55);
+    tracked(m.map); tracked(m.roughnessMap); tracked(m.normalMap);
   } else m.color = new THREE.Color(color);
   m.envMapIntensity = 0.32;
   return patch(m, { wear: 1 });
@@ -382,6 +405,7 @@ export function steel(color = 0x3c4046, { seed = 3, rough = 0.58, metal = 0.6, r
   m.map = map.clone(); m.map.needsUpdate = true; m.map.repeat.set(repeat, repeat);
   m.normalMap = nmap.clone(); m.normalMap.needsUpdate = true; m.normalMap.repeat.set(repeat, repeat);
   m.normalScale = new THREE.Vector2(0.6, 0.6);
+  tracked(m.map); tracked(m.normalMap);
   return patch(m, { wear: 0.7 });
 }
 
@@ -389,6 +413,7 @@ export function brass(color = 0xb08b45) {
   const map = once(`b${color}`, () => steelMap(color, { seed: 21, rust: 0.2 }));
   const m = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.9, envMapIntensity: 0.75 });
   m.map = map.clone(); m.map.needsUpdate = true; m.map.repeat.set(3, 3);
+  tracked(m.map);
   return patch(m, { wear: 0.4 });
 }
 
@@ -434,7 +459,7 @@ export function variant(mat, seed = 1, { repeat = null } = {}) {
   const r = rng(seed * 977 + 13);
   for (const k of ['map', 'roughnessMap', 'normalMap']) {
     if (!mat[k]) continue;
-    const t = mat[k].clone();
+    const t = tracked(mat[k].clone());
     t.needsUpdate = true;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     const rep = repeat ?? mat[k].repeat.x;

@@ -1,0 +1,15 @@
+{
+  "base": "http://127.0.0.1:5317/airships/",
+  "tol": 0.02,
+  "hop": 2,
+  "poses": 40,
+  "ships": [
+    {
+      "ship": "manta",
+      "restPairs": 831,
+      "parts": 430,
+      "newContacts": []
+    }
+  ],
+  "ok": true
+}
