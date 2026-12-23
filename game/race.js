@@ -88,8 +88,8 @@ export class Pickups {
       const a = G[k], b = G[(k + 1) % G.length];
       const sMid = (a.s + ((b.s || 0) <= a.s ? b.s + COURSE.length : b.s)) / 2;
       const line = k % 3;
-      for (let j = 0; j < 5; j++) {
-        const s = sMid + (j - 2) * 34, c = courseAt(s);
+      for (let j = 0; j < 2; j++) {
+        const s = sMid + (j - 0.5) * 46, c = courseAt(s);
         const lat = (line === 0 ? 0 : line === 1 ? 16 : -16) + Math.sin(s * 0.01) * 5;
         const x = c.x - c.tz * lat, z = c.z + c.tx * lat;
         const g = terrain.heightAt(x, z);
@@ -140,8 +140,8 @@ export class Pickups {
 
 // Boost stacks: +1 per crystal (max 8); after 3.5 s without a pickup one stack drains every 1.6 s.
 export class BoostStacks {
-  constructor() { this.n = 0; this.hold = 0; this.max = 8; }
-  add(k) { this.n = Math.min(this.max, this.n + k); this.hold = 3.5; }
+  constructor() { this.n = 0; this.hold = 0; this.max = 5; }
+  add(k) { this.n = Math.min(this.max, this.n + k); this.hold = 2.4; }
   step(dt) { if (this.n <= 0) return; this.hold -= dt; if (this.hold <= 0) { this.n--; this.hold = this.n > 0 ? 1.6 : 0; } }
-  get decay() { return this.n > 0 ? Math.max(0, Math.min(1, this.hold / 3.5)) : 0; }
+  get decay() { return this.n > 0 ? Math.max(0, Math.min(1, this.hold / 2.4)) : 0; }
 }

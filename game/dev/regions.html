@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sea of Dust — regions bench</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 10 L14 10 L11 13 L5 13Z' fill='%23b07a45'/%3E%3Cpath d='M8 2 L8 10 L13 9Z' fill='%23e8dcc0'/%3E%3C/svg%3E">
+<script type="importmap">{ "imports": { "three": "/airships/vendor/three/three.module.js", "three/addons/": "/airships/vendor/three/addons/" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a170c; font: 13px/1.4 'Trebuchet MS', system-ui, sans-serif; color: #f3dcb2; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #ui { position: fixed; left: 12px; top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(30, 18, 10, 0.72); display: grid; gap: 8px; min-width: 250px; }
+  #ui select, #ui button { font: inherit; padding: 3px 8px; border-radius: 6px; border: 1px solid #9a6a48; background: #f6e2c0; color: #3a2414; }
+  #stats { font: 11px/1.4 ui-monospace, monospace; white-space: pre; opacity: 0.85; }
+  #hint { opacity: 0.7; font-size: 11px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui">
+  <label>region <select id="region"></select></label>
+  <div><button id="low">low</button> <button id="high">high</button> <button id="orbit">orbit: on</button></div>
+  <div id="stats"></div>
+  <div id="hint">drag to look · scroll to fly in/out · arrows move · <b>R</b> reset</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { Terrain } from '/game/world/terrain.js';
+import { patchFog, makeSky, makeLights, WIND_DIR, PALETTE } from '/game/world/atmosphere.js';
+import { REGIONS, atmosphereAt, buildProps } from '/game/world/regions/index.js';
+import { GameWind, Storms, SandParticles } from '/game/world/storms.js';
+
+const Q = new URLSearchParams(location.search);
+patchFog();
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, +Q.get('dpr') || 1));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(PALETTE.haze, 0.00042, 170);
+const U = { time: { value: 0 }, windDir: { value: new THREE.Vector2(WIND_DIR.x, WIND_DIR.z) }, storm: { value: 0 }, sunDir: { value: new THREE.Vector3(0.45, 0.55, 0.35).normalize() }, fogColor: { value: new THREE.Color(PALETTE.haze) } };
+const camera = new THREE.PerspectiveCamera(58, 1, 1.5, 14000);
+const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+
+const terrain = new Terrain();
+scene.add(terrain.buildMesh(U));
+const sky = makeSky(U); scene.add(sky);
+const lights = makeLights(scene);
+{
+  const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(makeSky(U));
+  scene.environment = pm.fromScene(es, 0.04).texture; scene.environmentIntensity = 0.6; pm.dispose();
+}
+const storms = new Storms(scene, 0);
+const wind = new GameWind(storms);
+const sand = new SandParticles(scene);
+const props = await buildProps(scene, terrain, { gates: null, wind, storms });
+
+const sel = document.getElementById('region');
+for (const r of REGIONS) sel.add(new Option(r.name, r.id));
+const startId = Q.get('region') || 'sunken';
+sel.value = startId;
+let target = REGIONS.find((r) => r.id === startId) || REGIONS[1];
+const cam = { az: +(Q.get('az') || 0.8), el: +(Q.get('el') || 0.34), dist: +(Q.get('dist') || 780), x: target.cx, z: target.cz, y: 0, orbit: !Q.has('still') };
+function reset() {
+  target = REGIONS.find((r) => r.id === sel.value) || REGIONS[0];
+  cam.x = target.cx; cam.z = target.cz; cam.y = terrain.heightAt(cam.x, cam.z);
+  if (!target.r) { cam.dist = 900; }
+}
+reset();
+sel.onchange = reset;
+document.getElementById('orbit').onclick = (e) => { cam.orbit = !cam.orbit; e.target.textContent = 'orbit: ' + (cam.orbit ? 'on' : 'off'); };
+document.getElementById('low').onclick = () => { renderer.setPixelRatio(1); };
+document.getElementById('high').onclick = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); };
+
+let drag = false, lx = 0, ly = 0;
+canvas.onmousedown = (e) => { drag = true; lx = e.clientX; ly = e.clientY; };
+addEventListener('mouseup', () => { drag = false; });
+addEventListener('mousemove', (e) => { if (!drag) return; cam.az -= (e.clientX - lx) * 0.006; cam.el = Math.max(0.05, Math.min(1.3, cam.el + (e.clientY - ly) * 0.004)); lx = e.clientX; ly = e.clientY; });
+canvas.onwheel = (e) => { cam.dist = Math.max(60, Math.min(4000, cam.dist * (1 + Math.sign(e.deltaY) * 0.12))); e.preventDefault(); };
+const keys = new Set();
+addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyR') reset(); });
+addEventListener('keyup', (e) => keys.delete(e.code));
+
+const atmo = {}, stats = document.getElementById('stats');
+window.__region = { terrain, REGIONS, setRegion: (id) => { sel.value = id; reset(); }, cam };
+let last = performance.now(), frames = 0, fps = 0, tAcc = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; frames++; tAcc += dt;
+  U.time.value += dt;
+  const sp = cam.dist * 0.5 * dt;
+  const fx = Math.sin(cam.az) * Math.cos(cam.el), fy = Math.sin(cam.el), fz = Math.cos(cam.az) * Math.cos(cam.el);
+  if (keys.has('ArrowUp')) { cam.x -= fx * sp; cam.z -= fz * sp; }
+  if (keys.has('ArrowDown')) { cam.x += fx * sp; cam.z += fz * sp; }
+  if (keys.has('ArrowLeft')) { cam.x -= fz * sp; cam.z += fx * sp; }
+  if (keys.has('ArrowRight')) { cam.x += fz * sp; cam.z -= fx * sp; }
+  if (cam.orbit) cam.az += dt * 0.06;
+  const ground = terrain.heightAt(cam.x, cam.z);
+  const cx = cam.x + fx * cam.dist, cy = ground + fy * cam.dist + 20, cz = cam.z + fz * cam.dist;
+  camera.position.set(cx, Math.max(cy, terrain.heightAt(cx, cz) + 6), cz);
+  camera.lookAt(cam.x, ground + 40, cam.z);
+  wind.step(dt); storms.step(dt, (x, z) => terrain.heightAt(x, z));
+  atmosphereAt(camera.position.x, camera.position.z, atmo);
+  scene.fog.near = atmo.fog.density; scene.fog.far = atmo.fog.scale;
+  scene.fog.color.copy(atmo.sky.haze); U.fogColor.value.copy(atmo.sky.haze);
+  sky.material.uniforms.zenith.value.copy(atmo.sky.zenith); sky.material.uniforms.horizon.value.copy(atmo.sky.horizon);
+  sky.material.uniforms.uSunCol.value.copy(atmo.sky.hazeSun);
+  lights.sun.intensity = atmo.light.sun; lights.sun.color.copy(atmo.light.sunCol);
+  lights.hemi.intensity = atmo.light.hemi; lights.hemi.color.copy(atmo.light.hemiSky); lights.hemi.groundColor.copy(atmo.light.hemiGround);
+  lights.bounce.intensity = atmo.light.bounce;
+  lights.follow(camera.position);
+  props.update(dt, U.time.value, (x, y, z, o) => wind.sample(x, y, z, o), camera.position);
+  if ((frames & 7) === 0) props.cull(camera.position);
+  const w = [0, 0, 0]; wind.sample(camera.position.x, camera.position.y, camera.position.z, w);
+  sand.mat.uniforms.uCol.value.copy(atmo.sky.haze);
+  sand.update(dt, camera.position, w, 0, terrain.heightAt(camera.position.x, camera.position.z));
+  terrain.follow(camera); sky.position.copy(camera.position);
+  renderer.render(scene, camera);
+  if (tAcc > 0.5) { fps = frames / tAcc; frames = 0; tAcc = 0; stats.textContent = `${fps.toFixed(0)} fps · ${(terrain.genMs).toFixed(0)} ms terrain\nregion ${target.name} · camera ${(atmo.w[target.id] || 0).toFixed(2)}`; }
+}
+requestAnimationFrame(loop);
+window.__ready = true;
+</script>
+</body>
+</html>

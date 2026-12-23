@@ -10,15 +10,16 @@ import { mulberry } from './noise.js';
 // ochre haze with dense driven sand. From outside they read as tall billowing dust walls.
 
 export class GameWind {
-  constructor(storms) {
+  constructor(storms, tornadoes = null) {
     this.base = new WindField({ speed: 11, fromDeg: WIND_FROM_DEG, gust: 0.32, eddySize: 70 });
-    this.storms = storms;
+    this.storms = storms; this.tornadoes = tornadoes;
     this._o = [0, 0, 0];
   }
   step(dt) { this.base.step(dt); }
   sample(x, y, z, out) {
     this.base.sample(x, y, z, out);
     this.storms.turbulence(x, y, z, this.base.time, out);
+    if (this.tornadoes) this.tornadoes.turbulence(x, y, z, this.base.time, out);
     return out;
   }
 }

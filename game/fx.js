@@ -38,3 +38,43 @@ export class SandSpray {
     this.pts.geometry.attributes.position.needsUpdate = true; this.pts.geometry.attributes.life.needsUpdate = true;
   }
 }
+
+// Speed streaks: thin lines rushing past the camera, scaled by how far past cruise the ship is.
+// They live in camera space so they read as air tearing past, and stay faint until the ship is fast.
+export class SpeedStreaks {
+  constructor(camera, n = 90) {
+    const pos = new Float32Array(n * 6), attr = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = 7 + Math.random() * 26, z0 = -Math.random() * 220;
+      attr[i * 4] = a; attr[i * 4 + 1] = r; attr[i * 4 + 2] = z0; attr[i * 4 + 3] = 0.5 + Math.random();
+      pos.set([Math.cos(a) * r, Math.sin(a) * r * 0.62, z0, Math.cos(a) * r, Math.sin(a) * r * 0.62, z0 - 1], i * 6);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('line', new THREE.BufferAttribute(attr, 4));
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uAmt: { value: 0 }, uTime: { value: 0 }, uLen: { value: 1 } },
+      vertexShader: `attribute vec4 line; uniform float uAmt, uTime, uLen; varying float vA;
+        void main() {
+          float sp = 60.0 + 260.0 * uAmt;
+          float z = mod(line.z + uTime * sp, 240.0) - 240.0;
+          float tail = uLen * (6.0 + 16.0 * uAmt) * line.w;
+          vec3 p = vec3(cos(line.x) * line.y, sin(line.x) * line.y * 0.62, z);
+          p.z -= position.z - line.z; // second vertex trails the first
+          vA = uAmt * smoothstep(-240.0, -60.0, z) * (1.0 - abs(p.x) / 60.0);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `varying float vA; uniform float uAmt; void main() { if (vA <= 0.001) discard; gl_FragColor = vec4(1.0, 0.94, 0.82, vA * 0.16); }`,
+    });
+    this.mesh = new THREE.LineSegments(g, this.mat);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 8;
+    camera.add(this.mesh);
+  }
+  update(dt, speed, cruise) {
+    const amt = Math.max(0, Math.min(1, (speed - cruise * 0.75) / (cruise * 0.75)));
+    this.mat.uniforms.uAmt.value += (amt - this.mat.uniforms.uAmt.value) * Math.min(1, dt * 3);
+    this.mat.uniforms.uTime.value += dt;
+  }
+}
