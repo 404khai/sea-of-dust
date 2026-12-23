@@ -216,7 +216,7 @@ export default {
   role: 'Six-legged repair crawler',
   hue: '206',
   view: { az: -34, el: 13, fov: 24, target: [0, 1.72, 0.15], dist: 11.6 },
-  closeup: { az: -52, el: 8, fov: 19, target: [0.35, 2.35, 0.55], dist: 6.2 },
+  closeup: { az: -58, el: 7, fov: 22, target: [0.1, 2.05, 0.45], dist: 8.6 },
 
   build() {
     const T = stencils();
