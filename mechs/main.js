@@ -23,11 +23,19 @@ const MODES = ['studio', 'atmosphere', 'clay'];
 const OPTICS = ['day', 'tv', 'flir'];
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : 'studio';
 let optics = OPTICS.includes(params.get('optics')) ? params.get('optics') : 'day';
-let designIndex = Math.max(0, DESIGNS.findIndex((d) => d.id === params.get('mech')));
-if (designIndex < 0) designIndex = 0;
+// Deep links accept the unit code as well as the file id, so ?mech=salt-ox and ?mech=SK-12 both land.
+const MECH_ALIAS = { 'salt-ox': 'saltox', saltox: 'saltox', 'st-07': 'barchan', barchan: 'barchan', 'cr-09': 'carrion', carrion: 'carrion' };
+const wantMech = MECH_ALIAS[String(params.get('mech') || '').trim().toLowerCase()] ?? params.get('mech');
+const wanted = DESIGNS.findIndex((d) => d.id === wantMech || (d.code || '').toLowerCase() === String(wantMech || '').toLowerCase());
+let designIndex = wanted < 0 ? 0 : wanted;
 
 // ---------------------------------------------------------------- renderer & look-dev
 const canvas = document.getElementById('view');
+// A browser without WebGL2 would otherwise leave a silent black rectangle: say so instead, and let the
+// boot guard in index.html show the fallback poster.
+if (!document.createElement('canvas').getContext('webgl2')) {
+  throw new Error('This browser did not provide a WebGL2 context, so the workshop cannot draw.');
+}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, MANUAL ? 1 : 1.75));
 renderer.toneMapping = THREE.AgXToneMapping;
@@ -450,6 +458,7 @@ addEventListener('unhandledrejection', () => telemetry.jsErrors++);
 // ---------------------------------------------------------------- honest UI
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const ui = document.getElementById('ui');
+if (!flag('ui', true)) ui.style.display = 'none';
 const roster = el('div', 'roster');
 const dock = el('div', 'dock');
 const modeCards = el('div', 'modes');

@@ -49,6 +49,21 @@ node mechs/tools/capture.mjs --base http://127.0.0.1:5321/mechs/ --leak
 A machine is not finished because a render looks right: it is finished when `qa.mjs` prints `ok` for
 every state and the hero/close-up pair reads at 100 % and at card size.
 
+```bash
+# production smoke test: 4xx, console errors, a blank canvas, or a boot fallback all fail it
+node mechs/tools/live.mjs                     # default base https://sea-of-dust-game.vercel.app
+node mechs/tools/live.mjs http://127.0.0.1:5321
+```
+
+`live.mjs` checks `/mechs`, `/mechs/`, the three machine deep links (`?mech=barchan`, `?mech=salt-ox`,
+`?mech=carrion`) and the landing page's workshop card. `?mech=` accepts either the file id or the unit
+code, so `SK-12` and `salt-ox` land on the same machine.
+
+If the browser cannot give the scene a WebGL2 context, `index.html` shows a labelled fallback panel
+over `poster.jpg` (captured with `?ui=0`) instead of a black page, and sets `window.__bootError` so the
+gate fails on it rather than passing a blank canvas. Asset URLs are root-absolute (`/mechs/...`) so the
+page behaves the same at `/mechs` and `/mechs/`.
+
 ## Engine notes worth knowing before you build
 
 - **Framing is frustum-exact.** `main.js` fits all eight corners of the model's bounding box into the

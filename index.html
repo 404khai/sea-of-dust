@@ -81,6 +81,10 @@
   .panel p { margin: 0 0 12px; font-size: 15px; color: #ffeacb; }
   .panel a.more { color: var(--gold); text-decoration: none; font-weight: 700; font-size: 14px; border-bottom: 2px solid rgba(255, 210, 122, 0.3); }
   .panel a.more:hover { border-bottom-color: var(--gold); }
+  .fieldCard { display: block; text-decoration: none; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #14110e; }
+  .fieldCard img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; }
+  .fieldCard span { display: block; padding: 10px 12px; font: 700 13px/1 var(--serif); color: var(--gold); letter-spacing: 0.02em; }
+  .fieldCard:hover { border-color: rgba(255, 210, 122, 0.55); }
   kbd { display: inline-block; min-width: 1.7em; padding: 1px 0.4em; margin: 0 0.1em; border: 1px solid rgba(255, 230, 190, 0.55); border-bottom-width: 2px; border-radius: 4px; font: 600 0.85em/1.5 var(--sans); text-align: center; background: rgba(0, 0, 0, 0.25); color: #fff3dc; }
   ul.keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 14px; color: #ffeacb; }
   ul.keys li { display: flex; gap: 10px; align-items: baseline; }
@@ -102,6 +106,7 @@
       <a href="game/">Race</a>
       <a href="airships/">Wind tunnel</a>
       <a href="airships/gallery.html">Gallery</a>
+      <a href="mechs/">Field workshop</a>
     </nav>
   </div>
 
@@ -112,6 +117,7 @@
     <div class="cta">
       <a class="btn primary" href="game/">Start the race</a>
       <a class="btn ghost" href="airships/">Wind tunnel <small>inspect a ship</small></a>
+      <a class="btn ghost" href="mechs/">Field workshop <small>the mechs</small></a>
     </div>
   </header>
 
@@ -144,6 +150,14 @@
       <p>The seven ships beside the concept art they were modelled from, each rendered from its reference's own camera.</p>
       <a class="more" href="airships/gallery.html">See the pairings →</a>
     </div>
+    <div class="panel">
+      <h3>Field workshop</h3>
+      <p>Three walking machines built in code — a bipedal walker, a four-legged pack hauler and a six-legged repair crawler — with real plant-and-hold feet, weathered painted metal and four working states.</p>
+      <a class="fieldCard" href="mechs/">
+        <img src="mechs/thumb.jpg" alt="ST-07 Barchan standing in the field workshop" width="440" height="440" loading="lazy" decoding="async">
+        <span>Open the workshop →</span>
+      </a>
+    </div>
   </div>
 
   <h2>Controls</h2>
@@ -166,7 +180,7 @@
 
   <footer>
     <span>Built with three.js, vendored. Rendered live in your browser.</span>
-    <span><a href="game/">Race</a> · <a href="airships/">Wind tunnel</a> · <a href="airships/gallery.html">Gallery</a></span>
+    <span><a href="game/">Race</a> · <a href="airships/">Wind tunnel</a> · <a href="airships/gallery.html">Gallery</a> · <a href="mechs/">Field workshop</a></span>
   </footer>
 </div>
 
