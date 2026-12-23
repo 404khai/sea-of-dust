@@ -5,6 +5,8 @@ import ashdhow from './ashdhow.js';
 import dragon from './dragon.js';
 import shark from './shark.js';
 import raider from './raider.js';
+import glider from './glider.js';
+import esterlla from './esterlla.js';
 
 // Roster order follows the references/ folder; each module documents its silhouette read.
-export const SHIPS = [dauntless, trident, manta, ashdhow, dragon, shark, raider];
+export const SHIPS = [dauntless, trident, manta, ashdhow, dragon, shark, raider, glider, esterlla];
