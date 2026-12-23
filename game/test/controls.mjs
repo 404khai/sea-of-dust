@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const ALL = ['dauntless', 'raider', 'ashdhow', 'trident', 'manta', 'dragon', 'shark'];
+const ALL = ['dauntless', 'raider', 'ashdhow', 'trident', 'manta', 'dragon', 'shark', 'glider', 'esterlla'];
 const ships = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const chrome = process.env.CHROME || ['/usr/local/bin/google-chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
 if (!chrome) { console.error('No Chrome found; set CHROME=/path/to/chrome'); process.exit(2); }

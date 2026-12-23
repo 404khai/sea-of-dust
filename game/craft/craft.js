@@ -193,6 +193,9 @@ export class Craft {
       if (hl > 0.2) { hr.divideScalar(hl); F.addScaledVector(hr, -this.vel.dot(hr) * m * 2.4 * deploy); }
     }
 
+    // --- elevator authority: holding the nose up actually gains height, holding it down loses it
+    if (this.mode !== 'surf' && I.pitch) F.addScaledVector(up, -I.pitch * m * (2.6 + 1.2 * this.stats.lift) * deploy);
+
     // --- a tornado's grip: a shove in world metres/s^2, and the controls go soft
     if (this.tornado > 0) F.addScaledVector(this.gustAcc, m);
 
