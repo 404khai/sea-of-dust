@@ -17,6 +17,8 @@ const CFG = {
   ashdhow: { at: [0.6, 3], span: 0.46, chord: 0.24, wood: 0x4a4642, brass: 0x8a8070, cloth: { color: 0x3b3b3d, seams: 5, seamAxis: 'u', stains: 0.15, edge: 0x141414 } },
   dragon: { at: [0.9, 1], span: 0.5, chord: 0.28, wood: 0x2a2620, brass: 0x9a7a44, cloth: { color: 0x2b2e28, seams: 8, seamAxis: 'u', stains: 0.3, edge: 0x20241f, mottle: 0.28, streaks: 1.3, wear: 5, fade: 0.04, hem: 0.024, translucency: 0.1 } },
   shark: { at: [0.9, 0.5], span: 0.52, chord: 0.3, wood: 0x3a2a20, brass: 0xb08a4a, cloth: { color: 0xd0473b, seams: 3, seamAxis: 'u', stains: 0.35, edge: 0x7a2018, stripes: [{ v0: 0.12, v1: 0.2, color: 0xf2ece2 }] } },
+  glider: { drive: ['starboard wing', 'port wing'], wood: 0x3c3934, brass: 0xb28a46, r: 0.12 },
+  esterlla: { at: [1.2, -2], span: 0.46, chord: 0.24, wood: 0x5e452c, brass: 0xb08a4a, cloth: { color: 0x8a1a12, seams: 7, seamAxis: 'u', stains: 0.4, mottle: 0.16, streaks: 0.6, wear: 2, fade: 0, translucency: 0.1, edge: 0x2a0805 } },
   raider: { at: [-0.2, -6], span: 0.45, chord: 0.24, wood: 0x2a1c14, brass: 0xc49a50, iron: 0x3a3430, cloth: { color: 0x741a14, seams: 7, seamAxis: 'u', stains: 0.85, mottle: 0.3, streaks: 1.2, wear: 4, fade: 0.06, translucency: 0.16, edge: 0x3a0e0a, patches: [{ u: 0.3, v: 0.5, w: 0.12, h: 0.1, color: 0xa88a3c, blend: 0.35 }] } },
 };
 const AUTO = { at: [0.5, 0], span: 0.5, chord: 0.28, cloth: { color: 0xe0d2b4, seams: 5, seamAxis: 'u', stains: 0.3, edge: 0x5a4030 } };
