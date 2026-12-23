@@ -324,7 +324,7 @@ function frameCamera(which = 'hero') {
       const along = o.dot(fwd);
       dist = Math.max(dist, along + Math.abs(o.dot(up)) / tanV, along + Math.abs(o.dot(right)) / tanH);
     }
-    v.dist = which === 'close' ? dist * 0.5 : dist * 0.98;
+    v.dist = which === 'close' ? dist * 0.54 : dist * 1.02;
   }
   camera.position.set(t.x + Math.cos(el) * Math.sin(az) * v.dist, t.y + Math.sin(el) * v.dist, t.z + Math.cos(el) * Math.cos(az) * v.dist);
   camera.fov = v.fov ?? 30;
