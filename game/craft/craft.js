@@ -74,12 +74,12 @@ export class Craft {
     this.mass = M.mass;
     this.inertia = new THREE.Vector3(M.mass * (M.L * M.L) / 16, M.mass * (M.L * M.L) / 14, M.mass * (M.L * M.L) / 20);
     // playable envelope: cruise speed and control authority come from the stats
-    this.vCruise = 44 + 14 * S.speed;
-    this.vTakeoff = this.vCruise * (0.6 + 0.08 * (1 - S.lift));
-    this.vSurfMax = this.vTakeoff * 1.6;
-    this.rollRate = 0.85 + 0.55 * S.handling;
-    this.pitchRate = 0.55 + 0.35 * S.handling;
-    this.tau = 0.45 + 0.35 * (1 - S.handling);
+    this.vCruise = 64 + 20 * S.speed;
+    this.vTakeoff = this.vCruise * (0.52 + 0.07 * (1 - S.lift));
+    this.vSurfMax = this.vTakeoff * 1.55;
+    this.rollRate = 1.2 + 0.75 * S.handling;
+    this.pitchRate = 0.95 + 0.5 * S.handling + 0.3 * (1 - S.lift);
+    this.tau = 0.3 + 0.2 * (1 - S.handling);
     this.aoaTrim = 0.11;
     // aero gain so the membranes' real lift carries this mass at cruise and trim AoA
     const CLt = 1.25 * Math.sin(2 * this.aoaTrim);
@@ -91,8 +91,9 @@ export class Craft {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.quat = new THREE.Quaternion(); this.omega = new THREE.Vector3();
     this.acc = new THREE.Vector3();
     this.mode = 'surf'; this.airTime = 0; this.contact = 0; this.contactPts = [];
-    this.input = { steer: 0, pitch: 0, pump: 0, brake: 0, flap: 0, roll: 0 };
-    this.boostStacks = 0; this.boostLevel = 0; this.storm = 0;
+    this.input = { steer: 0, pitch: 0, pump: 0, brake: 0, flap: 0, roll: 0, jump: 0, drop: 0 };
+    this.boostStacks = 0; this.boostLevel = 0; this.storm = 0; this.gateBurst = 0;
+    this.tornado = 0; this.gustAcc = new THREE.Vector3();
     this.tel = { lift: 0, drag: 0, aoa: 0, stall: 0, speed: 0, agl: 0, sailLoad: 0, slip: 0 };
     this.time = 0; this._prevStroke = 0;
     const L = M.L, k = M.keel;
@@ -135,6 +136,7 @@ export class Craft {
 
   step(dt, { cloth = true } = {}) {
     this.time += dt;
+    this._hopCd = (this._hopCd || 0) - dt;
     const I = this.input, M = this.M, m = this.mass, ship = this.ship, rig = this.rig;
     const surfing = this.mode === 'surf';
     this._qinv = _qi.copy(this.quat).invert().clone();
@@ -173,7 +175,7 @@ export class Craft {
     // --- body (hull) drag
     const sp = this.vel.length();
     _v.copy(this.vel).applyQuaternion(this._qinv);
-    const hullCd = 0.5 * RHO * M.frontal * 0.32;
+    const hullCd = 0.5 * RHO * M.frontal * 0.24;
     F.addScaledVector(this.vel, -hullCd * sp);
     const aoa = Math.atan2(-_v.y, Math.max(1, _v.z));
     const slip = Math.atan2(_v.x, Math.max(1, Math.abs(_v.z)));
@@ -182,19 +184,24 @@ export class Craft {
     // --- side force in the air: the horizontal flight path follows the nose's heading instead of skidding
     if (this.mode === 'flight') {
       const hr = _t.set(-fwd.z, 0, fwd.x); const hl = hr.length();
-      if (hl > 0.2) { hr.divideScalar(hl); F.addScaledVector(hr, -this.vel.dot(hr) * m * 1.6 * deploy); }
+      if (hl > 0.2) { hr.divideScalar(hl); F.addScaledVector(hr, -this.vel.dot(hr) * m * 2.4 * deploy); }
     }
+
+    // --- a tornado's grip: a shove in world metres/s^2, and the controls go soft
+    if (this.tornado > 0) F.addScaledVector(this.gustAcc, m);
 
     // --- thrust: wing pumping, boost stacks, sand pumping
     const strokeV = rig ? rig.strokeVel : 0;
     if (this.mode !== 'surf' && I.flap > 0) {
       // pumping: thrust peaks on each downstroke, never fully drops between strokes
       const down = Math.max(0, strokeV);
-      const flapA = (9 + 3 * this.stats.lift) * (0.6 + 0.4 * Math.min(1.4, down / 6)) * deploy * Math.max(0, 1 - sp / (this.vCruise * 1.7));
+      const flapA = (17 + 5.5 * this.stats.lift) * (0.6 + 0.4 * Math.min(1.4, down / 6)) * deploy * Math.max(0, 1 - sp / (this.vCruise * 2));
       F.addScaledVector(fwd, m * flapA);
-      F.addScaledVector(up, m * flapA * 0.35);
+      F.addScaledVector(up, m * flapA * 0.7);
     }
-    if (this.boostStacks > 0) F.addScaledVector(fwd, m * (1.1 + 0.55 * this.boostStacks) * (this.mode === 'surf' ? 0.8 : 1));
+    if (this.boostStacks > 0) F.addScaledVector(fwd, m * (0.7 + 0.3 * this.boostStacks) * (this.mode === 'surf' ? 0.85 : 1));
+    // clearing a gate throws the ship forward: a real burst, decaying over half a second
+    if (this.gateBurst > 0) { F.addScaledVector(fwd, m * 3.4 * this.gateBurst * this.gateBurst); this.gateBurst = Math.max(0, this.gateBurst - dt * 1.8); }
     this.boostLevel = Math.min(1, this.boostStacks / 6);
 
     // --- ground contact on the heightfield
@@ -231,12 +238,20 @@ export class Craft {
       // carving turns most of the energy scrubbed off sideways into speed along the hull
       if (surfing && vf > 2) F.addScaledVector(fwd, Math.min(vr * vr / vf, Math.abs(vr)) * m * grip * 0.7);
       F.addScaledVector(fwd, -Math.sign(vf) * m * G * (0.018 + 0.3 * I.brake) * load - vf * Math.abs(vf) * m * 0.00012);
+      // W hops the hull off the sand, S tucks it down onto it
+      if (surfing && I.jump && this._hopCd <= 0) {
+        this.vel.y += 5.5 + Math.min(9, sp * 0.14);
+        this.omega.x -= 0.5;
+        this._hopCd = 0.55;
+        this.onEvent('hop');
+      }
+      if (surfing && I.drop) F.addScaledVector(UP, -m * G * 0.55);
       if (surfing || this.mode === 'launch') {
         const r = Math.min(1, Math.max(0, sp / this.vSurfMax));
-        const pumpA = (12.5 + 3.5 * this.stats.speed) * Math.max(I.pump, this.mode === 'launch' ? I.flap : 0) * (1 - r * r);
+        const pumpA = (16 + 4.5 * this.stats.speed) * Math.max(I.pump, this.mode === 'launch' ? I.flap : 0) * (1 - r * r);
         F.addScaledVector(fwd, m * pumpA);
         // dunes: running downhill adds speed on top of the slope's own pull, uphill costs a little less
-        if (vf > 0) F.addScaledVector(fwd, -m * G * fwd.y * (fwd.y < 0 ? 0.9 : -0.25));
+        if (vf > 0) F.addScaledVector(fwd, -m * G * fwd.y * (fwd.y < 0 ? 1.25 : -0.3));
         if (vf > this.vSurfMax * 1.2) F.addScaledVector(fwd, -(vf - this.vSurfMax * 1.2) * m * 0.5 * load);
       }
     }
@@ -249,11 +264,11 @@ export class Craft {
     const om = this.omega, In = this.inertia, tgt = new THREE.Vector3();
     const stormNoise = this.storm;
     if (surfing) {
-      tgt.y = -I.steer * (0.85 + 0.6 * this.stats.handling) * Math.min(1, sp / 10 + 0.3);
+      tgt.y = -I.steer * (1.05 + 0.7 * this.stats.handling) * Math.min(1, sp / 9 + 0.35) * (1 - 0.5 * this.tornado);
       // roll and pitch follow the sand: damp toward the contact attitude, lean into carves
       T.x += -om.x * In.x * 2.5;
       T.z += (-om.z * In.z * 2.5) + In.z * I.steer * 0.25 * Math.min(1, sp / 25);
-      T.y += (tgt.y - om.y) * In.y / 0.16;
+      T.y += (tgt.y - om.y) * In.y / 0.13;
       // keep the hull upright when airborne off a dune lip
       if (!grounded) { const e = new THREE.Euler().setFromQuaternion(this.quat, 'YXZ'); T.z += -e.z * In.z * 3; T.x += -e.x * In.x * 1.5; }
     } else {
@@ -261,14 +276,14 @@ export class Craft {
       const bank = e.z, pitchE = e.x;
       const stall = Math.max(0, Math.min(1, (Math.abs(aoa) - 0.36) / 0.12)) * Math.min(1, sp / 15 + 0.2);
       this.tel.stall = stall;
-      const auth = 1 - 0.45 * stormNoise;
+      const auth = (1 - 0.45 * stormNoise) * (1 - 0.7 * this.tornado);
       // roll: stick commands roll rate, released stick levels the wings
       tgt.z = I.steer !== 0 ? I.steer * this.rollRate * auth : -bank * 1.2;
       if (Math.abs(bank) > 1.05 && Math.sign(I.steer) === Math.sign(bank)) tgt.z = 0;
       // pitch: stick commands pitch rate; aerodynamic stability pulls AoA back to trim; stall drops the nose
       tgt.x = I.pitch * this.pitchRate * auth + (aoa - this.aoaTrim) * 2.2 * (I.pitch === 0 ? 1 : 0.4) + stall * 0.9;
       // yaw: coordinated turn from bank plus a little rudder from the stick, weathervane kills sideslip
-      tgt.y = -(G * Math.tan(Math.max(-1.2, Math.min(1.2, bank))) / Math.max(sp, 15)) * 1.3 - I.steer * 0.3 * auth;
+      tgt.y = -(G * Math.tan(Math.max(-1.2, Math.min(1.2, bank))) / Math.max(sp, 15)) * 1.5 - I.steer * 0.38 * auth;
       T.y += -slip * In.y * 1.6;
       if (stormNoise > 0) {
         const t = this.time;
@@ -277,14 +292,14 @@ export class Craft {
         tgt.y += stormNoise * 0.35 * Math.sin(t * 1.7 + 2.0);
       }
       const k = 1 / this.tau;
-      T.x += (tgt.x - om.x) * In.x * k; T.y += (tgt.y - om.y) * In.y * k * 1.4; T.z += (tgt.z - om.z) * In.z * k;
+      T.x += (tgt.x - om.x) * In.x * k; T.y += (tgt.y - om.y) * In.y * k * 1.8; T.z += (tgt.z - om.z) * In.z * k * 1.15;
       void pitchE;
     }
 
     // --- integrate (semi-implicit)
     this.acc.copy(F).divideScalar(m);
     this.vel.addScaledVector(this.acc, dt);
-    if (this.vel.length() > 140) this.vel.setLength(140);
+    if (this.vel.length() > 200) this.vel.setLength(200);
     this.pos.addScaledVector(this.vel, dt);
     om.x += T.x / In.x * dt; om.y += T.y / In.y * dt; om.z += T.z / In.z * dt;
     om.clampScalar(-2.5, 2.5);

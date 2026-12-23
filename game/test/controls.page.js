@@ -54,20 +54,63 @@
     g.simulate(src === 'mouse' ? 2 : 0.6);
   };
   g.simulate(4.2);
-  // surf: pump to speed and time it
+  // surf: pump on E to speed, and time it
   const surfAt = [p.pos.x, p.pos.z, p.heading];
-  key('keydown', 'KeyW');
+  key('keydown', 'KeyE');
   let tTake = null;
   for (let t = 0; t < 10 && tTake === null; t += 0.1) { g.simulate(0.1); if (p.speed > p.vTakeoff * 0.85) tTake = t + 0.1; }
-  log.push(`surf: take-off speed ${p.vTakeoff.toFixed(1)} m/s reached in ${tTake?.toFixed(1)} s`);
-  if (tTake === null || tTake > 5) fails.push(`surf: take-off speed not reached within 5 s (${tTake})`);
+  log.push(`surf: take-off speed ${p.vTakeoff.toFixed(1)} m/s reached in ${tTake?.toFixed(1)} s on E`);
+  if (tTake === null || tTake > 5) fails.push(`surf: take-off speed not reached within 5 s on E (${tTake})`);
   for (const src of ['key', 'arrow', 'gamepad', 'mouse']) for (const dir of [1, -1]) await turnTest('surf', src, dir, 0.8);
-  // flight: take off, climb out, then test the same inputs
+
+  // W hops the hull off the sand, S tucks it down
+  {
+    p.place(surfAt[0], surfAt[1], surfAt[2]); g.simulate(0.6);
+    p.vel.set(Math.sin(p.heading) * 34, 0, Math.cos(p.heading) * 34); g.simulate(0.1);
+    const air0 = p.tel.agl; key('keydown', 'KeyW'); g.simulate(0.35); key('keyup', 'KeyW');
+    const airHopped = p.tel.agl, vy = p.vel.y;
+    g.simulate(1.2);
+    log.push(`surf hop: W lifted ${(airHopped - air0).toFixed(1)} m, vy ${vy.toFixed(1)} m/s`);
+    if (airHopped - air0 < 1 || vy <= 0.5) fails.push(`surf: W did not hop the hull (${(airHopped - air0).toFixed(2)} m, vy ${vy.toFixed(1)})`);
+    p.place(surfAt[0], surfAt[1], surfAt[2]); g.simulate(0.6);
+    p.vel.set(Math.sin(p.heading) * 34, 0, Math.cos(p.heading) * 34); g.simulate(0.1);
+    const a0 = p.tel.agl; key('keydown', 'KeyS'); g.simulate(0.6); key('keyup', 'KeyS');
+    const a1 = p.tel.agl;
+    log.push(`surf tuck: S held the hull at ${a1.toFixed(1)} m (was ${a0.toFixed(1)})`);
+    if (a1 > a0 + 1.5) fails.push(`surf: S lifted the hull instead of tucking it (${a0.toFixed(1)} -> ${a1.toFixed(1)})`);
+  }
+
+  // flight: take off on Space, climb out, then test the same inputs
   key('keydown', 'Space'); p.takeoff();
   for (let t = 0; t < 8 && p.mode !== 'flight'; t += 0.25) g.simulate(0.25);
-  key('keyup', 'KeyW'); g.simulate(3); key('keyup', 'Space'); g.simulate(1.5);
+  key('keyup', 'KeyE'); g.simulate(3); key('keyup', 'Space'); g.simulate(1.5);
   log.push(`flight: mode ${p.mode}, ${p.tel.agl.toFixed(0)} m above ground`);
   if (p.mode !== 'flight') fails.push(`flight: never got airborne (mode ${p.mode})`);
-  else for (const src of ['key', 'gamepad', 'mouse']) for (const dir of [1, -1]) await turnTest('flight', src, dir, 1.4);
+  else {
+    for (const src of ['key', 'gamepad', 'mouse']) for (const dir of [1, -1]) await turnTest('flight', src, dir, 1.4);
+
+    // W climbs, S dives — the mapping Khai asked for. Measured against a no-input run so a glide
+    // that is already sinking can't decide the result.
+    const altRun = async (code) => {
+      level(); g.simulate(0.3);
+      const a0 = p.tel.agl;
+      if (code) key('keydown', code);
+      g.simulate(2.6);
+      if (code) key('keyup', code);
+      return { da: p.tel.agl - a0, vy: p.vel.y };
+    };
+    const base = await altRun(null);
+    for (const [code, sign] of [['KeyW', 1], ['KeyS', -1]]) {
+      const r = await altRun(code);
+      const da = r.da - base.da;
+      log.push(`flight ${code}: altitude ${da > 0 ? '+' : ''}${da.toFixed(1)} m vs glide, vy ${r.vy.toFixed(1)} (glide ${base.vy.toFixed(1)})`);
+      if (sign > 0 ? da < 3 : da > -3) fails.push(`flight: ${code} changed altitude by ${da.toFixed(1)} m vs glide (expected ${sign > 0 ? 'up' : 'down'})`);
+    }
+    // Shift must flap like Space
+    const shift = await altRun('ShiftLeft');
+    const dShift = shift.da - base.da;
+    log.push(`flight Shift: altitude ${dShift > 0 ? '+' : ''}${dShift.toFixed(1)} m vs glide while flapping`);
+    if (dShift < 3) fails.push(`flight: Shift did not flap (${dShift.toFixed(1)} m vs glide)`);
+  }
   return { fails, log };
 })().catch((e) => ({ fails: [`error: ${e?.stack || e}`], log: [] })).then((r) => { window.__controlsResult = { ship: new URLSearchParams(location.search).get('ship'), ...r }; });

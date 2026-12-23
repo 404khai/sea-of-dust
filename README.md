@@ -6,7 +6,7 @@ code, and the ships are baked `.bin` sculpts with real cloth membranes.
 
 | Path | What it is |
 | --- | --- |
-| [`game/`](game/) | **Dune Regatta**: seven ships, an 11 km course, 21 gates, storms, six AI rivals |
+| [`game/`](game/) | **Dune Regatta**: seven ships, Race and Lone modes, four regions, tornadoes, storms, six AI rivals |
 | [`airships/`](airships/) | **Wind tunnel**: one ship at a time, cloth sails and wings running on the real wind field |
 | [`airships/gallery.html`](airships/gallery.html) | **Gallery**: the seven ships beside the concept art they were modelled from |
 | `index.html` | Landing page that opens the race |
@@ -33,9 +33,10 @@ Deep links work on every route: `?ship=dauntless` preselects a ship in the race 
 | | Sand (surfing) | Air (flight) |
 | --- | --- | --- |
 | A / D, mouse X | carve | bank and turn |
-| W | pump the sails (accelerate) | nose down |
-| S | brake | nose up |
-| Space | take off above take-off speed | hold to flap |
+| W / ↑ | hop the hull off the sand | climb |
+| S / ↓ | tuck down onto the sand | dive |
+| E | pump the sails (accelerate) | — |
+| Space or Shift | take off above take-off speed | hold to flap |
 | F | — | fold the wings and land |
 
 R resets to the last gate, C cycles cameras, M mutes, I inverts mouse Y, H hides the controls card,

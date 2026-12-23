@@ -185,13 +185,13 @@ export class GameAudio {
     if (!this.ctx) return;
     dt = Math.min(Math.max(dt || 0, 0), 0.1);
     const T = (this._t += dt), L = this.L, P = (p, v, tc) => this._p(p, v, tc);
-    const air = clamp((s.airspeed ?? s.speed ?? 0) / 100), spd = clamp((s.speed ?? 0) / 100), st = clamp(s.storm ?? 0);
+    const air = clamp((s.airspeed ?? s.speed ?? 0) / 150), spd = clamp((s.speed ?? 0) / 150), st = clamp(s.storm ?? 0);
     const load = clamp(s.sailLoad ?? 0), bo = clamp(s.boost ?? 0), stall = clamp(s.stall ?? 0), alt = Math.max(0, s.altitude ?? 0);
     const gust = 0.72 + 0.28 * sn(T * 0.35) + 0.1 * sn(T * 1.3 + 7), sg = 0.65 + 0.35 * sn(T * 0.8 + 3), duck = 1 - 0.45 * st;
 
     P(this.world.gain, s.paused ? 0.22 : 1, 0.12); P(this.muffle.frequency, s.paused ? 650 : 20000, 0.1);
     const w = L.wind, hi = sstep(5, 120, alt);
-    P(w.g.gain, (0.035 + 0.62 * air ** 1.5 * gust) * duck, 0.12);
+    P(w.g.gain, (0.035 + 0.78 * air ** 1.4 * gust) * duck, 0.12);
     P(w.bp.frequency, 220 + 1300 * air * gust + 200 * hi, 0.15); P(w.lp.frequency, 700 + 5200 * air + 900 * hi, 0.15);
     P(w.wg.gain, (0.004 + 0.09 * air ** 2 * gust ** 3) * duck, 0.15); P(w.wb.frequency, 800 + 1900 * air + 500 * sn(T * 0.5), 0.2);
 

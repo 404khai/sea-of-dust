@@ -34,6 +34,11 @@ export class HUD {
     this.pipEls = Array.from({ length: 8 }, () => el('span', 'pip', this.pips));
     this.decay = el('div', 'decay', bst); this.decayFill = el('div', 'fill', this.decay);
     this.stallBar = el('div', 'hud-aoa', bl);
+    const dr = el('div', 'hud-draught', bl);
+    this.draughtLbl = el('div', 'lbl', dr, 'TORNADO');
+    this.draughtBar = el('div', 'bar', dr);
+    this.draughtFill = el('div', 'fill', this.draughtBar);
+    this.draught = dr;
     this.prompt = el('div', 'hud-prompt', this.root);
     this.warn = el('div', 'hud-warn', this.root);
     this.big = el('div', 'hud-big', this.root);
@@ -43,9 +48,10 @@ export class HUD {
     this.ctx = this.map.getContext('2d');
     this.card = el('div', 'hud-card', this.root, `<b>Controls</b> <i>(H to hide)</i>
       <div><kbd>A</kbd><kbd>D</kbd> / mouse X · carve / bank</div>
-      <div><kbd>W</kbd> pump sails (sand) · nose down (air)</div>
-      <div><kbd>S</kbd> brake (sand) · nose up (air)</div>
-      <div><kbd>Space</kbd> take off · hold to flap</div>
+      <div><kbd>W</kbd> climb (air) · hop (sand)</div>
+      <div><kbd>S</kbd> dive (air) · tuck down (sand)</div>
+      <div><kbd>Space</kbd>/<kbd>Shift</kbd> take off · hold to flap</div>
+      <div><kbd>E</kbd> pump the sails · how you build speed on the sand</div>
       <div><kbd>F</kbd> fold wings, land · <kbd>R</kbd> reset to gate</div>
       <div><kbd>C</kbd> camera · <kbd>M</kbd> mute · <kbd>Esc</kbd> pause · <kbd>I</kbd> invert mouse</div>
       <div>Click to capture the mouse · gamepad: sticks, A flap, RT pump</div>`);
@@ -55,6 +61,11 @@ export class HUD {
 
   show(v) { this.root.classList.toggle('hidden', !v); }
   toggleCard() { this.card.classList.toggle('hidden'); }
+  // a pickup should read as a quiet tick, not a flash across the screen
+  stackTick(n) {
+    this.pips.classList.remove('tick'); void this.pips.offsetWidth; this.pips.classList.add('tick');
+    this.pipEls.forEach((p, i) => p.classList.toggle('on', i < n));
+  }
   flash(text, t = 1.6, cls = '') { this.toast.textContent = text; this.toast.className = 'hud-toast on ' + cls; this._toastT = t; }
   bigText(t) { this.big.textContent = t || ''; this.big.classList.toggle('on', !!t); }
 
@@ -88,6 +99,10 @@ export class HUD {
     this.pipEls.forEach((p, i) => p.classList.toggle('on', i < stacks));
     this.decayFill.style.width = `${decay * 100}%`;
     this.stallBar.style.setProperty('--v', stall.toFixed(2)); this.stallBar.classList.toggle('on', stall > 0.05);
+    const dg = s.draught || 0;
+    this.draught.classList.toggle('on', dg > 0.02);
+    this.draughtFill.style.width = `${Math.min(1, (s.draughtSev || 0)) * 100}%`;
+    this.draughtLbl.textContent = dg > 0.02 ? 'TORNADO — pump out' : 'TORNADO';
     this.prompt.innerHTML = prompt || ''; this.prompt.classList.toggle('on', !!prompt);
     this.warn.innerHTML = warn || ''; this.warn.classList.toggle('on', !!warn);
     if (this._toastT > 0) { this._toastT -= dt; if (this._toastT <= 0) this.toast.classList.remove('on'); }
