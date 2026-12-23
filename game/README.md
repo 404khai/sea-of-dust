@@ -1,6 +1,6 @@
 # Sea of Dust — Dune Regatta
 
-A browser race built on the airship wind tunnel in `../airships/`. Pick one of the seven sculpted
+A browser race built on the airship wind tunnel in `../airships/`. Pick one of the nine sculpted
 ships, sand-surf off the start line, deploy the articulated wings and race six AI rivals through
 canyons, arches, a buried skeleton and temple ruins while sandstorms roll across the map.
 

@@ -6,9 +6,9 @@ code, and the ships are baked `.bin` sculpts with real cloth membranes.
 
 | Path | What it is |
 | --- | --- |
-| [`game/`](game/) | **Dune Regatta**: seven ships, Race and Lone modes, four regions, tornadoes, storms, six AI rivals |
+| [`game/`](game/) | **Dune Regatta**: nine ships, Race and Lone modes, four regions, tornadoes, storms, six AI rivals |
 | [`airships/`](airships/) | **Wind tunnel**: one ship at a time, cloth sails and wings running on the real wind field |
-| [`airships/gallery.html`](airships/gallery.html) | **Gallery**: the seven ships beside the concept art they were modelled from |
+| [`airships/gallery.html`](airships/gallery.html) | **Gallery**: the nine ships beside the concept art they were modelled from |
 | `index.html` | Landing page that opens the race |
 
 ## Run locally
@@ -46,7 +46,7 @@ Esc pauses. Gamepad: left stick, A flap/take off, RT pump, LT brake, B fold. See
 ## Tests
 
 ```bash
-node game/test/controls.mjs              # all seven ships
+node game/test/controls.mjs              # all nine ships
 node game/test/controls.mjs manta shark  # a subset
 ```
 
