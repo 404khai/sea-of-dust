@@ -42,7 +42,14 @@ export default {
   reference: '../references/Airship design I, ZiYuan Wang (1).jpeg',
   length: 22,
   com: [0, 0, 0],
+  // v2 proportions (hull length L = 22 m): B/L 0.37 at the fat band, D/L 0.145 (keel -3.2 to waist
+  // 0.4), A/f 9.8 measured over the dome + both wings, tallest rig 18.4 m = 0.84 L, mast rake 4° aft,
+  // wing span 31.5 m = 1.43 L. Asymmetry: one enormous cream port wing against a small slate starboard
+  // wing, one crescent sail standing to port of the centreline, crest fanned to starboard.
   view: { az: -58, el: 30, dist: 92, target: [-6, 1, -8] },
+  // the bow and the port wingtip both sit outside the hull box, so the hero needs a wider frame
+  hero: { k: 1.9, shift: [0.35, 1.0, -1.4], az: -62, el: 15 },
+  note: 'Avian tapestry wind-barge: one great cream wing, a carved raptor head.',
   sculpts: {
     // carved bird head: wooden skull cut into overlapping feather-scales, a bare-skin patch round the
     // eyes, a laterally pinched ivory hook beak with an open lower mandible, deep eye sockets
@@ -118,7 +125,7 @@ export default {
   },
   build(k, THREE) {
     const dark = k.wood(0x2c2a3a, { seed: 41, planks: 8, tar: 0.2 });
-    const tap = k.cloth({ color: 0x2f4c9e, seed: 42, seams: 1, stains: 0.3, stencil: tapestry, edge: 0x22305a });
+    const tap = k.cloth({ color: 0x3a5390, seed: 42, seams: 1, stains: 0.42, stencil: tapestry, edge: 0x22305a });
     tap.side = THREE.DoubleSide; tap.alphaTest = 0; tap.emissiveIntensity = 0.04;
     const bone = k.matte(0xe7dcc2, 0.6);
     const beak = k.matte(0xc9b48a, 0.55);
@@ -129,7 +136,7 @@ export default {
     const spar = k.wood(0x3a2416, { seed: 44 });
 
     // lower hull and the tapestry-wrapped dome
-    k.hull({
+    const LOWER = k.hull({
       mat: dark, plank: 3, keel: spar, rivets: { s: [0.12], spacing: 0.7, r: 0.07, mat: gold }, strakes: 7, lap: 0.07, crown: 0.04, seed: 6,
       stations: [
         { z: -10, hw: 0.5, top: 0.6, bot: 0.0 },
@@ -189,6 +196,32 @@ export default {
     for (const [t2, s3] of [[0.62, 0.9], [0.62, 0.1]]) { const p = onDome(t2, s3); if (p) k.pennant([p.x, p.y + 0.1, p.z], [0, -0.5, -1], 2.2, { color: 0xa3281e, stripe: 0xd2b13a, nu: 8 }); }
     k.both((s) => k.tube([[s * 0.5, 0.5, -9.8], [s * 3.1, 0.45, -6], [s * 4.1, 0.4, 0], [s * 3.5, 0.4, 6], [s * 1.4, 0.4, 9.8]], 0.12, red));
     k.both((s) => k.tube([[s * 0.4, 0.95, -9.4], [s * 2.0, 3.3, -3], [s * 2.2, 3.6, 3], [s * 1.0, 2.0, 9.2]], 0.07, ochre));
+
+    // v2 detail density: a row of glazed ports along the lower hull each side (a flat dark disc reads
+    // as a hole, a pane catches the sky), two hull lanterns hung off the waist rope, and a boarding
+    // ladder lashed under the port waist so the hull reads at close range
+    k.both((s) => {
+      for (let i = 0; i < 5; i++) {
+        const t = 0.1 + i * 0.17;
+        const p = LOWER.at(t, s > 0 ? 0.28 : 0.72);
+        if (!p) continue;
+        const n = LOWER.normalAt(t, s > 0 ? 0.28 : 0.72);
+        k.porthole(p, n, 0.2, 0x1a1208, { rim: ochre, glass: true, glow: 1.1 });
+      }
+      const lp = LOWER.at(0.82, s > 0 ? 0.36 : 0.64);
+      if (lp) k.lantern(lp.add(new THREE.Vector3(s * 0.35, 0.35, 0)), ochre, 0xc8721e, 0.55, true, 1.3);
+      // boarding ladder: two rails and four rungs, lashed at the waist
+      const base = LOWER.at(0.34, s > 0 ? 0.3 : 0.7);
+      if (base) {
+        const top = base.clone().add(new THREE.Vector3(s * 0.1, 1.5, 0));
+        k.tube([base, top], 0.045, spar);
+        k.tube([base.clone().add(new THREE.Vector3(0, 0, -0.5)), top.clone().add(new THREE.Vector3(0, 0, -0.5))], 0.045, spar);
+        for (let r = 1; r < 4; r++) {
+          const y = base.y + (1.5 * r) / 4;
+          k.tube([[base.x, y, base.z - 0.5], [base.x, y, base.z]], 0.028, spar);
+        }
+      }
+    });
 
     // carved bird head (baked SDF sculpt), gold-ringed eyes, and a crest of solid tapered feathers
     k.sculpt('head', k.sculptMat(0.62, 0.05));

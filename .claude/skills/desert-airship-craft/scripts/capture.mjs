@@ -23,6 +23,27 @@ const chrome = chromePaths.find((p) => existsSync(p));
 if (!chrome) { console.error('No Chrome found; pass --chrome'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
+// v2 assertions: the numbers the QA report writes must be true, not just present. Bounds are per wind
+// speed; a job's query carries `speed=N`.
+const ASSERT = {
+  jsErrors: [0, 0], networkErrors: [0, 0], clothNaN: [0, 0],
+  heelDeg: { 15: [3, 22], 0: [-0.5, 0.5] },
+  billowM: { 16: [0.15, 1.6] },
+  shadeMax: [0, 0.75],
+};
+function assertJob(tele, query) {
+  const fails = [];
+  if (!tele) return ['no telemetry'];
+  const speed = Number((String(query || '').match(/speed=(\d+(?:\.\d+)?)/) || [])[1] ?? NaN);
+  for (const [k, v] of Object.entries(ASSERT)) {
+    if (typeof tele[k] !== 'number') continue;
+    if (Array.isArray(v)) { if (tele[k] < v[0] || tele[k] > v[1]) fails.push(`${k}=${tele[k]} outside [${v[0]}, ${v[1]}]`); continue; }
+    const band = v[speed] || v[Math.round(speed)];
+    if (band && (tele[k] < band[0] || tele[k] > band[1])) fails.push(`${k}=${tele[k]} at ${speed} m/s outside [${band[0]}, ${band[1]}]`);
+  }
+  return fails;
+}
+
 const HERO = !!args.hero;
 let jobs;
 if (args.jobs) jobs = JSON.parse(readFileSync(args.jobs, 'utf8'));
@@ -85,6 +106,7 @@ for (const job of jobs) {
   let tele = null;
   if (ready && job.eval) await evaluate(job.eval);
   if (ready) tele = await evaluate('JSON.stringify(window.__hub.telemetry())').then(JSON.parse);
+  const asserts = assertJob(tele, job.query);
   let attach = null;
   if (ready && job.attach) attach = await evaluate(`JSON.stringify(window.__detached({ tol: ${Number(args.tol) || 0.02} }))`).then(JSON.parse);
   await sleep(150);
@@ -95,12 +117,40 @@ for (const job of jobs) {
     .map((e) => e.params.exceptionDetails?.exception?.description || e.params.entry?.text || e.params.args?.map((a) => a.value).join(' '));
   const offHost = events.filter((e) => e.method === 'Network.requestWillBeSent').map((e) => e.params.request.url).filter((u) => /^https?:/.test(u) && new URL(u).host !== host);
   const bad = events.filter((e) => e.method === 'Network.responseReceived' && e.params.response.status >= 400).map((e) => `${e.params.response.status} ${e.params.response.url}`);
-  const failed = !ready || errors.length || offHost.length || bad.length || (tele && tele.clothNaN > 0) || (attach && attach.detached.length > 0);
+  const failed = !ready || errors.length || offHost.length || bad.length || asserts.length || (tele && tele.clothNaN > 0) || (attach && attach.detached.length > 0);
   if (failed) report.ok = false;
-  report.jobs.push({ name: job.name, file, ready, errors, offHost, bad, telemetry: tele, attach });
-  console.log(`${failed ? 'FAIL' : 'ok  '} ${job.name}${tele ? ` lift=${(tele.liftN / 1000).toFixed(1)}kN drag=${(tele.dragN / 1000).toFixed(1)}kN heel=${tele.heelDeg.toFixed(1)}° billow=${tele.billowM.toFixed(2)}m nan=${tele.clothNaN}` : ''}${errors.length ? ' errors=' + errors.join(' | ') : ''}${bad.length ? ' http=' + bad.join(',') : ''}${offHost.length ? ' offhost=' + offHost.join(',') : ''}${attach ? ` parts=${attach.parts} detached=${attach.detached.length}` : ''}`);
+  report.jobs.push({ name: job.name, file, ready, errors, offHost, bad, asserts, telemetry: tele, attach });
+  console.log(`${failed ? 'FAIL' : 'ok  '} ${job.name}${tele ? ` lift=${(tele.liftN / 1000).toFixed(1)}kN drag=${(tele.dragN / 1000).toFixed(1)}kN heel=${tele.heelDeg.toFixed(1)}° billow=${tele.billowM.toFixed(2)}m nan=${tele.clothNaN}` : ''}${errors.length ? ' errors=' + errors.join(' | ') : ''}${bad.length ? ' http=' + bad.join(',') : ''}${offHost.length ? ' offhost=' + offHost.join(',') : ''}${asserts.length ? ' ASSERT=' + asserts.join('; ') : ''}${attach ? ` parts=${attach.parts} detached=${attach.detached.length}` : ''}`);
   for (const d of attach?.detached || []) console.log(`     detached ${d.parts} part(s) gap≈${d.gapM}m at [${d.center}] size [${d.size}] ${d.kinds.join('/')} ${d.src.join(' ; ')}`);
 }
+// Wind ladder: force must respond to wind. One ship, six speeds, monotone lift / drag / billow.
+if (args.ladder) {
+  const ladder = [0, 5, 10, 16, 25, 35];
+  report.ladder = [];
+  for (const shipId of String(args.ladder).split(',').filter((x) => x !== 'true')) {
+    const rows = [];
+    for (const speed of ladder) {
+      await send('Page.navigate', { url: `${base}?ship=${shipId}&manual=1&wind=1&speed=${speed}&gust=0.2&warm=420&flow=0&hud=0` });
+      let ready = false;
+      for (let i = 0; i < 300 && !ready; i++) { await sleep(100); ready = await evaluate('window.__ready === true').catch(() => false); }
+      const t = ready ? await evaluate('JSON.stringify(window.__hub.telemetry())').then(JSON.parse) : null;
+      rows.push({ speed, liftN: t?.liftN ?? NaN, dragN: t?.dragN ?? NaN, billowM: t?.billowM ?? NaN, heelDeg: t?.heelDeg ?? NaN });
+    }
+    // Billow keeps a gravity droop at zero wind, so its floor is a plateau, not a zero; a tie within
+    // 2% is a plateau, not a violation. Lift and drag get no such slack.
+    const mono = (key) => rows.every((r, i) => {
+      if (i === 0) return true;
+      const prev = rows[i - 1][key];
+      const slack = key === 'billowM' ? Math.max(0.02, Math.abs(prev) * 0.02) : 1e-6;
+      return !(r[key] < prev - slack);
+    });
+    const okLadder = mono('liftN') && mono('dragN') && mono('billowM');
+    if (!okLadder) report.ok = false;
+    report.ladder.push({ ship: shipId, rows, monotone: { liftN: mono('liftN'), dragN: mono('dragN'), billowM: mono('billowM') } });
+    console.log(`${okLadder ? 'ok  ' : 'FAIL'} ladder ${shipId}  ` + rows.map((r) => `${r.speed}m/s:L${(r.liftN / 1000).toFixed(1)}kN D${(r.dragN / 1000).toFixed(1)}kN B${r.billowM.toFixed(2)}m`).join('  '));
+  }
+}
+
 if (args.leak) {
   const r = await evaluate('JSON.stringify(window.__leakCheck(6))').then(JSON.parse);
   const leak = r.per.some((p) => p.geometries !== r.base.geometries || p.textures !== r.base.textures);
